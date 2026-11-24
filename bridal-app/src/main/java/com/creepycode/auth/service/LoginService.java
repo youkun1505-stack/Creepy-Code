@@ -38,7 +38,6 @@ public class LoginService {
 
     // 種別ごとの、ログイン後の行き先（基本設計書 6-2）。顧客はログイン後のトップページ（P-01 のハブ）
     private static final String URL_CUSTOMER_HOME = "/";
-    // TODO: プランナーダッシュボード（P-15）・管理者ダッシュボード（P-18）ができたら、本当の URL に合わせる（しょたこん）
     private static final String URL_PLANNER_HOME = "/planner/dashboard";
     private static final String URL_ADMIN_HOME = "/admin/dashboard";
 
