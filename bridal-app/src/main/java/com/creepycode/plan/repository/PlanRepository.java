@@ -1,5 +1,6 @@
 package com.creepycode.plan.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** その顧客の、いちばん新しいプランを探す（作り直しは同じ行で行うので、ふつうは1件だけ）。 */
     Optional<Plan> findFirstByUserIdOrderByCreatedAtDesc(Long userId);
+
+    /** その担当プランナーのプランを、更新日時の新しい順に取り出す（担当が無いときは空）。 */
+    List<Plan> findByPlannerIdOrderByUpdatedAtDesc(Long plannerId);
 }
