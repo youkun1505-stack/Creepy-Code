@@ -321,6 +321,37 @@ main.plan-page {
     text-align: center;
 }
 
+/* ---- P-15 プランナーダッシュボード ---- */
+
+.plan-dashboard__empty {
+    margin: 0;
+    padding: 2.5rem 1.5rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-surface);
+    color: var(--color-text-sub);
+    text-align: center;
+}
+
+.plan-dashboard__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.plan-dashboard__table th,
+.plan-dashboard__table td {
+    padding: 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--plan-color-rule);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.plan-dashboard__table th {
+    color: var(--plan-color-accent);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
 /* タブレット・スマホ：1列にして、価値観の要点を大枠の上に出す */
 @media (max-width: 991.98px) {
     .plan-myplan__body {

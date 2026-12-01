@@ -46,7 +46,6 @@ public class SecurityConfig {
                                 "/favicon.ico", "/error").permitAll()
                         // 事前ヒアリング・AIに相談する は一般会員（顧客）だけ（8-1）
                         .requestMatchers("/hearing/**").hasRole("CUSTOMER")
-                        // TODO: プランナーダッシュボード（P-15）・管理者の画面（P-18〜）を作るときに、8-1 の表に合わせて見直す（しょたこん）
                         .requestMatchers("/planner/**").hasRole("PLANNER")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         // ほかのページは、ログインしていれば見られる
