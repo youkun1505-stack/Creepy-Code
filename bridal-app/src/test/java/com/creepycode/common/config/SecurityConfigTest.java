@@ -37,14 +37,17 @@ import com.creepycode.auth.service.RegisterService;
 import com.creepycode.common.controller.TopController;
 import com.creepycode.hearing.controller.DeepDiveController;
 import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.plan.controller.PlannerDashboardController;
 import com.creepycode.plan.dto.HubState;
 import com.creepycode.plan.service.HubStateService;
+import com.creepycode.plan.service.PlannerDashboardService;
 
 /**
  * ページの守り（基本設計書 8-1・8-2）のテスト。
  * ログインしていない人・顧客・プランナーが、それぞれのページを開けるか（開けないか）を確かめる。DB は使わない。
  */
-@WebMvcTest({ TopController.class, LoginController.class, RegisterController.class, DeepDiveController.class })
+@WebMvcTest({ TopController.class, LoginController.class, RegisterController.class, DeepDiveController.class,
+        PlannerDashboardController.class })
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
@@ -73,6 +76,10 @@ class SecurityConfigTest {
     // トップページ（TopController）のハブが使う。ここでは「まだ何も答えていない」顧客として返す
     @MockitoBean
     private HubStateService hubStateService;
+
+    // プランナーダッシュボード（PlannerDashboardController）が使う。ここでは「担当が無い」プランナーとして返す
+    @MockitoBean
+    private PlannerDashboardService plannerDashboardService;
 
     @BeforeEach
     void setUp() {
@@ -128,10 +135,17 @@ class SecurityConfigTest {
 
     @Test
     void 顧客はプランナーと管理者の画面を開けない() throws Exception {
-        // 画面はまだ無いが、守りは先に効く（403）
+        // 管理者の画面はまだ無いが、守りは先に効く（403）。プランナーのダッシュボードも顧客は403
         mockMvc.perform(get("/planner/dashboard").with(user(CUSTOMER))).andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/dashboard").with(user(CUSTOMER))).andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/dashboard").with(user(PLANNER))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void プランナーはプランナーのダッシュボードを開ける() throws Exception {
+        mockMvc.perform(get("/planner/dashboard").with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("plan/planner-dashboard"));
     }
 
     @Test
