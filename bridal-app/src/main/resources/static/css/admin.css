@@ -19,22 +19,127 @@
     color: var(--color-text-sub);
 }
 
-/* 行き先の一覧。区切り線で項目を分け、狭い画面でも1列で読めるようにする */
-.admin-hub__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border-top: 1px solid var(--color-rule);
-}
-
-.admin-hub__item {
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--color-rule);
-}
-
-/* 押せない項目。文字は濃い本文色にせず、通常の本文の色と太さを下げて「押せない」が分かるようにする */
-.admin-hub__link {
+/* タブの全体。JavaScript が動かないときは、タブの一覧を出さず4つの中身を縦に並べるだけにする（中身は隠さない） */
+.admin-tabs {
     display: block;
+}
+
+/* タブの一覧は JavaScript が動いたとき（is-ready が付いたとき）だけ出す。動かないときに押せない見た目を残さないため */
+.admin-tabs__list {
+    display: none;
+}
+
+/* JavaScript が動いたとき、タブの一覧は縦1列にする（PC 幅の既定）。
+   スマホ幅の2列は下の @media (max-width: 767px) でだけ上書きする。
+   こうして、PC 幅で2列の指定が残って左の列が縮まないようにする */
+.admin-tabs.is-ready .admin-tabs__list {
+    display: flex;
+    flex-direction: column;
+}
+
+/* PC 幅（768px 以上）：左に縦1列のタブ、右に選んだ中身を並べる */
+@media (min-width: 768px) {
+    .admin-tabs.is-ready {
+        display: grid;
+        grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+        gap: 2rem;
+        align-items: start;
+    }
+
+    .admin-tabs.is-ready .admin-tabs__list {
+        border-top: 1px solid var(--color-rule);
+    }
+}
+
+/* スマホ幅（767.98px 以下）：タブを中身の上に2列で並べ、横にはみ出さないようにする。
+   768px 未満の小数の幅（767.5px など）でも抜けないよう、top.css の 991.98px と同じ書き方にする */
+@media (max-width: 767.98px) {
+    .admin-tabs.is-ready .admin-tabs__list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    /* スマホ幅では、タブを四角い枠にする */
+    .admin-tabs.is-ready .admin-tabs__tab {
+        border: 1px solid var(--color-rule);
+        border-radius: 0.25rem;
+    }
+
+    .admin-tabs.is-ready .admin-tabs__tab[aria-selected="true"] {
+        border: 1px solid var(--color-main-dark);
+        border-left-width: 4px;
+    }
+}
+
+/* タブのボタン（PC 幅の形）。ボタンの見た目（枠・背景）は消し、文字と左の線で選んだ状態を分かりやすくする */
+.admin-tabs__tab {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--color-rule);
+    /* 左の線は選んでいないときも透明な4pxで置く。選んだときに線の分だけ文字がずれないようにするため */
+    border-left: 4px solid transparent;
+    background-color: transparent;
+    color: var(--color-text-sub);
+    font: inherit;
+    font-size: var(--font-size-small);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+/* 選んでいるタブは、左の太い線・太字・薄い背景で示す（色だけに頼らない） */
+.admin-tabs__tab[aria-selected="true"] {
+    border-left: 4px solid var(--color-main-dark);
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.admin-tabs__tab:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: -3px;
+}
+
+/* 右側（中身）。PC 幅で左のタブと並ぶとき、横に縮められるようにする */
+.admin-tabs__panels {
+    min-width: 0;
+}
+
+/* 行き先の中身の枠。JavaScript が動いたときは、選ばれていない中身は hidden で隠す */
+.admin-panel {
+    padding: 1.5rem;
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-surface);
+}
+
+/* 中身の縦の間隔は、JavaScript が動いていないとき（is-ready が無いとき）だけ付ける。
+   動いているときは選んだ1つだけを出すので、余白があると右の中身だけが下にずれるため */
+.admin-tabs:not(.is-ready) .admin-panel + .admin-panel {
+    margin-top: 1.5rem;
+}
+
+.admin-panel__title {
+    margin: 0 0 0.75rem;
+    color: var(--color-main-dark);
+    font-size: var(--font-size-title);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* 押せない項目。枠を点線にし、文字は本文より薄い色にして、cursor: not-allowed と合わせて「押せない」が分かるようにする（色だけに頼らない） */
+.admin-hub__link {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px dashed var(--color-text-sub);
+    border-radius: 0.25rem;
+    background-color: var(--color-background-sub);
     color: var(--color-text-sub);
     font-weight: 400;
     overflow-wrap: anywhere;
@@ -51,7 +156,7 @@
 
 .admin-hub__desc {
     display: block;
-    margin-top: 0.25rem;
+    margin: 0 0 0.5rem;
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
     line-height: 1.6;
@@ -73,7 +178,7 @@
 /* 4つの数字。行き先の説明と準備中の札の間に置き、数字は太字で目立たせる（画面番号と同じ見出しの色） */
 .admin-hub__count {
     display: block;
-    margin-top: 0.5rem;
+    margin: 0.5rem 0 0;
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
     overflow-wrap: anywhere;

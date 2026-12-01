@@ -16,40 +16,78 @@
         <h1 class="admin-title">管理者ダッシュボード</h1>
         <p class="admin-lead">確認したい画面を選んでください。準備中の画面は、まだ開けません。</p>
 
-        <!-- 行き先の一覧。画面がまだ無いので押せない形にし、理由（準備中です）を文で出す（色だけに頼らない） -->
-        <nav class="admin-hub" aria-label="管理者メニュー">
-            <ul class="admin-hub__list">
-                <li class="admin-hub__item">
+        <!-- 左に縦のタブ、右に選んだ行き先の中身を並べる。data-admin-tabs は admin.js が読む目印。
+             JavaScript が動かないときは、タブの一覧は出さず（CSS の既定で隠す）、4つの中身がすべて縦に並ぶ。
+             JavaScript が動いたときだけ admin.js が is-ready を付け、タブを出して選ばれていない中身を隠す -->
+        <div class="admin-tabs" data-admin-tabs>
+
+            <!-- タブの一覧（WAI-ARIA の縦のタブ）。押すと右の中身が切り替わる。キーボードは上下の矢印・Home・End で移動する -->
+            <div class="admin-tabs__list" role="tablist" aria-orientation="vertical" aria-label="管理者メニュー">
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP19"
+                        aria-controls="adminPanelP19" aria-selected="true" tabindex="0">
+                    <span class="admin-hub__code">P-19</span>会員情報管理
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP20"
+                        aria-controls="adminPanelP20" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP23"
+                        aria-controls="adminPanelP23" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-23</span>プランナー管理
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP24"
+                        aria-controls="adminPanelP24" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-24</span>料金ダッシュボード
+                </button>
+            </div>
+
+            <!-- 選んだ行き先の中身。JavaScript が動かないときは4つとも見えたままになる（hidden は admin.js が付ける） -->
+            <div class="admin-tabs__panels">
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP19" aria-labelledby="adminTabP19">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-19</span>会員情報管理</h2>
+                    <p class="admin-hub__desc" id="adminDescP19">登録会員の一覧を表示し、情報の検索・閲覧・変更・削除をします。</p>
+                    <p class="admin-hub__count" id="adminCountP19">会員数 <strong th:text="${summary.customerCount}">--</strong> 人</p>
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP19 adminCountP19 adminNoteP19"><span class="admin-hub__code">P-19</span>会員情報管理</span>
-                    <span class="admin-hub__desc" id="adminDescP19">登録会員の一覧を表示し、情報の検索・閲覧・変更・削除をします。</span>
-                    <span class="admin-hub__count" id="adminCountP19">会員数 <strong th:text="${summary.customerCount}">--</strong> 人</span>
+                          aria-describedby="adminDescP19 adminCountP19 adminNoteP19">会員情報管理を開く</span>
                     <span class="admin-hub__note" id="adminNoteP19">準備中です</span>
-                </li>
-                <li class="admin-hub__item">
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP20" aria-labelledby="adminTabP20">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</h2>
+                    <p class="admin-hub__desc" id="adminDescP20">プランナーごとの顧客満足度スコアと、AI雛形の修正差分数を一覧表示します。</p>
+                    <p class="admin-hub__count" id="adminCountP20">満足度の平均 <strong th:text="${summary.satisfactionAverage}">--</strong></p>
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP20 adminCountP20 adminNoteP20"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</span>
-                    <span class="admin-hub__desc" id="adminDescP20">プランナーごとの顧客満足度スコアと、AI雛形の修正差分数を一覧表示します。</span>
-                    <span class="admin-hub__count" id="adminCountP20">満足度の平均 <strong th:text="${summary.satisfactionAverage}">--</strong></span>
+                          aria-describedby="adminDescP20 adminCountP20 adminNoteP20">プランナー品質ダッシュボードを開く</span>
                     <span class="admin-hub__note" id="adminNoteP20">準備中です</span>
-                </li>
-                <li class="admin-hub__item">
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP23" aria-labelledby="adminTabP23">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-23</span>プランナー管理</h2>
+                    <p class="admin-hub__desc" id="adminDescP23">担当件数と稼働状況をプランナーごとに一覧表示し、担当未定のプランに担当を割り当てます。</p>
+                    <p class="admin-hub__count" id="adminCountP23">担当未定のプラン <strong th:text="${summary.unassignedPlanCount}">--</strong> 件</p>
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP23 adminCountP23 adminNoteP23"><span class="admin-hub__code">P-23</span>プランナー管理</span>
-                    <span class="admin-hub__desc" id="adminDescP23">担当件数と稼働状況をプランナーごとに一覧表示し、担当未定のプランに担当を割り当てます。</span>
-                    <span class="admin-hub__count" id="adminCountP23">担当未定のプラン <strong th:text="${summary.unassignedPlanCount}">--</strong> 件</span>
+                          aria-describedby="adminDescP23 adminCountP23 adminNoteP23">プランナー管理を開く</span>
                     <span class="admin-hub__note" id="adminNoteP23">準備中です</span>
-                </li>
-                <li class="admin-hub__item">
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP24" aria-labelledby="adminTabP24">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-24</span>料金ダッシュボード</h2>
+                    <p class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</p>
+                    <p class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</p>
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24"><span class="admin-hub__code">P-24</span>料金ダッシュボード</span>
-                    <span class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</span>
-                    <span class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</span>
+                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24">料金ダッシュボードを開く</span>
                     <span class="admin-hub__note" id="adminNoteP24">準備中です</span>
-                </li>
-            </ul>
-        </nav>
+                </section>
+
+            </div>
+        </div>
 
     </main>
+
+    <!-- 画面の JavaScript（タブの切り替え）。直接開くときは src の相対パス、Thymeleaf で表示するときは th:src の @{...} が使われる -->
+    <th:block layout:fragment="scripts">
+        <script src="../../static/js/admin.js" th:src="@{/js/admin.js}"></script>
+    </th:block>
 </body>
 </html>
