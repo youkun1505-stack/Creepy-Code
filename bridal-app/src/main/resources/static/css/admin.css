@@ -131,19 +131,138 @@
     overflow-wrap: anywhere;
 }
 
-/* 押せない項目。枠を点線にし、文字は本文より薄い色にして、cursor: not-allowed と合わせて「押せない」が分かるようにする（色だけに頼らない） */
+/* 行き先へのボタン（共通の形）。押せるものと押せないものの両方で使う */
 .admin-hub__link {
     display: inline-block;
     max-width: 100%;
     margin-top: 0.75rem;
     padding: 0.5rem 1rem;
-    border: 1px dashed var(--color-text-sub);
     border-radius: 0.25rem;
-    background-color: var(--color-background-sub);
-    color: var(--color-text-sub);
     font-weight: 400;
     overflow-wrap: anywhere;
+}
+
+/* 開ける項目（P-19 など）。実線の枠と濃い文字で、押せることを示す。ホバーとキーボードの枠も付ける */
+.admin-hub__link--open {
+    border: 1px solid var(--color-main-dark);
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.admin-hub__link--open:hover {
+    text-decoration: underline;
+}
+
+.admin-hub__link--open:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+/* 押せない項目（P-20・P-23・P-24）。枠を点線にし、文字は本文より薄い色にして、cursor: not-allowed と合わせて「押せない」が分かるようにする（色だけに頼らない） */
+.admin-hub__link.is-disabled {
+    border: 1px dashed var(--color-text-sub);
+    background-color: var(--color-background-sub);
+    color: var(--color-text-sub);
     cursor: not-allowed;
+}
+
+/* 会員情報管理（P-19）の一覧と検索 */
+.admin-members__search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1.5rem;
+}
+
+.admin-members__label {
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-members__input {
+    flex: 1 1 16rem;
+    max-width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    font: inherit;
+    font-size: var(--font-size-small);
+}
+
+.admin-members__button {
+    padding: 0.5rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: 0.25rem;
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+    font: inherit;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-members__button:focus-visible,
+.admin-members__input:focus-visible,
+.admin-members__link:focus-visible,
+.admin-members__back a:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+.admin-members__empty {
+    margin: 0;
+    padding: 1.5rem;
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-background-sub);
+    color: var(--color-text-sub);
+}
+
+/* 表が横に広がるときは、表の中だけを横にスクロールさせる（画面の幅を越えないため） */
+.admin-members__scroll {
+    overflow-x: auto;
+}
+
+.admin-members__table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--color-surface);
+    font-size: var(--font-size-small);
+}
+
+.admin-members__caption {
+    padding: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    text-align: left;
+    caption-side: top;
+}
+
+.admin-members__table th,
+.admin-members__table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.admin-members__table th {
+    border-bottom: 2px solid var(--color-main-dark);
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.admin-members__link {
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.admin-members__back {
+    margin: 2rem 0 0;
 }
 
 /* 画面番号（P-19 など）。見出しの前に小さく置き、どの画面かを探しやすくする */

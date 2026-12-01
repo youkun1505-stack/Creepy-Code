@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>会員情報管理</title>
+    <!-- ファイルを直接開いたときだけ必要な読み込み。Thymeleaf で表示するときは layout.html が読むので、th:remove="all" で消して二重に読まないようにする -->
+    <link rel="stylesheet" href="../../static/css/common.css" th:remove="all">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" th:remove="all">
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 会員情報管理（P-19）の一覧と検索。AdminMemberController から開く。詳細（/admin/members/{id}）は F-2 で作る -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <h1 class="admin-title">会員情報管理</h1>
+        <p class="admin-lead">登録している会員（お客様）の一覧です。氏名かメールアドレスで探せます。</p>
+
+        <!-- 検索の入力欄。GET で送るので、検索の結果を URL のまま開き直せる -->
+        <form class="admin-members__search" method="get" th:action="@{/admin/members}" role="search">
+            <label class="admin-members__label" for="memberKeyword">氏名かメールアドレスで探す</label>
+            <input class="admin-members__input" type="search" id="memberKeyword" name="keyword"
+                   th:value="${keyword}" placeholder="例：山田、example.com">
+            <button class="admin-members__button" type="submit">検索する</button>
+        </form>
+
+        <!-- 該当する会員がいないとき -->
+        <p class="admin-members__empty" th:if="${#lists.isEmpty(members)}">該当する会員はいません</p>
+
+        <!-- 会員の一覧。1人も無いときは表を出さない -->
+        <div class="admin-members__scroll" th:unless="${#lists.isEmpty(members)}">
+            <table class="admin-members__table">
+                <caption class="admin-members__caption">会員の一覧（新しい登録順）</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">氏名</th>
+                        <th scope="col">メールアドレス</th>
+                        <th scope="col">登録日</th>
+                        <th scope="col">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="member : ${members}">
+                        <td th:text="${member.name}">山田 花子</td>
+                        <td th:text="${member.email}">hanako@example.com</td>
+                        <td th:text="${member.registeredOn}">2026/11/05</td>
+                        <td>
+                            <a class="admin-members__link" th:href="@{/admin/members/{id}(id=${member.id})}">詳細を見る</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-members__back"><a th:href="@{/admin/dashboard}">管理者ダッシュボードへ戻る</a></p>
+
+    </main>
+</body>
+</html>

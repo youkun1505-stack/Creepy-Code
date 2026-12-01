@@ -1,0 +1,131 @@
+package com.creepycode.admin.controller;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.creepycode.admin.dto.AdminMemberListItem;
+import com.creepycode.admin.service.AdminMemberService;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.service.LoginUser;
+import com.creepycode.common.config.SecurityConfig;
+
+/**
+ * 会員情報管理（P-19）の一覧と検索の守りと表示のテスト（基本設計書 8-1）。
+ * 管理者だけが開けること、顧客・プランナーは開けないこと、ログインしていない人はログイン画面へ送られることを確かめる。DB は使わない。
+ */
+@WebMvcTest(AdminMemberController.class)
+@Import(SecurityConfig.class)
+class AdminMemberControllerTest {
+
+    private static final LoginUser ADMIN =
+            new LoginUser(3L, "admin@example.com", null, "テスト 管理者", UserRole.ADMIN);
+    private static final LoginUser CUSTOMER =
+            new LoginUser(1L, "customer@example.com", null, "テスト 顧客", UserRole.CUSTOMER);
+    private static final LoginUser PLANNER =
+            new LoginUser(2L, "planner@example.com", null, "テスト プランナー", UserRole.PLANNER);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    // 一覧は Service から取る。ここでは DB を使わないので、偽物を返す
+    @MockitoBean
+    private AdminMemberService adminMemberService;
+
+    // SecurityConfig の認証の部品が使う。ここでは DB を使わないので、差し替えておく
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @BeforeEach
+    void 会員の偽物を用意する() {
+        when(adminMemberService.searchMembers(any()))
+                .thenReturn(List.of(new AdminMemberListItem(5L, "山田 花子", "hanako@example.com", "2026/11/05")));
+    }
+
+    @Test
+    void 管理者は会員情報管理を開ける() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/members"))
+                .andExpect(content().string(containsString("会員情報管理")));
+    }
+
+    @Test
+    void 顧客とプランナーは会員情報管理を開けない() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/members").with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void ログインしていない人は_ログイン画面へ送られる() throws Exception {
+        mockMvc.perform(get("/admin/members"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 一覧に会員の氏名_メール_登録日と_詳細へのリンクが出る() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("山田 花子")))
+                .andExpect(content().string(containsString("hanako@example.com")))
+                .andExpect(content().string(containsString("2026/11/05")))
+                .andExpect(content().string(containsString("href=\"/admin/members/5\"")));
+    }
+
+    @Test
+    void キーワードは_Serviceに渡り_入力欄にも残る() throws Exception {
+        mockMvc.perform(get("/admin/members").param("keyword", "花子").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("keyword", "花子"))
+                .andExpect(content().string(containsString("value=\"花子\"")));
+        verify(adminMemberService).searchMembers(eq("花子"));
+    }
+
+    @Test
+    void キーワードが無いときは_空の文字で_全員を_Serviceに頼む() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("keyword", ""));
+        verify(adminMemberService).searchMembers(null);
+    }
+
+    @Test
+    void 該当する会員がいないときは_該当する会員はいませんと出る() throws Exception {
+        when(adminMemberService.searchMembers(any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/admin/members").param("keyword", "存在しない").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("該当する会員はいません")));
+    }
+
+    @Test
+    void 会員がいるときは_該当する会員はいませんを出さない() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("該当する会員はいません"))));
+    }
+}

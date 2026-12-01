@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
-    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。行き先の画面（P-19・P-20・P-23・P-24）はまだ無いので、押せない形で固定の文字にしている -->
+    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。行き先の画面（P-19）は開けるリンク、P-20・P-23・P-24 はまだ無いので押せない形で固定の文字にしている -->
     <main layout:fragment="content" class="container admin-page">
 
         <h1 class="admin-title">管理者ダッシュボード</h1>
@@ -48,9 +48,8 @@
                     <h2 class="admin-panel__title"><span class="admin-hub__code">P-19</span>会員情報管理</h2>
                     <p class="admin-hub__desc" id="adminDescP19">登録会員の一覧を表示し、情報の検索・閲覧・変更・削除をします。</p>
                     <p class="admin-hub__count" id="adminCountP19">会員数 <strong th:text="${summary.customerCount}">--</strong> 人</p>
-                    <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP19 adminCountP19 adminNoteP19">会員情報管理を開く</span>
-                    <span class="admin-hub__note" id="adminNoteP19">準備中です</span>
+                    <a class="admin-hub__link admin-hub__link--open" th:href="@{/admin/members}" href="/admin/members"
+                       aria-describedby="adminDescP19 adminCountP19">会員情報管理を開く</a>
                 </section>
 
                 <section class="admin-panel" role="tabpanel" id="adminPanelP20" aria-labelledby="adminTabP20">
