@@ -11,6 +11,9 @@ import com.creepycode.chat.entity.Message;
  */
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
-    /** そのプランのメッセージを、送信日時の古い順（画面では上から新しい順に読める順）に取り出す。 */
-    List<Message> findByPlanIdOrderBySentAtAsc(Long planId);
+    /**
+     * そのプランのメッセージを、送信日時の古い順に取り出す（上が古く、下が新しい）。
+     * 同じ送信日時のときは、メッセージ ID の小さい順（先に作られたもの）にして、並びが毎回同じになるようにする。
+     */
+    List<Message> findByPlanIdOrderBySentAtAscMessageIdAsc(Long planId);
 }

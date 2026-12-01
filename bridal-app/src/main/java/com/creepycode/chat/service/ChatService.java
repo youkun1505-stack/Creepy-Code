@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatMessageRow;
+import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.plan.entity.Plan;
@@ -51,6 +52,16 @@ public class ChatService {
     public List<ChatMessageRow> findMessagesForCustomer(Long userId) {
         Plan plan = findCustomerPlan(userId);
         return toRows(plan.getPlanId(), userId);
+    }
+
+    /**
+     * 顧客のチャット画面の中身を作る（担当プランナーが決まっているか・メッセージ一覧）。
+     * プランが無いときは ChatPlanNotFoundException（画面では説明に変える）。担当未定でも一覧は返す。
+     */
+    @Transactional(readOnly = true)
+    public ChatScreen findScreenForCustomer(Long userId) {
+        Plan plan = findCustomerPlan(userId);
+        return new ChatScreen(plan.getPlannerId() != null, toRows(plan.getPlanId(), userId));
     }
 
     /**
@@ -118,7 +129,7 @@ public class ChatService {
     }
 
     private List<ChatMessageRow> toRows(Long planId, Long viewerId) {
-        List<Message> messages = messageRepository.findByPlanIdOrderBySentAtAsc(planId);
+        List<Message> messages = messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(planId);
         Map<Long, String> senderNames = new HashMap<>();
         return messages.stream()
                 .map(message -> new ChatMessageRow(

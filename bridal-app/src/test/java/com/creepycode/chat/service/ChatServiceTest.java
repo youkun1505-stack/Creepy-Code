@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatMessageRow;
+import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.plan.entity.Plan;
@@ -50,7 +51,7 @@ class ChatServiceTest {
     @Test
     void 顧客の一覧は_自分の送信かどうかと名前と本文と送信日時を持つ行で返す() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
-        when(messageRepository.findByPlanIdOrderBySentAtAsc(PLAN_ID)).thenReturn(List.of(
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of(
                 message(PLAN_ID, CUSTOMER_ID, "よろしくお願いします", SENT_AT),
                 message(PLAN_ID, PLANNER_ID, "承知しました", SENT_AT.plusMinutes(1))));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(user(CUSTOMER_ID, "山田 花子", null)));
@@ -66,13 +67,13 @@ class ChatServiceTest {
     @Test
     void 顧客の一覧と送信は_自分の一番新しいプランだけを使い_他のプランのメッセージは混ざらない() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
-        when(messageRepository.findByPlanIdOrderBySentAtAsc(PLAN_ID)).thenReturn(List.of());
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
 
         service.findMessagesForCustomer(CUSTOMER_ID);
         service.sendByCustomer(CUSTOMER_ID, "こんにちは");
 
-        verify(messageRepository).findByPlanIdOrderBySentAtAsc(PLAN_ID);
-        verify(messageRepository, never()).findByPlanIdOrderBySentAtAsc(OTHER_PLAN_ID);
+        verify(messageRepository).findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID);
+        verify(messageRepository, never()).findByPlanIdOrderBySentAtAscMessageIdAsc(OTHER_PLAN_ID);
         ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
         verify(messageRepository).save(saved.capture());
         assertThat(saved.getValue().getPlanId()).isEqualTo(PLAN_ID);
@@ -117,9 +118,42 @@ class ChatServiceTest {
     @Test
     void 担当プランナーが未定でも_一覧は見られる() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, null)));
-        when(messageRepository.findByPlanIdOrderBySentAtAsc(PLAN_ID)).thenReturn(List.of());
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
 
         assertThat(service.findMessagesForCustomer(CUSTOMER_ID)).isEmpty();
+    }
+
+    @Test
+    void 顧客の画面の中身は_担当が決まっているかと一覧を持つ() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of(
+                message(PLAN_ID, CUSTOMER_ID, "よろしくお願いします", SENT_AT)));
+        when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(user(CUSTOMER_ID, "山田 花子", null)));
+
+        ChatScreen screen = service.findScreenForCustomer(CUSTOMER_ID);
+
+        assertThat(screen.plannerAssigned()).isTrue();
+        assertThat(screen.messages()).containsExactly(
+                new ChatMessageRow(true, "山田 花子", "よろしくお願いします", SENT_AT));
+    }
+
+    @Test
+    void 顧客の画面の中身は_担当未定なら_担当未定として一覧も返す() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, null)));
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
+
+        ChatScreen screen = service.findScreenForCustomer(CUSTOMER_ID);
+
+        assertThat(screen.plannerAssigned()).isFalse();
+        assertThat(screen.messages()).isEmpty();
+    }
+
+    @Test
+    void 顧客にプランが無いときは_画面の中身も_プランが無い例外で返す() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findScreenForCustomer(CUSTOMER_ID))
+                .isInstanceOf(ChatPlanNotFoundException.class);
     }
 
     // ---- プランナー ----
@@ -127,7 +161,7 @@ class ChatServiceTest {
     @Test
     void 担当プランナーの一覧は_自分の送信かどうかと名前を付けて返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
-        when(messageRepository.findByPlanIdOrderBySentAtAsc(PLAN_ID)).thenReturn(List.of(
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of(
                 message(PLAN_ID, CUSTOMER_ID, "質問です", SENT_AT),
                 message(PLAN_ID, PLANNER_ID, "お答えします", SENT_AT.plusMinutes(1))));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(user(CUSTOMER_ID, "山田 花子", null)));
@@ -161,7 +195,7 @@ class ChatServiceTest {
                 .isInstanceOf(ChatPlanNotFoundException.class);
         assertThatThrownBy(() -> service.sendByPlanner(OTHER_PLANNER_ID, PLAN_ID, "こんにちは"))
                 .isInstanceOf(ChatPlanNotFoundException.class);
-        verify(messageRepository, never()).findByPlanIdOrderBySentAtAsc(any());
+        verify(messageRepository, never()).findByPlanIdOrderBySentAtAscMessageIdAsc(any());
         verify(messageRepository, never()).save(any());
     }
 
@@ -242,7 +276,7 @@ class ChatServiceTest {
     @Test
     void 送信者が削除済みや見つからないときは_名前を不明にして一覧に残す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
-        when(messageRepository.findByPlanIdOrderBySentAtAsc(PLAN_ID)).thenReturn(List.of(
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of(
                 message(PLAN_ID, CUSTOMER_ID, "削除された人の発言", SENT_AT),
                 message(PLAN_ID, OTHER_CUSTOMER_ID, "見つからない人の発言", SENT_AT)));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(user(CUSTOMER_ID, "削除済み", LocalDateTime.of(2026, 11, 1, 0, 0))));
