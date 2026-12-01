@@ -1,10 +1,12 @@
 package com.creepycode.auth.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 
 /**
  * 利用者（T-01 USERS）の DB アクセス。
@@ -17,4 +19,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** 会員登録に使う：そのメールアドレスの利用者がいるかを返す（削除済みも含む。EMAIL は削除済みでも重ねて登録できないため）。 */
     boolean existsByEmailIgnoreCase(String email);
+
+    /** 管理者のプランナー管理に使う：削除されていない、その種別の利用者を、会員番号の小さい順に取り出す。 */
+    List<User> findByRoleAndDeletedAtIsNullOrderByUserIdAsc(UserRole role);
 }
