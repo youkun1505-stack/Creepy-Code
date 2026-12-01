@@ -1,5 +1,7 @@
 package com.creepycode.plan.dto;
 
+import java.util.Objects;
+
 /**
  * 価格改定がある各アイテム（オプション）の明細情報。
  * 旧単価、最新単価、および差額を保持する。
@@ -38,7 +40,7 @@ public class PriceRevisionItemDto {
         this.oldSubtotal = (long) this.oldUnitPrice * this.quantity;
         this.newSubtotal = (long) this.newUnitPrice * this.quantity;
         this.subtotalDiff = this.newSubtotal - this.oldSubtotal;
-        this.revised = this.oldUnitPrice != this.newUnitPrice;
+        this.revised = !Objects.equals(this.oldUnitPrice, this.newUnitPrice);
     }
 
     public Long getOptionId() {

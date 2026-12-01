@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>プランナーとのチャット</title>
+    <link rel="stylesheet" th:href="@{/css/chat.css}">
+</head>
+<body>
+    <!-- プランナーとのチャット（P-14）：担当プランナーとテキストでやり取りする。送ったあとは、この画面を読み直す -->
+    <main layout:fragment="content" class="container chat-page">
+
+        <div class="chat-head">
+            <h1 class="chat-title">プランナーとのチャット</h1>
+            <a class="chat-button chat-button--secondary" th:href="@{/chat}">最新を表示</a>
+        </div>
+
+        <!-- 送信が失敗したとき（空・長すぎ・担当が未定など）の理由 -->
+        <div class="chat-notice chat-notice--error" th:if="${errorMessage}" role="alert">
+            <p class="chat-notice__text" th:text="${errorMessage}">メッセージを入力してください</p>
+        </div>
+
+        <!-- プランがまだ無いとき -->
+        <div class="chat-notice" th:if="${noPlanMessage}" role="status">
+            <p class="chat-notice__text" th:text="${noPlanMessage}">チャットは、プランができるとご利用いただけます。</p>
+        </div>
+
+        <div th:if="${screen != null}">
+            <section class="chat-box" aria-labelledby="chatListTitle">
+                <h2 class="chat-section-title" id="chatListTitle">これまでのやり取り</h2>
+                <p class="chat-empty" th:if="${#lists.isEmpty(screen.messages())}">まだ、やり取りはありません。</p>
+                <ul class="chat-list" th:unless="${#lists.isEmpty(screen.messages())}">
+                    <li class="chat-item" th:each="row : ${screen.messages()}"
+                        th:classappend="${row.mine()} ? 'chat-item--mine' : 'chat-item--other'">
+                        <p class="chat-item__meta">
+                            <span class="chat-item__name" th:text="${row.senderName()}">担当 太郎</span>
+                            <span class="chat-item__time"
+                                  th:text="${#temporals.format(row.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/11/20 09:00</span>
+                        </p>
+                        <!-- 本文があるときだけ吹き出しを出す（添付だけのメッセージで空の吹き出しを出さない） -->
+                        <p class="chat-item__bubble" th:if="${row.content() != null and !#strings.isEmpty(row.content())}"
+                           th:text="${row.content()}">本文</p>
+                        <!-- 添付ファイル（あれば）：名前のリンク。画像は画面にも表示する -->
+                        <p class="chat-item__file" th:if="${row.hasFile()}">
+                            <a th:href="@{/chat/files/{id}(id=${row.fileId()})}" target="_blank" rel="noopener"
+                               th:text="${row.fileName()}">添付ファイル</a>
+                        </p>
+                        <img class="chat-item__image" th:if="${row.hasFile() and row.image()}"
+                             th:src="@{/chat/files/{id}(id=${row.fileId()})}" th:alt="${row.fileName()}" alt="">
+                    </li>
+                </ul>
+            </section>
+
+            <!-- 担当プランナーが決まっているときだけ入力欄を出す -->
+            <!-- 送信先の URL にも CSRF の値を付ける（10MB 超えで本文が読めなくても、検査が通るように） -->
+            <form class="chat-form" th:if="${screen.plannerAssigned()}" th:action="@{/chat/messages(_csrf=${_csrf?.token})}" method="post"
+                  enctype="multipart/form-data">
+                <label class="chat-form__label" for="chatContent">メッセージ</label>
+                <textarea class="chat-form__input" id="chatContent" name="content" rows="4"
+                          th:text="${draft}"></textarea>
+                <label class="chat-form__label" for="chatFile">添付ファイル（任意）</label>
+                <input class="chat-form__file" type="file" id="chatFile" name="file"
+                       accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+                <p class="chat-form__hint">
+                    添付は、画像（JPEG・PNG）か PDF を1件、10MB まで選べます。本文が空でも添付だけ送れます。
+                </p>
+                <p class="chat-form__hint">
+                    <span th:text="${maxLength}">2000</span>文字以内で入力してください。
+                </p>
+                <button type="submit" class="chat-button chat-button--primary">送る</button>
+            </form>
+
+            <!-- 担当プランナーが未定のとき：入力欄は出さず、説明だけ出す -->
+            <div class="chat-notice" th:unless="${screen.plannerAssigned()}" role="status">
+                <p class="chat-notice__text">担当プランナーが決まるとチャットを使えます。</p>
+            </div>
+        </div>
+
+        <p class="chat-back"><a th:href="@{/}">トップに戻る</a></p>
+    </main>
+</body>
+</html>

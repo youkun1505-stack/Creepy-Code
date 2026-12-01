@@ -39,7 +39,7 @@ class PlannerDashboardServiceTest {
         List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
 
         assertThat(rows).containsExactly(
-                new PlannerPlanRow("山田 花子", "担当プランナーが準備中", LocalDateTime.of(2026, 11, 20, 9, 0)));
+                new PlannerPlanRow(10L, "山田 花子", "担当プランナーが準備中", LocalDateTime.of(2026, 11, 20, 9, 0)));
     }
 
     @Test
@@ -83,6 +83,17 @@ class PlannerDashboardServiceTest {
         Method method = PlanRepository.class.getMethod("findByPlannerIdOrderByUpdatedAtDesc", Long.class);
 
         assertThat(method.getReturnType()).isEqualTo(List.class);
+    }
+
+    @Test
+    void 担当プランの行には_チャットへのリンクに使うプランIDが入る() {
+        Plan plan = plan(10L, 1L, PlanStatus.PLANNER_PREPARING, LocalDateTime.of(2026, 11, 20, 9, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "山田 花子", null)));
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::planId).containsExactly(10L);
     }
 
     private Plan plan(Long planId, Long userId, PlanStatus status, LocalDateTime updatedAt) {

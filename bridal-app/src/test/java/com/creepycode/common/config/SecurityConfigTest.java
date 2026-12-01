@@ -34,6 +34,9 @@ import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginService;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.auth.service.RegisterService;
+import com.creepycode.chat.controller.ChatController;
+import com.creepycode.chat.dto.ChatScreen;
+import com.creepycode.chat.service.ChatService;
 import com.creepycode.common.controller.TopController;
 import com.creepycode.hearing.controller.DeepDiveController;
 import com.creepycode.hearing.service.AiChatService;
@@ -47,7 +50,7 @@ import com.creepycode.plan.service.PlannerDashboardService;
  * ログインしていない人・顧客・プランナーが、それぞれのページを開けるか（開けないか）を確かめる。DB は使わない。
  */
 @WebMvcTest({ TopController.class, LoginController.class, RegisterController.class, DeepDiveController.class,
-        PlannerDashboardController.class })
+        PlannerDashboardController.class, ChatController.class })
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
@@ -81,6 +84,10 @@ class SecurityConfigTest {
     @MockitoBean
     private PlannerDashboardService plannerDashboardService;
 
+    // チャット画面（ChatController）が使う。ここでは「担当が未定で、一覧が空」の顧客として返す
+    @MockitoBean
+    private ChatService chatService;
+
     @BeforeEach
     void setUp() {
         when(loginService.homeUrl(UserRole.CUSTOMER)).thenReturn("/");
@@ -88,6 +95,36 @@ class SecurityConfigTest {
         when(loginService.homeUrl(UserRole.ADMIN)).thenReturn("/admin/dashboard");
         when(aiChatService.findHistory(anyLong())).thenReturn(List.of());
         when(hubStateService.findState(anyLong())).thenReturn(new HubState(HubState.Stage.NEW, null, false));
+        when(chatService.findScreenForCustomer(anyLong())).thenReturn(new ChatScreen(false, List.of()));
+    }
+
+    @Test
+    void ログインしていない人が_チャットを開くと_ログイン画面へ送られ_送信もできない() throws Exception {
+        mockMvc.perform(get("/chat"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        mockMvc.perform(post("/chat/messages").with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 顧客はチャットを開けて_送信もできる() throws Exception {
+        mockMvc.perform(get("/chat").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("chat/customer-chat"));
+        mockMvc.perform(post("/chat/messages").with(user(CUSTOMER)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(redirectedUrl("/chat"));
+    }
+
+    @Test
+    void プランナーと管理者はチャットを開けず_送信もできない() throws Exception {
+        mockMvc.perform(get("/chat").with(user(PLANNER))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/chat").with(user(ADMIN))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/chat/messages").with(user(PLANNER)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/chat/messages").with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
