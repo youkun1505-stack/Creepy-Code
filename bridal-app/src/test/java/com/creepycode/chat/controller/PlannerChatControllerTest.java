@@ -1,0 +1,201 @@
+package com.creepycode.chat.controller;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.service.LoginUser;
+import com.creepycode.chat.dto.ChatMessageRow;
+import com.creepycode.chat.dto.PlannerChatScreen;
+import com.creepycode.chat.service.ChatInputException;
+import com.creepycode.chat.service.ChatPlanNotFoundException;
+import com.creepycode.chat.service.ChatService;
+import com.creepycode.common.config.SecurityConfig;
+
+/**
+ * プランナーのチャット画面（P-17）の Controller のテスト。DB は使わず、Service は偽物にする。
+ */
+@WebMvcTest(PlannerChatController.class)
+@Import(SecurityConfig.class)
+class PlannerChatControllerTest {
+
+    private static final String PATH = "/planner/plans/10/chat";
+    private static final String SEND_PATH = "/planner/plans/10/chat/messages";
+    private static final String OTHER_PATH = "/planner/plans/99/chat";
+    private static final LoginUser PLANNER =
+            new LoginUser(2L, "planner@example.com", null, "テスト プランナー", UserRole.PLANNER);
+    private static final LoginUser CUSTOMER =
+            new LoginUser(1L, "customer@example.com", null, "テスト 顧客", UserRole.CUSTOMER);
+    private static final LoginUser ADMIN =
+            new LoginUser(3L, "admin@example.com", null, "テスト 管理者", UserRole.ADMIN);
+    private static final LocalDateTime SENT_AT = LocalDateTime.of(2026, 11, 20, 9, 0);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private ChatService chatService;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @BeforeEach
+    void setUp() {
+        when(chatService.findScreenForPlanner(2L, 10L)).thenReturn(new PlannerChatScreen("山田 花子", List.of(
+                new ChatMessageRow(false, "山田 花子", "よろしくお願いします", SENT_AT),
+                new ChatMessageRow(true, "テスト プランナー", "承知しました", SENT_AT.plusMinutes(1)))));
+    }
+
+    // ---- 表示 ----
+
+    @Test
+    void ログインしていないとログイン画面へ送り_一覧は読まない() throws Exception {
+        mockMvc.perform(get(PATH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(chatService, never()).findScreenForPlanner(any(), any());
+    }
+
+    @Test
+    void お客様と管理者は開けず_403になる() throws Exception {
+        mockMvc.perform(get(PATH).with(user(CUSTOMER))).andExpect(status().isForbidden());
+        mockMvc.perform(get(PATH).with(user(ADMIN))).andExpect(status().isForbidden());
+        verify(chatService, never()).findScreenForPlanner(any(), any());
+    }
+
+    @Test
+    void 担当プランナーは開けて_お客様の名前と一覧と入力欄と最新を表示のボタンを出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("chat/planner-chat"))
+                .andExpect(model().attribute("planId", 10L))
+                .andExpect(model().attribute("maxLength", 2000))
+                .andExpect(content().string(containsString("お客様：")))
+                .andExpect(content().string(containsString("山田 花子")))
+                .andExpect(content().string(containsString("よろしくお願いします")))
+                .andExpect(content().string(containsString("承知しました")))
+                .andExpect(content().string(containsString("2026/11/20 09:00")))
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/chat/messages?_csrf=")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")))
+                .andExpect(content().string(containsString("最新を表示")))
+                .andExpect(content().string(containsString("href=\"/planner/dashboard\"")));
+        verify(chatService).findScreenForPlanner(2L, 10L);
+    }
+
+    @Test
+    void 担当外や存在しないプランは_404になる() throws Exception {
+        when(chatService.findScreenForPlanner(2L, 99L)).thenThrow(new ChatPlanNotFoundException());
+
+        mockMvc.perform(get(OTHER_PATH).with(user(PLANNER)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void エラーの理由が引き継がれていれば_画面に出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER))
+                        .flashAttr("errorMessage", "メッセージは2000文字以内で入力してください")
+                        .flashAttr("draft", "下書きの文"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("メッセージは2000文字以内で入力してください")))
+                .andExpect(content().string(containsString("下書きの文")));
+    }
+
+    @Test
+    void 本文のスクリプトは_そのまま出さず_文字として出す() throws Exception {
+        when(chatService.findScreenForPlanner(2L, 10L)).thenReturn(new PlannerChatScreen("山田 花子", List.of(
+                new ChatMessageRow(false, "山田 花子", "<script>alert1</script>", SENT_AT))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;script&gt;alert1&lt;/script&gt;")))
+                .andExpect(content().string(not(containsString("<script>alert1</script>"))));
+    }
+
+    @Test
+    void 入力欄のフォームには_CSRFの隠し項目を入れる() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                // 送信先の URL にも CSRF の値を付ける（10MB 超えで本文が読めなくても検査が通るように）
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/chat/messages?_csrf=")));
+    }
+
+    // ---- 送信 ----
+
+    @Test
+    void 担当プランナーの送信は_本文を渡して_同じプランのチャットへ戻す() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(user(PLANNER)).with(csrf())
+                        .param("content", "お見積もりを送ります"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH));
+        verify(chatService).sendByPlanner(2L, 10L, "お見積もりを送ります", null);
+    }
+
+    @Test
+    void 空の送信は_理由を画面に返して_同じプランのチャットへ戻す() throws Exception {
+        doThrow(new ChatInputException("メッセージを入力してください"))
+                .when(chatService).sendByPlanner(eq(2L), eq(10L), any(), any());
+
+        mockMvc.perform(post(SEND_PATH).with(user(PLANNER)).with(csrf()).param("content", "  "))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "メッセージを入力してください"));
+    }
+
+    @Test
+    void 担当外のプランへの送信は_404になり_保存しない() throws Exception {
+        doThrow(new ChatPlanNotFoundException())
+                .when(chatService).sendByPlanner(eq(2L), eq(99L), any(), any());
+
+        mockMvc.perform(post("/planner/plans/99/chat/messages").with(user(PLANNER)).with(csrf())
+                        .param("content", "こんにちは"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFの値が無い送信は断り_保存しない() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(user(PLANNER))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
+        verify(chatService, never()).sendByPlanner(any(), any(), any(), any());
+    }
+
+    @Test
+    void お客様と管理者の送信は_403になり_保存しない() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(SEND_PATH).with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
+        verify(chatService, never()).sendByPlanner(any(), any(), any(), any());
+    }
+}

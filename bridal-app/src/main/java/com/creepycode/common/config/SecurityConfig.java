@@ -46,6 +46,8 @@ public class SecurityConfig {
                                 "/favicon.ico", "/error").permitAll()
                         // 事前ヒアリング・AIに相談する は一般会員（顧客）だけ（8-1）
                         .requestMatchers("/hearing/**").hasRole("CUSTOMER")
+                        // プランナーとのチャット（P-14）は顧客だけ。プランナー側の画面は /planner/** の下に置く
+                        .requestMatchers("/chat", "/chat/**").hasRole("CUSTOMER")
                         .requestMatchers("/planner/**").hasRole("PLANNER")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         // ほかのページは、ログインしていれば見られる

@@ -20,11 +20,11 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     /** その担当プランナーのプランを、更新日時の新しい順に取り出す（担当が無いときは空）。 */
     List<Plan> findByPlannerIdOrderByUpdatedAtDesc(Long plannerId);
 
+    /** 指定のステータスのプランの件数を返す（管理者ダッシュボードの担当未定のプラン数と、プランナー管理のアサイン中の件数に使う）。 */
+    long countByStatus(PlanStatus status);
+
     /** 担当プランナーが指定された人たちのプランを、まとめて取り出す（管理者のプランナー管理で件数を数えるため）。 */
     List<Plan> findByPlannerIdIn(Collection<Long> plannerIds);
-
-    /** その状態のプランの件数を数える（例：プランナーアサイン中の件数）。 */
-    long countByStatus(PlanStatus status);
 
     /** その状態のプランを、更新日時の古い順に取り出す（管理者の担当割り当ての一覧で、古いものから並べるため）。 */
     List<Plan> findByStatusOrderByUpdatedAtAsc(PlanStatus status);

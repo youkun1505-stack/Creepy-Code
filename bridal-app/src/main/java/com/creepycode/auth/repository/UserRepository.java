@@ -20,6 +20,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** 会員登録に使う：そのメールアドレスの利用者がいるかを返す（削除済みも含む。EMAIL は削除済みでも重ねて登録できないため）。 */
     boolean existsByEmailIgnoreCase(String email);
 
+    /** 管理者ダッシュボードの会員数に使う：その種別で、削除されていない利用者の件数を返す。 */
+    long countByRoleAndDeletedAtIsNull(UserRole role);
+
     /** 管理者のプランナー管理に使う：削除されていない、その種別の利用者を、会員番号の小さい順に取り出す。 */
     List<User> findByRoleAndDeletedAtIsNullOrderByUserIdAsc(UserRole role);
 

@@ -43,7 +43,7 @@ public class PlannerDashboardService {
     }
 
     private PlannerPlanRow toRow(Plan plan) {
-        return new PlannerPlanRow(customerName(plan), plan.getStatus().getLabel(), plan.getUpdatedAt());
+        return new PlannerPlanRow(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(), plan.getUpdatedAt());
     }
 
     private String customerName(Plan plan) {
