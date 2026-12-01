@@ -4,10 +4,14 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -16,6 +20,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.creepycode.admin.dto.AdminDashboardSummary;
+import com.creepycode.admin.service.AdminDashboardService;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
@@ -37,6 +43,16 @@ class AdminDashboardControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    // 画面に出す4つの数字は Service から取る。ここでは DB を使わないので、偽物を返す
+    @MockitoBean
+    private AdminDashboardService adminDashboardService;
+
+    @BeforeEach
+    void 数字の偽物を用意する() {
+        when(adminDashboardService.summarize())
+                .thenReturn(new AdminDashboardSummary(12L, 3L, 40L, "4.3点"));
+    }
 
     // SecurityConfig の認証の部品が使う。ここでは DB を使わないので、差し替えておく
     @MockitoBean
@@ -63,5 +79,32 @@ class AdminDashboardControllerTest {
         mockMvc.perform(get("/admin/dashboard"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 画面に渡る_summary_には偽の4つの数字が入る() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("summary",
+                        new AdminDashboardSummary(12L, 3L, 40L, "4.3点")));
+    }
+
+    @Test
+    void 本文に4つの数字が出る() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<strong>12</strong>")))
+                .andExpect(content().string(containsString("<strong>3</strong>")))
+                .andExpect(content().string(containsString("<strong>40</strong>")))
+                .andExpect(content().string(containsString("<strong>4.3点</strong>")));
+    }
+
+    @Test
+    void 評価が無いときは_満足度に_まだありません_と出る() throws Exception {
+        when(adminDashboardService.summarize())
+                .thenReturn(new AdminDashboardSummary(12L, 3L, 40L, "まだありません"));
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<strong>まだありません</strong>")));
     }
 }

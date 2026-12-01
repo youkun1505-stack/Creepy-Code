@@ -21,26 +21,30 @@
             <ul class="admin-hub__list">
                 <li class="admin-hub__item">
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP19 adminNoteP19"><span class="admin-hub__code">P-19</span>会員情報管理</span>
+                          aria-describedby="adminDescP19 adminCountP19 adminNoteP19"><span class="admin-hub__code">P-19</span>会員情報管理</span>
                     <span class="admin-hub__desc" id="adminDescP19">登録会員の一覧を表示し、情報の検索・閲覧・変更・削除をします。</span>
+                    <span class="admin-hub__count" id="adminCountP19">会員数 <strong th:text="${summary.customerCount}">--</strong> 人</span>
                     <span class="admin-hub__note" id="adminNoteP19">準備中です</span>
                 </li>
                 <li class="admin-hub__item">
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP20 adminNoteP20"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</span>
+                          aria-describedby="adminDescP20 adminCountP20 adminNoteP20"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</span>
                     <span class="admin-hub__desc" id="adminDescP20">プランナーごとの顧客満足度スコアと、AI雛形の修正差分数を一覧表示します。</span>
+                    <span class="admin-hub__count" id="adminCountP20">満足度の平均 <strong th:text="${summary.satisfactionAverage}">--</strong></span>
                     <span class="admin-hub__note" id="adminNoteP20">準備中です</span>
                 </li>
                 <li class="admin-hub__item">
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP23 adminNoteP23"><span class="admin-hub__code">P-23</span>プランナー管理</span>
+                          aria-describedby="adminDescP23 adminCountP23 adminNoteP23"><span class="admin-hub__code">P-23</span>プランナー管理</span>
                     <span class="admin-hub__desc" id="adminDescP23">担当件数と稼働状況をプランナーごとに一覧表示し、担当未定のプランに担当を割り当てます。</span>
+                    <span class="admin-hub__count" id="adminCountP23">担当未定のプラン <strong th:text="${summary.unassignedPlanCount}">--</strong> 件</span>
                     <span class="admin-hub__note" id="adminNoteP23">準備中です</span>
                 </li>
                 <li class="admin-hub__item">
                     <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP24 adminNoteP24"><span class="admin-hub__code">P-24</span>料金ダッシュボード</span>
+                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24"><span class="admin-hub__code">P-24</span>料金ダッシュボード</span>
                     <span class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</span>
+                    <span class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</span>
                     <span class="admin-hub__note" id="adminNoteP24">準備中です</span>
                 </li>
             </ul>

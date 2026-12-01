@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
 
 /**
  * プラン（T-04 PLANS）の DB アクセス。
@@ -17,4 +18,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** その担当プランナーのプランを、更新日時の新しい順に取り出す（担当が無いときは空）。 */
     List<Plan> findByPlannerIdOrderByUpdatedAtDesc(Long plannerId);
+
+    /** 指定のステータスのプランの件数を返す（管理者ダッシュボードの担当未定のプラン数に使う）。 */
+    long countByStatus(PlanStatus status);
 }

@@ -69,3 +69,18 @@
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
 }
+
+/* 4つの数字。行き先の説明と準備中の札の間に置き、数字は太字で目立たせる（画面番号と同じ見出しの色） */
+.admin-hub__count {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+}
+
+.admin-hub__count strong {
+    color: var(--color-main-dark);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
