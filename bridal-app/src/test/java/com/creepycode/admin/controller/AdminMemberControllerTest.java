@@ -4,10 +4,13 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -29,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.creepycode.admin.dto.AdminMemberDetail;
+import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
 import com.creepycode.admin.service.AdminMemberService;
 import com.creepycode.auth.entity.UserRole;
@@ -187,6 +191,141 @@ class AdminMemberControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/members"))
                 .andExpect(flash().attribute("flashMessage", "その会員は見つかりませんでした。"));
+    }
+
+    @Test
+    void 変更画面は_管理者だけが開け_今の氏名とメールが入る() throws Exception {
+        when(adminMemberService.findEditForm(5L)).thenReturn(Optional.of(editForm()));
+
+        mockMvc.perform(get("/admin/members/5/edit").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/member-edit"))
+                .andExpect(content().string(containsString("value=\"山田 花子\"")))
+                .andExpect(content().string(containsString("value=\"hanako@example.com\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+        mockMvc.perform(get("/admin/members/5/edit").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/members/5/edit").with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 変更画面で_ログインしていない人は_ログイン画面へ送られる() throws Exception {
+        mockMvc.perform(get("/admin/members/5/edit"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 変更画面で_対象がいないときは_一覧へ戻して_その旨を出す() throws Exception {
+        when(adminMemberService.findEditForm(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/members/99/edit").with(user(ADMIN)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members"))
+                .andExpect(flash().attribute("flashMessage", "その会員は見つかりませんでした。"));
+    }
+
+    @Test
+    void 保存できたら_詳細へ戻り_変更しましたと出す() throws Exception {
+        when(adminMemberService.updateMember(eq(5L), any())).thenReturn(AdminMemberService.UpdateResult.SAVED);
+
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(ADMIN))
+                        .param("name", "山田 次郎").param("email", "jiro@example.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members/5"))
+                .andExpect(flash().attribute("flashMessage", "変更しました"));
+        verify(adminMemberService).updateMember(eq(5L), any());
+    }
+
+    @Test
+    void 詳細は_変更しましたの知らせを出す() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(detailWithPlan()));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)).flashAttr("flashMessage", "変更しました"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("変更しました")));
+    }
+
+    @Test
+    void 保存は_管理者だけができ_顧客とプランナーは403になる() throws Exception {
+        when(adminMemberService.updateMember(eq(5L), any())).thenReturn(AdminMemberService.UpdateResult.SAVED);
+
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(CUSTOMER))
+                        .param("name", "山田 次郎").param("email", "jiro@example.com"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(PLANNER))
+                        .param("name", "山田 次郎").param("email", "jiro@example.com"))
+                .andExpect(status().isForbidden());
+        verify(adminMemberService, never()).updateMember(any(), any());
+    }
+
+    @Test
+    void 保存で_csrfが無いと403になり_ログインしていない人は_ログイン画面へ送られる() throws Exception {
+        mockMvc.perform(post("/admin/members/5/edit").with(user(ADMIN))
+                        .param("name", "山田 次郎").param("email", "jiro@example.com"))
+                .andExpect(status().isForbidden());
+        // 未ログインの確認なので csrf は付ける（csrf が無いと、ログイン画面へ送る前に 403 になるため）
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf())
+                        .param("name", "山田 次郎").param("email", "jiro@example.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(adminMemberService, never()).updateMember(any(), any());
+    }
+
+    @Test
+    void 氏名が空のときは_保存せず_入力画面へ戻して理由を出す() throws Exception {
+        when(adminMemberService.findEditForm(5L)).thenReturn(Optional.of(editForm()));
+
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(ADMIN))
+                        .param("name", "").param("email", "jiro@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/member-edit"))
+                .andExpect(content().string(containsString("氏名を入力してください")));
+        verify(adminMemberService, never()).updateMember(any(), any());
+    }
+
+    @Test
+    void メールの形が正しくないときは_保存せず_入力画面へ戻して理由を出す() throws Exception {
+        when(adminMemberService.findEditForm(5L)).thenReturn(Optional.of(editForm()));
+
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(ADMIN))
+                        .param("name", "山田 次郎").param("email", "not-an-email"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/member-edit"))
+                .andExpect(content().string(containsString("メールアドレスの形で入力してください")));
+        verify(adminMemberService, never()).updateMember(any(), any());
+    }
+
+    @Test
+    void ほかの会員と同じメールのときは_保存せず_入力画面へ戻して理由を出す() throws Exception {
+        when(adminMemberService.findEditForm(5L)).thenReturn(Optional.of(editForm()));
+        when(adminMemberService.updateMember(eq(5L), any())).thenReturn(AdminMemberService.UpdateResult.EMAIL_TAKEN);
+
+        mockMvc.perform(post("/admin/members/5/edit").with(csrf()).with(user(ADMIN))
+                        .param("name", "山田 次郎").param("email", "taro@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/member-edit"))
+                .andExpect(content().string(containsString("このメールアドレスは、ほかの会員がすでに使っています")));
+    }
+
+    @Test
+    void 保存のときに対象がいなければ_一覧へ戻して_その旨を出す() throws Exception {
+        when(adminMemberService.findEditForm(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/admin/members/99/edit").with(csrf()).with(user(ADMIN))
+                        .param("name", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members"))
+                .andExpect(flash().attribute("flashMessage", "その会員は見つかりませんでした。"));
+        verify(adminMemberService, never()).updateMember(any(), any());
+    }
+
+    private AdminMemberEditForm editForm() {
+        AdminMemberEditForm form = new AdminMemberEditForm();
+        form.setName("山田 花子");
+        form.setEmail("hanako@example.com");
+        return form;
     }
 
     private AdminMemberDetail detailWithPlan() {

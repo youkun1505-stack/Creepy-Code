@@ -1,9 +1,11 @@
 package com.creepycode.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.creepycode.admin.dto.AdminMemberDetail;
+import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
 import com.creepycode.admin.repository.MemberRepository;
 import com.creepycode.auth.entity.User;
@@ -169,6 +172,65 @@ class AdminMemberServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThat(service.findDetail(99L)).isEmpty();
+    }
+
+    @Test
+    void 変更画面には_今の氏名とメールアドレスが入る() {
+        stubDetailCustomer(1L, member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00"));
+
+        AdminMemberEditForm form = service.findEditForm(1L).orElseThrow();
+
+        assertThat(form.getName()).isEqualTo("山田 花子");
+        assertThat(form.getEmail()).isEqualTo("hanako@example.com");
+    }
+
+    @Test
+    void 変更は_氏名とメールを書き換え_更新日を入れ_種別とパスワードは変えない() {
+        User customer = member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00");
+        customer.setPasswordHash("hash-before");
+        stubDetailCustomer(1L, customer);
+        LocalDateTime before = LocalDateTime.now();
+
+        AdminMemberService.UpdateResult result = service.updateMember(1L, form("  山田 次郎 ", "Jiro@Example.COM "));
+
+        assertThat(result).isEqualTo(AdminMemberService.UpdateResult.SAVED);
+        assertThat(customer.getName()).isEqualTo("山田 次郎");
+        assertThat(customer.getEmail()).isEqualTo("jiro@example.com");
+        assertThat(customer.getUpdatedAt()).isNotNull().isAfterOrEqualTo(before);
+        assertThat(customer.getRole()).isEqualTo(UserRole.CUSTOMER);
+        assertThat(customer.getPasswordHash()).isEqualTo("hash-before");
+        verify(memberRepository).save(customer);
+    }
+
+    @Test
+    void 同じメールアドレスをほかの利用者が使っているときは_保存せず_EMAIL_TAKENを返す() {
+        User customer = member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00");
+        stubDetailCustomer(1L, customer);
+        when(memberRepository.existsByEmailIgnoreCaseAndUserIdNot("taro@example.com", 1L)).thenReturn(true);
+
+        AdminMemberService.UpdateResult result = service.updateMember(1L, form("山田 花子", "Taro@Example.com"));
+
+        assertThat(result).isEqualTo(AdminMemberService.UpdateResult.EMAIL_TAKEN);
+        assertThat(customer.getEmail()).isEqualTo("hanako@example.com");
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    void 顧客でないか削除済みか存在しない会員は変更できず_NOT_FOUNDを返す() {
+        when(memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(anyLong(), eq(UserRole.CUSTOMER)))
+                .thenReturn(Optional.empty());
+
+        assertThat(service.updateMember(99L, form("山田 次郎", "jiro@example.com")))
+                .isEqualTo(AdminMemberService.UpdateResult.NOT_FOUND);
+        assertThat(service.findEditForm(99L)).isEmpty();
+        verify(memberRepository, never()).save(any());
+    }
+
+    private AdminMemberEditForm form(String name, String email) {
+        AdminMemberEditForm form = new AdminMemberEditForm();
+        form.setName(name);
+        form.setEmail(email);
+        return form;
     }
 
     private void stubCustomers(User... users) {

@@ -10,11 +10,14 @@
     <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
-    <!-- 会員情報管理（P-19）の詳細。AdminMemberController から開く。変更（F-3）と削除（F-4）は、まだ作っていないので入口だけ置く -->
+    <!-- 会員情報管理（P-19）の詳細。AdminMemberController から開く。変更（F-3）は作った。削除（F-4）は、まだ作っていないので入口だけ置く -->
     <main layout:fragment="content" class="container admin-page">
 
         <h1 class="admin-title">会員の詳細</h1>
         <p class="admin-lead">会員の基本情報と、最新のプランの状況です。</p>
+
+        <!-- 変更を保存したあとに出す知らせ（「変更しました」）。詳細へ戻ったときに出す -->
+        <p class="admin-members__notice" role="status" th:if="${flashMessage}" th:text="${flashMessage}">お知らせ</p>
 
         <!-- 基本情報 -->
         <section class="admin-member-detail__section" aria-labelledby="memberBasicTitle">
@@ -43,7 +46,7 @@
             </dl>
         </section>
 
-        <!-- 操作。変更は F-3、削除は F-4 で作る。今は入口だけ置き、削除は押せない形にしている -->
+        <!-- 操作。変更は F-3 で作った。削除は F-4 で作る。今は入口だけ置き、削除は押せない形にしている -->
         <section class="admin-member-detail__section" aria-labelledby="memberActionTitle">
             <h2 class="admin-member-detail__heading" id="memberActionTitle">操作</h2>
             <p class="admin-member-detail__actions">

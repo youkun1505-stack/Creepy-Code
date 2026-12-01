@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.admin.dto.AdminMemberDetail;
+import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
 import com.creepycode.admin.repository.MemberRepository;
 import com.creepycode.auth.entity.User;
@@ -61,6 +62,49 @@ public class AdminMemberService {
     public Optional<AdminMemberDetail> findDetail(Long userId) {
         return memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(userId, UserRole.CUSTOMER)
                 .map(this::toDetail);
+    }
+
+    /** 変更の結果。SAVED は保存できた、NOT_FOUND は対象の会員がいない（顧客でない・削除済みを含む）、EMAIL_TAKEN は同じメールアドレスをほかの利用者が使っている。 */
+    public enum UpdateResult {
+        SAVED, NOT_FOUND, EMAIL_TAKEN
+    }
+
+    /**
+     * 変更画面に最初に入れる、今の氏名とメールアドレスを返す。対象は顧客で論理削除されていない会員だけ。
+     * 存在しない・顧客でない・削除済みの id は空を返す（呼ぶ側で一覧に戻す）。
+     */
+    @Transactional(readOnly = true)
+    public Optional<AdminMemberEditForm> findEditForm(Long userId) {
+        return memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(userId, UserRole.CUSTOMER)
+                .map(user -> {
+                    AdminMemberEditForm form = new AdminMemberEditForm();
+                    form.setName(user.getName());
+                    form.setEmail(user.getEmail());
+                    return form;
+                });
+    }
+
+    /**
+     * 氏名とメールアドレスを書き換え、更新日（UPDATED_AT）を今の日時にする（メンバーの決定）。
+     * 種別（ROLE）とパスワードは変えない。メールアドレスは小文字にそろえて保存する（会員登録と同じ）。
+     * 同じメールアドレスをほかの利用者（削除済みを含む）が使っていれば保存せず EMAIL_TAKEN を返す。
+     */
+    @Transactional
+    public UpdateResult updateMember(Long userId, AdminMemberEditForm form) {
+        Optional<User> target = memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(userId, UserRole.CUSTOMER);
+        if (target.isEmpty()) {
+            return UpdateResult.NOT_FOUND;
+        }
+        String email = form.getEmail().strip().toLowerCase(Locale.ROOT);
+        if (memberRepository.existsByEmailIgnoreCaseAndUserIdNot(email, userId)) {
+            return UpdateResult.EMAIL_TAKEN;
+        }
+        User user = target.get();
+        user.setName(form.getName().strip());
+        user.setEmail(email);
+        user.setUpdatedAt(LocalDateTime.now());
+        memberRepository.save(user);
+        return UpdateResult.SAVED;
     }
 
     /** 文字（氏名・メール）に word（小文字にしてある）が含まれるかを返す。文字が無いときは含まないとする。 */
