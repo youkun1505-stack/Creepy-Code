@@ -45,6 +45,9 @@ public class Plan {
     // 合意済みになった日時（未合意は NULL）
     private LocalDateTime agreedAt;
 
+    // プランナーを割り当てた日時（未割り当ては NULL）
+    private LocalDateTime assignedAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -63,6 +66,16 @@ public class Plan {
 
     public Long getPlannerId() {
         return plannerId;
+    }
+
+    // 担当プランナーと割り当て日時を入れる（状態・updatedAt は呼ぶ側で決める）
+    public void assign(Long plannerId, LocalDateTime assignedAt) {
+        this.plannerId = plannerId;
+        this.assignedAt = assignedAt;
+    }
+
+    public LocalDateTime getAssignedAt() {
+        return assignedAt;
     }
 
     public Long getAnswerId() {
