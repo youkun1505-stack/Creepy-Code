@@ -22,4 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** 管理者のプランナー管理に使う：削除されていない、その種別の利用者を、会員番号の小さい順に取り出す。 */
     List<User> findByRoleAndDeletedAtIsNullOrderByUserIdAsc(UserRole role);
+
+    /** 管理者の担当割り当てに使う：その会員番号の、削除されていない、その種別の利用者を探す（違えば空）。 */
+    Optional<User> findByUserIdAndRoleAndDeletedAtIsNull(Long userId, UserRole role);
 }

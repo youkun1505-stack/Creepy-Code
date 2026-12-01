@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>担当プランナーの割り当て</title>
+</head>
+<body>
+    <!-- 担当プランナーの割り当て（P-23）：「プランナーアサイン中」のプランを古い順に出す -->
+    <main layout:fragment="content" class="container site-main">
+
+        <h1 class="page-title">担当プランナーの割り当て</h1>
+        <p class="page-lead">「プランナーアサイン中」のプランを、古い順に並べています。1件ずつ開いて、担当するプランナーを選んでください。</p>
+
+        <p class="alert alert-success" role="status" th:if="${flashMessage}" th:text="${flashMessage}">割り当てました。</p>
+        <p class="alert alert-danger" role="alert" th:if="${flashError}" th:text="${flashError}">エラー</p>
+
+        <p th:if="${#lists.isEmpty(plans)}">いま、担当プランナーを待っているプランはありません。</p>
+
+        <table class="table" th:unless="${#lists.isEmpty(plans)}">
+            <thead>
+                <tr>
+                    <th scope="col">プラン番号</th>
+                    <th scope="col">アサイン中になった日時</th>
+                    <th scope="col">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="plan : ${plans}">
+                    <td th:text="${plan.planId()}">1</td>
+                    <td th:text="${#temporals.format(plan.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/12/01 10:00</td>
+                    <td>
+                        <a class="btn btn-outline-primary btn-sm" th:href="@{/admin/plans/{id}/assign(id=${plan.planId()})}">開いて割り当てる</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p><a th:href="@{/admin/planners}">プランナー管理に戻る</a></p>
+    </main>
+</body>
+</html>

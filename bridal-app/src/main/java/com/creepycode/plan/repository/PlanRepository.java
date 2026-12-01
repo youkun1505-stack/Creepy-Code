@@ -25,4 +25,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** その状態のプランの件数を数える（例：プランナーアサイン中の件数）。 */
     long countByStatus(PlanStatus status);
+
+    /** その状態のプランを、更新日時の古い順に取り出す（管理者の担当割り当ての一覧で、古いものから並べるため）。 */
+    List<Plan> findByStatusOrderByUpdatedAtAsc(PlanStatus status);
 }
