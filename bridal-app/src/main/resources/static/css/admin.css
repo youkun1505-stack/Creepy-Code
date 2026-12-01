@@ -316,23 +316,26 @@
     margin: 0;
 }
 
-/* 押せない削除ボタン。枠を点線にし、文字は薄くして「押せない」が分かるようにする（色だけに頼らない） */
-.admin-member-detail__disabled {
+/* 削除ボタン（F-4）。押すと確認が出る。枠を実線にして、押せるボタンだと分かるようにする */
+.admin-member-detail__delete {
+    margin: 0;
+}
+
+.admin-member-detail__delete-button {
     padding: 0.5rem 1.25rem;
-    border: 1px dashed var(--color-text-sub);
+    border: 2px solid var(--color-text-sub);
     border-radius: 0.25rem;
     background-color: var(--color-background-sub);
-    color: var(--color-text-sub);
+    color: var(--color-text);
     font: inherit;
     font-size: var(--font-size-small);
     font-weight: 700;
-    cursor: not-allowed;
+    cursor: pointer;
 }
 
-.admin-member-detail__note {
-    margin: 0.5rem 0 0;
-    color: var(--color-text-sub);
-    font-size: var(--font-size-small);
+.admin-member-detail__delete-button:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
 }
 
 .admin-member-detail__actions a:focus-visible {

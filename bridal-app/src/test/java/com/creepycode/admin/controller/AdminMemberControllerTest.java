@@ -321,6 +321,73 @@ class AdminMemberControllerTest {
         verify(adminMemberService, never()).updateMember(any(), any());
     }
 
+    @Test
+    void 管理者が削除すると_一覧へ戻り_削除しましたと出る() throws Exception {
+        when(adminMemberService.deleteMember(5L)).thenReturn(true);
+
+        mockMvc.perform(post("/admin/members/5/delete").with(csrf()).with(user(ADMIN)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members"))
+                .andExpect(flash().attribute("flashMessage", "削除しました"));
+        verify(adminMemberService).deleteMember(5L);
+    }
+
+    @Test
+    void 削除の知らせは_一覧の画面に出る() throws Exception {
+        mockMvc.perform(get("/admin/members").with(user(ADMIN)).flashAttr("flashMessage", "削除しました"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("admin-members__notice")))
+                .andExpect(content().string(containsString("削除しました")));
+    }
+
+    @Test
+    void 削除は_顧客とプランナーは403になり_Serviceを呼ばない() throws Exception {
+        mockMvc.perform(post("/admin/members/5/delete").with(csrf()).with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/members/5/delete").with(csrf()).with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+        verify(adminMemberService, never()).deleteMember(any());
+    }
+
+    @Test
+    void 削除で_csrfが無いと403になり_Serviceを呼ばない() throws Exception {
+        mockMvc.perform(post("/admin/members/5/delete").with(user(ADMIN)))
+                .andExpect(status().isForbidden());
+        verify(adminMemberService, never()).deleteMember(any());
+    }
+
+    @Test
+    void 削除で_ログインしていない人は_ログイン画面へ送られる() throws Exception {
+        mockMvc.perform(post("/admin/members/5/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(adminMemberService, never()).deleteMember(any());
+    }
+
+    @Test
+    void 削除できない対象のときは_削除せず_一覧へ戻して_その旨を出す() throws Exception {
+        when(adminMemberService.deleteMember(99L)).thenReturn(false);
+
+        mockMvc.perform(post("/admin/members/99/delete").with(csrf()).with(user(ADMIN)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members"))
+                .andExpect(flash().attribute("flashMessage", "その会員は見つかりませんでした。"));
+    }
+
+    @Test
+    void 詳細に_削除のフォームが出て_今は押せないという説明は出ない() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(detailWithPlan()));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/admin/members/5/delete\"")))
+                .andExpect(content().string(containsString("method=\"post\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("data-confirm=")))
+                .andExpect(content().string(not(containsString("今は押せません"))))
+                .andExpect(content().string(containsString("/js/admin.js")));
+    }
+
     private AdminMemberEditForm editForm() {
         AdminMemberEditForm form = new AdminMemberEditForm();
         form.setName("山田 花子");

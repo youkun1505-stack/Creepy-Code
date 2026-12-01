@@ -107,6 +107,25 @@ public class AdminMemberService {
         return UpdateResult.SAVED;
     }
 
+    /**
+     * 会員を論理削除する。DELETED_AT に今の日時を入れる（行は消さない。メンバーの決定）。
+     * 更新日（UPDATED_AT）も今の日時にする（F-3 の変更と同じく、行を書き換えたときは更新日も入れる）。
+     * 対象は顧客で論理削除されていない会員だけ。顧客でない（管理者自身・プランナーを含む）・削除済み・存在しない id は削除せず false を返す。
+     */
+    @Transactional
+    public boolean deleteMember(Long userId) {
+        Optional<User> target = memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(userId, UserRole.CUSTOMER);
+        if (target.isEmpty()) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        User user = target.get();
+        user.setDeletedAt(now);
+        user.setUpdatedAt(now);
+        memberRepository.save(user);
+        return true;
+    }
+
     /** 文字（氏名・メール）に word（小文字にしてある）が含まれるかを返す。文字が無いときは含まないとする。 */
     private boolean containsIgnoreCase(String text, String word) {
         return text != null && text.toLowerCase(Locale.ROOT).contains(word);

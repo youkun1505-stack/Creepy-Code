@@ -63,3 +63,14 @@ document.querySelectorAll('[data-admin-tabs]').forEach((root) => {
         });
     });
 });
+
+// 会員の削除（P-19 の詳細）：data-confirm のある form は、送る前に確認を出す
+//   ・「キャンセル」を選んだら送らない。OK を選んだときだけ送る
+//   ・JavaScript が動かないときは確認が出ないので、そのまま送られる（画面の文言で注意を書いている）
+document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (!window.confirm(form.dataset.confirm)) {
+            event.preventDefault();
+        }
+    });
+});

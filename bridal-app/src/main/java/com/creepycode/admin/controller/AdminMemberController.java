@@ -30,6 +30,7 @@ public class AdminMemberController {
     private static final String NOT_FOUND_MESSAGE = "その会員は見つかりませんでした。";
     private static final String SAVED_MESSAGE = "変更しました";
     private static final String EMAIL_TAKEN_MESSAGE = "このメールアドレスは、ほかの会員がすでに使っています";
+    private static final String DELETED_MESSAGE = "削除しました";
 
     private final AdminMemberService adminMemberService;
 
@@ -101,6 +102,19 @@ public class AdminMemberController {
                 yield "redirect:/admin/members/" + id;
             }
         };
+    }
+
+    /**
+     * 会員を論理削除する（POST。CSRF は Spring Security が確かめる）。削除できたら一覧へ戻し「削除しました」を出す。
+     * 対象が無い（管理者自身・プランナー・削除済み・存在しない id を含む）ときは削除せず、一覧へ戻してその旨を出す。
+     */
+    @PostMapping("/admin/members/{id}/delete")
+    public String delete(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        if (!adminMemberService.deleteMember(id)) {
+            return notFound(redirectAttributes);
+        }
+        redirectAttributes.addFlashAttribute("flashMessage", DELETED_MESSAGE);
+        return "redirect:/admin/members";
     }
 
     /** 入力し直してもらうために、変更画面をもう一度出す。入力した値は残る（BindingResult と一緒に model にある）。 */

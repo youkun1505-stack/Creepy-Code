@@ -226,6 +226,32 @@ class AdminMemberServiceTest {
         verify(memberRepository, never()).save(any());
     }
 
+    @Test
+    void 削除すると_DELETED_ATに今の日時が入り_更新日も入り_行は消さない() {
+        User customer = member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00");
+        stubDetailCustomer(1L, customer);
+        LocalDateTime before = LocalDateTime.now();
+
+        boolean deleted = service.deleteMember(1L);
+
+        assertThat(deleted).isTrue();
+        assertThat(customer.getDeletedAt()).isNotNull().isAfterOrEqualTo(before);
+        assertThat(customer.getUpdatedAt()).isNotNull().isAfterOrEqualTo(before);
+        assertThat(customer.getRole()).isEqualTo(UserRole.CUSTOMER);
+        verify(memberRepository).save(customer);
+        verify(memberRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void 顧客でないか削除済みか存在しない会員は削除せず_falseを返す() {
+        when(memberRepository.findByUserIdAndRoleAndDeletedAtIsNull(anyLong(), eq(UserRole.CUSTOMER)))
+                .thenReturn(Optional.empty());
+
+        assertThat(service.deleteMember(99L)).isFalse();
+        verify(memberRepository, never()).save(any());
+        verify(memberRepository, never()).delete(any(User.class));
+    }
+
     private AdminMemberEditForm form(String name, String email) {
         AdminMemberEditForm form = new AdminMemberEditForm();
         form.setName(name);
