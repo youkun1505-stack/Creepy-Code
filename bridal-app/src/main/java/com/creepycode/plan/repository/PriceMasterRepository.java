@@ -21,5 +21,8 @@ public interface PriceMasterRepository extends JpaRepository<PriceMaster, Long> 
 
     /** アイテムIDで有効な料金マスタを取得する。 */
     Optional<PriceMaster> findByItemIdAndDeletedAtIsNull(Long itemId);
+
+    /** 削除されていない料金マスタの件数を返す（管理者ダッシュボードの料金マスタの件数に使う）。 */
+    long countByDeletedAtIsNull();
 }
 

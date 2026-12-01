@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>管理者ダッシュボード</title>
+    <!-- ファイルを直接開いたときだけ必要な読み込み。Thymeleaf で表示するときは layout.html が読むので、th:remove="all" で消して二重に読まないようにする -->
+    <link rel="stylesheet" href="../../static/css/common.css" th:remove="all">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" th:remove="all">
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。行き先の画面（P-19・P-20・P-23・P-24）はまだ無いので、押せない形で固定の文字にしている -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <h1 class="admin-title">管理者ダッシュボード</h1>
+        <p class="admin-lead">確認したい画面を選んでください。準備中の画面は、まだ開けません。</p>
+
+        <!-- 左に縦のタブ、右に選んだ行き先の中身を並べる。data-admin-tabs は admin.js が読む目印。
+             JavaScript が動かないときは、タブの一覧は出さず（CSS の既定で隠す）、4つの中身がすべて縦に並ぶ。
+             JavaScript が動いたときだけ admin.js が is-ready を付け、タブを出して選ばれていない中身を隠す -->
+        <div class="admin-tabs" data-admin-tabs>
+
+            <!-- タブの一覧（WAI-ARIA の縦のタブ）。押すと右の中身が切り替わる。キーボードは上下の矢印・Home・End で移動する -->
+            <div class="admin-tabs__list" role="tablist" aria-orientation="vertical" aria-label="管理者メニュー">
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP19"
+                        aria-controls="adminPanelP19" aria-selected="true" tabindex="0">
+                    <span class="admin-hub__code">P-19</span>会員情報管理
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP20"
+                        aria-controls="adminPanelP20" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP23"
+                        aria-controls="adminPanelP23" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-23</span>プランナー管理
+                </button>
+                <button type="button" class="admin-tabs__tab" role="tab" id="adminTabP24"
+                        aria-controls="adminPanelP24" aria-selected="false" tabindex="-1">
+                    <span class="admin-hub__code">P-24</span>料金ダッシュボード
+                </button>
+            </div>
+
+            <!-- 選んだ行き先の中身。JavaScript が動かないときは4つとも見えたままになる（hidden は admin.js が付ける） -->
+            <div class="admin-tabs__panels">
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP19" aria-labelledby="adminTabP19">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-19</span>会員情報管理</h2>
+                    <p class="admin-hub__desc" id="adminDescP19">登録会員の一覧を表示し、情報の検索・閲覧・変更・削除をします。</p>
+                    <p class="admin-hub__count" id="adminCountP19">会員数 <strong th:text="${summary.customerCount}">--</strong> 人</p>
+                    <span class="admin-hub__link is-disabled" aria-disabled="true"
+                          aria-describedby="adminDescP19 adminCountP19 adminNoteP19">会員情報管理を開く</span>
+                    <span class="admin-hub__note" id="adminNoteP19">準備中です</span>
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP20" aria-labelledby="adminTabP20">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</h2>
+                    <p class="admin-hub__desc" id="adminDescP20">プランナーごとの顧客満足度スコアと、AI雛形の修正差分数を一覧表示します。</p>
+                    <p class="admin-hub__count" id="adminCountP20">満足度の平均 <strong th:text="${summary.satisfactionAverage}">--</strong></p>
+                    <span class="admin-hub__link is-disabled" aria-disabled="true"
+                          aria-describedby="adminDescP20 adminCountP20 adminNoteP20">プランナー品質ダッシュボードを開く</span>
+                    <span class="admin-hub__note" id="adminNoteP20">準備中です</span>
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP23" aria-labelledby="adminTabP23">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-23</span>プランナー管理</h2>
+                    <p class="admin-hub__desc" id="adminDescP23">担当件数と稼働状況をプランナーごとに一覧表示し、担当未定のプランに担当を割り当てます。</p>
+                    <p class="admin-hub__count" id="adminCountP23">担当未定のプラン <strong th:text="${summary.unassignedPlanCount}">--</strong> 件</p>
+                    <span class="admin-hub__link is-disabled" aria-disabled="true"
+                          aria-describedby="adminDescP23 adminCountP23 adminNoteP23">プランナー管理を開く</span>
+                    <span class="admin-hub__note" id="adminNoteP23">準備中です</span>
+                </section>
+
+                <section class="admin-panel" role="tabpanel" id="adminPanelP24" aria-labelledby="adminTabP24">
+                    <h2 class="admin-panel__title"><span class="admin-hub__code">P-24</span>料金ダッシュボード</h2>
+                    <p class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</p>
+                    <p class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</p>
+                    <span class="admin-hub__link is-disabled" aria-disabled="true"
+                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24">料金ダッシュボードを開く</span>
+                    <span class="admin-hub__note" id="adminNoteP24">準備中です</span>
+                </section>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 画面の JavaScript（タブの切り替え）。直接開くときは src の相対パス、Thymeleaf で表示するときは th:src の @{...} が使われる -->
+    <th:block layout:fragment="scripts">
+        <script src="../../static/js/admin.js" th:src="@{/js/admin.js}"></script>
+    </th:block>
+</body>
+</html>
