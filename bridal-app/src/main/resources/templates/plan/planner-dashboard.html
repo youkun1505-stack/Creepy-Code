@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>担当プラン一覧</title>
+    <link rel="stylesheet" th:href="@{/css/plan.css}">
+</head>
+<body>
+    <!-- プランナーダッシュボード（P-15）：担当しているプランの一覧とステータスを表示する -->
+    <main layout:fragment="content" class="container plan-page plan-dashboard">
+
+        <h1 class="plan-title">担当プラン一覧</h1>
+        <p class="plan-lead">担当しているお客様のプランの、いまの状態です。</p>
+
+        <p class="plan-dashboard__empty" th:if="${#lists.isEmpty(plans)}">担当のプランはまだありません</p>
+
+        <section class="plan-dashboard__list" th:unless="${#lists.isEmpty(plans)}"
+                 aria-labelledby="plannerPlansTitle">
+            <h2 class="plan-section-title" id="plannerPlansTitle">担当のプラン</h2>
+            <table class="plan-dashboard__table">
+                <thead>
+                    <tr>
+                        <th scope="col">お客様の名前</th>
+                        <th scope="col">ステータス</th>
+                        <th scope="col">更新日時</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${plans}">
+                        <td th:text="${row.customerName()}">テスト 顧客</td>
+                        <td th:text="${row.statusLabel()}">AI提案確認中</td>
+                        <td th:text="${#temporals.format(row.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+</body>
+</html>

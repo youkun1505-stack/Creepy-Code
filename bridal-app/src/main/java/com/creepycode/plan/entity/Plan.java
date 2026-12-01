@@ -2,69 +2,56 @@ package com.creepycode.plan.entity;
 
 import java.time.LocalDateTime;
 
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * プラン（T-04 PLANS）。
- * 顧客のプラン情報、ステータス、合意日時などを管理する。
+ * プラン（T-04 PLANS）。AI が作ったプランの大枠・価値観の要点・プランナーの詳細プラン・ステータス。
  */
 @Entity
 @Table(name = "plans")
 public class Plan {
 
-    public static final String STATUS_CREATING = "CREATING";
-    public static final String STATUS_CUSTOMER_DRAFT_REVIEW = "CUSTOMER_DRAFT_REVIEW";
-    public static final String STATUS_PLANNER_ASSIGNING = "PLANNER_ASSIGNING";
-    public static final String STATUS_PLANNER_PREPARING = "PLANNER_PREPARING";
-    public static final String STATUS_CUSTOMER_REVIEWING = "CUSTOMER_REVIEWING";
-    public static final String STATUS_AGREED = "AGREED";
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "plan_id")
     private Long planId;
 
-    @Column(name = "user_id", nullable = false)
+    // このプランの顧客（USERS.USER_ID）
     private Long userId;
 
-    @Column(name = "planner_id")
+    // 担当プランナー（割り当て前は NULL）
     private Long plannerId;
 
-    @Column(name = "answer_id")
+    // このプランの元になった回答（ONBOARDING_ANSWERS.ANSWER_ID。1回答につき1プラン）
     private Long answerId;
 
-    @Column(name = "status", nullable = false, length = 30)
-    private String status;
+    @Enumerated(EnumType.STRING)
+    private PlanStatus status;
 
-    @Column(name = "ai_draft", columnDefinition = "TEXT")
+    // AI が作ったプランの大枠（JSON。11項目の提案と理由）
     private String aiDraft;
 
-    @Column(name = "value_summary", columnDefinition = "TEXT")
+    // AI が整理した価値観の要点（JSON。大事にしていること・削ってもよい部分・削ってよい順）
     private String valueSummary;
 
-    @Column(name = "planner_plan", columnDefinition = "TEXT")
+    // プランナーが作った詳細プラン
     private String plannerPlan;
 
-    @Column(name = "agreed_at")
+    // 合意済みになった日時（未合意は NULL）
     private LocalDateTime agreedAt;
 
-    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
-
-    public Plan() {
-    }
 
     /** プランが合意済みかどうかを判定する。合意済みプランは価格改定の影響を受けない。 */
     public boolean isAgreed() {
-        return STATUS_AGREED.equalsIgnoreCase(this.status) || this.agreedAt != null;
+        return this.status == PlanStatus.AGREED || this.agreedAt != null;
     }
 
     public Long getPlanId() {
@@ -99,11 +86,11 @@ public class Plan {
         this.answerId = answerId;
     }
 
-    public String getStatus() {
+    public PlanStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(PlanStatus status) {
         this.status = status;
     }
 

@@ -1,20 +1,22 @@
 package com.creepycode.plan.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 
 import com.creepycode.plan.entity.Plan;
 
 /**
- * プラン（T-04 PLANS）の Repository。
+ * プラン（T-04 PLANS）の DB アクセス。
  */
-@Repository
 public interface PlanRepository extends JpaRepository<Plan, Long> {
 
-    /** 顧客の最新のプランを取得する。 */
+    /** その顧客の、いちばん新しいプランを探す（作り直しは同じ行で行うので、ふつうは1件だけ）。 */
     Optional<Plan> findFirstByUserIdOrderByCreatedAtDesc(Long userId);
+
+    /** その担当プランナーのプランを、更新日時の新しい順に取り出す（担当が無いときは空）。 */
+    List<Plan> findByPlannerIdOrderByUpdatedAtDesc(Long plannerId);
 
     /** プランIDと顧客IDに一致するプランを取得する。 */
     Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);

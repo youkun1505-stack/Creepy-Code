@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.creepycode.plan.dto.PriceRevisionSummaryDto;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanOption;
+import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.entity.PriceMaster;
 import com.creepycode.plan.repository.PlanOptionRepository;
 import com.creepycode.plan.repository.PlanRepository;
@@ -59,7 +60,7 @@ class PriceRevisionServiceTest {
         Plan plan = new Plan();
         plan.setPlanId(10L);
         plan.setUserId(1L);
-        plan.setStatus(Plan.STATUS_CUSTOMER_DRAFT_REVIEW);
+        plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
 
         // オプション準備（旧単価: チャペル 180,000円, コース 12,000円）
@@ -101,7 +102,7 @@ class PriceRevisionServiceTest {
         Plan plan = new Plan();
         plan.setPlanId(10L);
         plan.setUserId(1L);
-        plan.setStatus(Plan.STATUS_CUSTOMER_DRAFT_REVIEW);
+        plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
 
         PlanOption opt1 = new PlanOption(10L, 1L, 1, 200000, false);
@@ -130,7 +131,7 @@ class PriceRevisionServiceTest {
         Plan plan = new Plan();
         plan.setPlanId(10L);
         plan.setUserId(1L);
-        plan.setStatus(Plan.STATUS_AGREED);
+        plan.setStatus(PlanStatus.AGREED);
         plan.setAgreedAt(LocalDateTime.now().minusDays(1));
         when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
 
@@ -160,7 +161,7 @@ class PriceRevisionServiceTest {
         Plan plan = new Plan();
         plan.setPlanId(10L);
         plan.setUserId(1L);
-        plan.setStatus(Plan.STATUS_CUSTOMER_DRAFT_REVIEW);
+        plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         plan.setUpdatedAt(LocalDateTime.now().minusDays(2));
         when(planRepository.findByPlanIdAndUserId(10L, 1L)).thenReturn(Optional.of(plan));
 
@@ -190,7 +191,7 @@ class PriceRevisionServiceTest {
         Plan plan = new Plan();
         plan.setPlanId(10L);
         plan.setUserId(1L);
-        plan.setStatus(Plan.STATUS_AGREED);
+        plan.setStatus(PlanStatus.AGREED);
         plan.setAgreedAt(LocalDateTime.now());
         when(planRepository.findByPlanIdAndUserId(10L, 1L)).thenReturn(Optional.of(plan));
 
