@@ -16,6 +16,9 @@
         <h1 class="admin-title">会員情報管理</h1>
         <p class="admin-lead">登録している会員（お客様）の一覧です。氏名かメールアドレスで探せます。</p>
 
+        <!-- 詳細で見つからなかったときなど、一覧に戻ったときに出す知らせ -->
+        <p class="admin-members__notice" role="status" th:if="${flashMessage}" th:text="${flashMessage}">お知らせ</p>
+
         <!-- 検索の入力欄。GET で送るので、検索の結果を URL のまま開き直せる -->
         <form class="admin-members__search" method="get" th:action="@{/admin/members}" role="search">
             <label class="admin-members__label" for="memberKeyword">氏名かメールアドレスで探す</label>

@@ -9,12 +9,15 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.creepycode.admin.dto.AdminMemberDetail;
 import com.creepycode.admin.dto.AdminMemberListItem;
 import com.creepycode.admin.service.AdminMemberService;
 import com.creepycode.auth.entity.UserRole;
@@ -127,5 +131,66 @@ class AdminMemberControllerTest {
         mockMvc.perform(get("/admin/members").with(user(ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("該当する会員はいません"))));
+    }
+
+    @Test
+    void 詳細は_管理者だけが開ける() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(detailWithPlan()));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/member-detail"));
+        mockMvc.perform(get("/admin/members/5").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/members/5").with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 詳細で_ログインしていない人は_ログイン画面へ送られる() throws Exception {
+        mockMvc.perform(get("/admin/members/5"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 詳細に_基本情報_プランの状態_担当プランナーが出て_変更の入口も出る() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(detailWithPlan()));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("山田 花子")))
+                .andExpect(content().string(containsString("hanako@example.com")))
+                .andExpect(content().string(containsString("2026/11/05")))
+                .andExpect(content().string(containsString("2026/11/20")))
+                .andExpect(content().string(containsString("担当プランナーが準備中")))
+                .andExpect(content().string(containsString("山本 太郎")))
+                .andExpect(content().string(containsString("href=\"/admin/members/5/edit\"")))
+                .andExpect(content().string(not(containsString("プランはまだありません"))));
+    }
+
+    @Test
+    void 詳細で_プランが無いときは_プランはまだありませんと出る() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(
+                new AdminMemberDetail(5L, "山田 花子", "hanako@example.com", "2026/11/05", "-", false, "", "")));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("プランはまだありません")));
+    }
+
+    @Test
+    void 詳細で_該当する会員がいないときは_一覧へ戻して_その旨を出す() throws Exception {
+        when(adminMemberService.findDetail(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/members/99").with(user(ADMIN)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/members"))
+                .andExpect(flash().attribute("flashMessage", "その会員は見つかりませんでした。"));
+    }
+
+    private AdminMemberDetail detailWithPlan() {
+        return new AdminMemberDetail(5L, "山田 花子", "hanako@example.com", "2026/11/05", "2026/11/20",
+                true, "担当プランナーが準備中", "山本 太郎");
     }
 }

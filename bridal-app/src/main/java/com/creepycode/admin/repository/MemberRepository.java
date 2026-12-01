@@ -1,6 +1,7 @@
 package com.creepycode.admin.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -15,4 +16,7 @@ public interface MemberRepository extends JpaRepository<User, Long> {
 
     /** その種別で、論理削除されていない利用者を新しい登録順に取り出す（P-19 の一覧に使う）。 */
     List<User> findByRoleAndDeletedAtIsNullOrderByCreatedAtDesc(UserRole role);
+
+    /** その id・種別で、論理削除されていない利用者を探す（P-19 の詳細に使う。無ければ空）。 */
+    Optional<User> findByUserIdAndRoleAndDeletedAtIsNull(Long userId, UserRole role);
 }
