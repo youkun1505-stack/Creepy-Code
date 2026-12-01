@@ -103,7 +103,7 @@ class ChatControllerTest {
                 .andExpect(content().string(containsString("よろしくお願いします")))
                 .andExpect(content().string(containsString("承知しました")))
                 .andExpect(content().string(containsString("2026/11/20 09:00")))
-                .andExpect(content().string(containsString("action=\"/chat/messages\"")))
+                .andExpect(content().string(containsString("action=\"/chat/messages?_csrf=")))
                 .andExpect(content().string(containsString("最新を表示")));
         verify(chatService).findScreenForCustomer(1L);
     }
@@ -137,13 +137,13 @@ class ChatControllerTest {
                         .param("content", "式場の希望日について相談です"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH));
-        verify(chatService).sendByCustomer(1L, "式場の希望日について相談です");
+        verify(chatService).sendByCustomer(1L, "式場の希望日について相談です", null);
     }
 
     @Test
     void 空の送信は_理由を画面に返して_チャットへ戻す() throws Exception {
         doThrow(new ChatInputException("メッセージを入力してください"))
-                .when(chatService).sendByCustomer(eq(1L), any());
+                .when(chatService).sendByCustomer(eq(1L), any(), any());
 
         mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()).param("content", "  "))
                 .andExpect(status().is3xxRedirection())
@@ -154,7 +154,7 @@ class ChatControllerTest {
     @Test
     void 長すぎる送信は_理由を画面に返す() throws Exception {
         doThrow(new ChatInputException("メッセージは2000文字以内で入力してください"))
-                .when(chatService).sendByCustomer(eq(1L), any());
+                .when(chatService).sendByCustomer(eq(1L), any(), any());
 
         mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()).param("content", "あ"))
                 .andExpect(redirectedUrl(PATH))
@@ -164,7 +164,7 @@ class ChatControllerTest {
     @Test
     void 担当未定の送信は_説明を画面に返して_500にしない() throws Exception {
         doThrow(new ChatPlannerNotAssignedException())
-                .when(chatService).sendByCustomer(eq(1L), any());
+                .when(chatService).sendByCustomer(eq(1L), any(), any());
 
         mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().is3xxRedirection())
@@ -175,7 +175,7 @@ class ChatControllerTest {
     @Test
     void プランが無い顧客の送信も_説明を画面に返して_500にしない() throws Exception {
         doThrow(new ChatPlanNotFoundException())
-                .when(chatService).sendByCustomer(anyLong(), any());
+                .when(chatService).sendByCustomer(anyLong(), any(), any());
 
         mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(redirectedUrl(PATH))
@@ -187,7 +187,7 @@ class ChatControllerTest {
         mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
-        verify(chatService, never()).sendByCustomer(any(), any());
+        verify(chatService, never()).sendByCustomer(any(), any(), any());
     }
 
     @Test
@@ -196,6 +196,6 @@ class ChatControllerTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(SEND_PATH).with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
-        verify(chatService, never()).sendByCustomer(any(), any());
+        verify(chatService, never()).sendByCustomer(any(), any(), any());
     }
 }

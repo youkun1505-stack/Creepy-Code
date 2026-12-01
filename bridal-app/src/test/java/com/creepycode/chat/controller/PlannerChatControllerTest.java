@@ -105,7 +105,7 @@ class PlannerChatControllerTest {
                 .andExpect(content().string(containsString("よろしくお願いします")))
                 .andExpect(content().string(containsString("承知しました")))
                 .andExpect(content().string(containsString("2026/11/20 09:00")))
-                .andExpect(content().string(containsString("action=\"/planner/plans/10/chat/messages\"")))
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/chat/messages?_csrf=")))
                 .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")))
                 .andExpect(content().string(containsString("最新を表示")))
                 .andExpect(content().string(containsString("href=\"/planner/dashboard\"")));
@@ -145,7 +145,9 @@ class PlannerChatControllerTest {
     void 入力欄のフォームには_CSRFの隠し項目を入れる() throws Exception {
         mockMvc.perform(get(PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"_csrf\"")));
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                // 送信先の URL にも CSRF の値を付ける（10MB 超えで本文が読めなくても検査が通るように）
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/chat/messages?_csrf=")));
     }
 
     // ---- 送信 ----
@@ -156,13 +158,13 @@ class PlannerChatControllerTest {
                         .param("content", "お見積もりを送ります"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH));
-        verify(chatService).sendByPlanner(2L, 10L, "お見積もりを送ります");
+        verify(chatService).sendByPlanner(2L, 10L, "お見積もりを送ります", null);
     }
 
     @Test
     void 空の送信は_理由を画面に返して_同じプランのチャットへ戻す() throws Exception {
         doThrow(new ChatInputException("メッセージを入力してください"))
-                .when(chatService).sendByPlanner(eq(2L), eq(10L), any());
+                .when(chatService).sendByPlanner(eq(2L), eq(10L), any(), any());
 
         mockMvc.perform(post(SEND_PATH).with(user(PLANNER)).with(csrf()).param("content", "  "))
                 .andExpect(status().is3xxRedirection())
@@ -173,7 +175,7 @@ class PlannerChatControllerTest {
     @Test
     void 担当外のプランへの送信は_404になり_保存しない() throws Exception {
         doThrow(new ChatPlanNotFoundException())
-                .when(chatService).sendByPlanner(eq(2L), eq(99L), any());
+                .when(chatService).sendByPlanner(eq(2L), eq(99L), any(), any());
 
         mockMvc.perform(post("/planner/plans/99/chat/messages").with(user(PLANNER)).with(csrf())
                         .param("content", "こんにちは"))
@@ -185,7 +187,7 @@ class PlannerChatControllerTest {
         mockMvc.perform(post(SEND_PATH).with(user(PLANNER))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
-        verify(chatService, never()).sendByPlanner(any(), any(), any());
+        verify(chatService, never()).sendByPlanner(any(), any(), any(), any());
     }
 
     @Test
@@ -194,6 +196,6 @@ class PlannerChatControllerTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(SEND_PATH).with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
-        verify(chatService, never()).sendByPlanner(any(), any(), any());
+        verify(chatService, never()).sendByPlanner(any(), any(), any(), any());
     }
 }

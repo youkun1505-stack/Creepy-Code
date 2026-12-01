@@ -24,9 +24,11 @@ import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.Message;
+import com.creepycode.chat.repository.ChatFileRepository;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.plan.repository.PlanRepository;
 
 /**
@@ -45,7 +47,10 @@ class ChatServiceTest {
     private final PlanRepository planRepository = mock(PlanRepository.class);
     private final MessageRepository messageRepository = mock(MessageRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final ChatService service = new ChatService(planRepository, messageRepository, userRepository);
+    private final ChatFileRepository chatFileRepository = mock(ChatFileRepository.class);
+    private final FileStorageService fileStorageService = mock(FileStorageService.class);
+    private final ChatService service = new ChatService(planRepository, messageRepository, userRepository,
+            chatFileRepository, fileStorageService);
 
     // ---- 顧客 ----
 
@@ -71,7 +76,7 @@ class ChatServiceTest {
         when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
 
         service.findMessagesForCustomer(CUSTOMER_ID);
-        service.sendByCustomer(CUSTOMER_ID, "こんにちは");
+        service.sendByCustomer(CUSTOMER_ID, "こんにちは", null);
 
         verify(messageRepository).findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID);
         verify(messageRepository, never()).findByPlanIdOrderBySentAtAscMessageIdAsc(OTHER_PLAN_ID);
@@ -84,7 +89,7 @@ class ChatServiceTest {
     void 顧客の送信は_送信者を顧客本人にして_前後の空白を取った本文を保存する() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
-        service.sendByCustomer(CUSTOMER_ID, "  式場の希望日について相談です  ");
+        service.sendByCustomer(CUSTOMER_ID, "  式場の希望日について相談です  ", null);
 
         ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
         verify(messageRepository).save(saved.capture());
@@ -100,7 +105,7 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> service.findMessagesForCustomer(CUSTOMER_ID))
                 .isInstanceOf(ChatPlanNotFoundException.class);
-        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "こんにちは"))
+        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "こんにちは", null))
                 .isInstanceOf(ChatPlanNotFoundException.class);
         verify(messageRepository, never()).save(any());
     }
@@ -109,7 +114,7 @@ class ChatServiceTest {
     void 担当プランナーが未定の送信は_拒み_入力の誤りとは別の例外にして_保存しない() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, null)));
 
-        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "こんにちは"))
+        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "こんにちは", null))
                 .isInstanceOf(ChatPlannerNotAssignedException.class)
                 .hasMessage("担当プランナーが決まるとチャットを使えます")
                 .isNotInstanceOf(ChatInputException.class);
@@ -179,7 +184,7 @@ class ChatServiceTest {
     void 担当プランナーの送信は_送信者をプランナー本人にして保存する() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
-        service.sendByPlanner(PLANNER_ID, PLAN_ID, "見積もりをお送りします");
+        service.sendByPlanner(PLANNER_ID, PLAN_ID, "見積もりをお送りします", null);
 
         ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
         verify(messageRepository).save(saved.capture());
@@ -194,7 +199,7 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> service.findMessagesForPlanner(OTHER_PLANNER_ID, PLAN_ID))
                 .isInstanceOf(ChatPlanNotFoundException.class);
-        assertThatThrownBy(() -> service.sendByPlanner(OTHER_PLANNER_ID, PLAN_ID, "こんにちは"))
+        assertThatThrownBy(() -> service.sendByPlanner(OTHER_PLANNER_ID, PLAN_ID, "こんにちは", null))
                 .isInstanceOf(ChatPlanNotFoundException.class);
         verify(messageRepository, never()).findByPlanIdOrderBySentAtAscMessageIdAsc(any());
         verify(messageRepository, never()).save(any());
@@ -206,7 +211,7 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> service.findMessagesForPlanner(PLANNER_ID, PLAN_ID))
                 .isInstanceOf(ChatPlanNotFoundException.class);
-        assertThatThrownBy(() -> service.sendByPlanner(PLANNER_ID, PLAN_ID, "こんにちは"))
+        assertThatThrownBy(() -> service.sendByPlanner(PLANNER_ID, PLAN_ID, "こんにちは", null))
                 .isInstanceOf(ChatPlanNotFoundException.class);
         verify(messageRepository, never()).save(any());
     }
@@ -217,7 +222,7 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> service.findMessagesForPlanner(PLANNER_ID, 99L))
                 .isInstanceOf(ChatPlanNotFoundException.class);
-        assertThatThrownBy(() -> service.sendByPlanner(PLANNER_ID, 99L, "こんにちは"))
+        assertThatThrownBy(() -> service.sendByPlanner(PLANNER_ID, 99L, "こんにちは", null))
                 .isInstanceOf(ChatPlanNotFoundException.class);
         verify(messageRepository, never()).save(any());
     }
@@ -237,7 +242,7 @@ class ChatServiceTest {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
         for (String content : new String[] {null, "", "   ", "　　"}) {
-            assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, content))
+            assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, content, null))
                     .isInstanceOf(ChatInputException.class)
                     .hasMessage("メッセージを入力してください");
         }
@@ -248,7 +253,7 @@ class ChatServiceTest {
     void 本文が2000文字ちょうどなら_送れる() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
-        service.sendByCustomer(CUSTOMER_ID, "あ".repeat(ChatService.MAX_CONTENT_LENGTH));
+        service.sendByCustomer(CUSTOMER_ID, "あ".repeat(ChatService.MAX_CONTENT_LENGTH), null);
 
         verify(messageRepository).save(any(Message.class));
     }
@@ -257,7 +262,7 @@ class ChatServiceTest {
     void 本文が2001文字なら_入力の誤りとして拒み_保存しない() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
-        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "あ".repeat(ChatService.MAX_CONTENT_LENGTH + 1)))
+        assertThatThrownBy(() -> service.sendByCustomer(CUSTOMER_ID, "あ".repeat(ChatService.MAX_CONTENT_LENGTH + 1), null))
                 .isInstanceOf(ChatInputException.class)
                 .hasMessage("メッセージは2000文字以内で入力してください");
         verify(messageRepository, never()).save(any());
@@ -267,7 +272,7 @@ class ChatServiceTest {
     void 本文の上限は_前後の空白を取ったあとの文字数で数える() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
-        service.sendByCustomer(CUSTOMER_ID, "  " + "あ".repeat(ChatService.MAX_CONTENT_LENGTH) + "  ");
+        service.sendByCustomer(CUSTOMER_ID, "  " + "あ".repeat(ChatService.MAX_CONTENT_LENGTH) + "  ", null);
 
         verify(messageRepository).save(any(Message.class));
     }

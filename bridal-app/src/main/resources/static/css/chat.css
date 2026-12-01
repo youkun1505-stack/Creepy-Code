@@ -168,3 +168,22 @@
 .chat-lead__name {
     font-weight: 700;
 }
+
+/* 添付ファイル（F-4）：名前のリンクと、画像の表示 */
+.chat-form__file {
+    font-family: var(--font-body);
+    font-size: var(--font-size-small);
+}
+
+.chat-item__file {
+    margin: 0.25rem 0 0;
+    font-size: var(--font-size-small);
+}
+
+.chat-item__image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-top: 0.25rem;
+    border: 1px solid var(--color-rule);
+}

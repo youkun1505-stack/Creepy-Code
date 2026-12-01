@@ -34,15 +34,33 @@
                         <span class="chat-item__time"
                               th:text="${#temporals.format(row.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/11/20 09:00</span>
                     </p>
-                    <p class="chat-item__bubble" th:text="${row.content()}">本文</p>
+                    <!-- 本文があるときだけ吹き出しを出す（添付だけのメッセージで空の吹き出しを出さない） -->
+                    <p class="chat-item__bubble" th:if="${row.content() != null and !#strings.isEmpty(row.content())}"
+                       th:text="${row.content()}">本文</p>
+                    <!-- 添付ファイル（あれば）：名前のリンク。画像は画面にも表示する -->
+                    <p class="chat-item__file" th:if="${row.hasFile()}">
+                        <a th:href="@{/planner/plans/{p}/chat/files/{f}(p=${planId},f=${row.fileId()})}"
+                           target="_blank" rel="noopener" th:text="${row.fileName()}">添付ファイル</a>
+                    </p>
+                    <img class="chat-item__image" th:if="${row.hasFile() and row.image()}"
+                         th:src="@{/planner/plans/{p}/chat/files/{f}(p=${planId},f=${row.fileId()})}"
+                         th:alt="${row.fileName()}" alt="">
                 </li>
             </ul>
         </section>
 
-        <form class="chat-form" th:action="@{/planner/plans/{id}/chat/messages(id=${planId})}" method="post">
+        <!-- 送信先の URL にも CSRF の値を付ける（10MB 超えで本文が読めなくても、検査が通るように） -->
+        <form class="chat-form" th:action="@{/planner/plans/{id}/chat/messages(id=${planId},_csrf=${_csrf?.token})}" method="post"
+              enctype="multipart/form-data">
             <label class="chat-form__label" for="chatContent">メッセージ</label>
             <textarea class="chat-form__input" id="chatContent" name="content" rows="4"
                       th:text="${draft}"></textarea>
+            <label class="chat-form__label" for="chatFile">添付ファイル（任意）</label>
+            <input class="chat-form__file" type="file" id="chatFile" name="file"
+                   accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+            <p class="chat-form__hint">
+                添付は、画像（JPEG・PNG）か PDF を1件、10MB まで選べます。本文が空でも添付だけ送れます。
+            </p>
             <p class="chat-form__hint">
                 <span th:text="${maxLength}">2000</span>文字以内で入力してください。
             </p>
