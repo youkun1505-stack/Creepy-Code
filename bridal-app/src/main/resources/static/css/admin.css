@@ -1,0 +1,71 @@
+/* 管理者ダッシュボード（P-18）専用のスタイル */
+/* 色・文字サイズは common.css の変数だけを使う（ここで新しい色は作らない。全画面の色をそろえるため） */
+
+.admin-page {
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+}
+
+/* 見出しは共通の明朝体。色はサイトの濃いメインカラーで、白い背景でも読みやすくする */
+.admin-title {
+    margin: 0 0 0.5rem;
+    color: var(--color-main-dark);
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.admin-lead {
+    margin: 0 0 2rem;
+    color: var(--color-text-sub);
+}
+
+/* 行き先の一覧。区切り線で項目を分け、狭い画面でも1列で読めるようにする */
+.admin-hub__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-rule);
+}
+
+.admin-hub__item {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--color-rule);
+}
+
+/* 押せない項目。文字は濃い本文色にせず、通常の本文の色と太さを下げて「押せない」が分かるようにする */
+.admin-hub__link {
+    display: block;
+    color: var(--color-text-sub);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+    cursor: not-allowed;
+}
+
+/* 画面番号（P-19 など）。見出しの前に小さく置き、どの画面かを探しやすくする */
+.admin-hub__code {
+    display: inline-block;
+    margin-right: 0.5rem;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-hub__desc {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* 準備中の理由。枠で囲んで、色だけに頼らず文で「まだ開けない」ことを示す */
+.admin-hub__note {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.125rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-background-sub);
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
