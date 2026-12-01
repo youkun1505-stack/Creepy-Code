@@ -59,8 +59,8 @@ class PlannerDashboardControllerTest {
     @BeforeEach
     void setUp() {
         when(plannerDashboardService.findPlans(2L)).thenReturn(List.of(
-                new PlannerPlanRow("山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
-                new PlannerPlanRow("佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30))));
+                new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
+                new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30))));
     }
 
     @Test
@@ -91,8 +91,8 @@ class PlannerDashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("plan/planner-dashboard"))
                 .andExpect(model().attribute("plans", List.of(
-                        new PlannerPlanRow("山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
-                        new PlannerPlanRow("佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30)))));
+                        new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
+                        new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30)))));
         verify(plannerDashboardService).findPlans(2L);
     }
 
@@ -108,6 +108,15 @@ class PlannerDashboardControllerTest {
                 .andExpect(content().string(containsString("2026/10/30 10:00")))
                 .andExpect(content().string(containsString("佐藤 健")))
                 .andExpect(content().string(not(containsString("担当のプランはまだありません"))));
+    }
+
+    @Test
+    void 一覧の各行から_そのプランのチャットへ移るリンクを出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("チャット")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/11/chat\"")));
     }
 
     @Test

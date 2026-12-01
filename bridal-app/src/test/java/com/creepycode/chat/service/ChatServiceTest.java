@@ -22,6 +22,7 @@ import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.ChatScreen;
+import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.plan.entity.Plan;
@@ -286,6 +287,42 @@ class ChatServiceTest {
 
         assertThat(rows).extracting(ChatMessageRow::senderName).containsExactly("（不明）", "（不明）");
         assertThat(rows).extracting(ChatMessageRow::content).containsExactly("削除された人の発言", "見つからない人の発言");
+    }
+
+    // ---- プランナーの画面 ----
+
+    @Test
+    void プランナーの画面の中身は_お客様の名前と一覧を持つ() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of(
+                message(PLAN_ID, CUSTOMER_ID, "よろしくお願いします", SENT_AT),
+                message(PLAN_ID, PLANNER_ID, "承知しました", SENT_AT.plusMinutes(1))));
+        when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(user(CUSTOMER_ID, "山田 花子", null)));
+        when(userRepository.findById(PLANNER_ID)).thenReturn(Optional.of(user(PLANNER_ID, "担当 太郎", null)));
+
+        PlannerChatScreen screen = service.findScreenForPlanner(PLANNER_ID, PLAN_ID);
+
+        assertThat(screen.customerName()).isEqualTo("山田 花子");
+        assertThat(screen.messages()).containsExactly(
+                new ChatMessageRow(false, "山田 花子", "よろしくお願いします", SENT_AT),
+                new ChatMessageRow(true, "担当 太郎", "承知しました", SENT_AT.plusMinutes(1)));
+    }
+
+    @Test
+    void プランナーの画面の中身は_担当外のプランなら_404の例外で拒み_一覧を読まない() {
+        when(planRepository.findById(OTHER_PLAN_ID)).thenReturn(Optional.of(plan(OTHER_PLAN_ID, OTHER_CUSTOMER_ID, OTHER_PLANNER_ID)));
+
+        assertThatThrownBy(() -> service.findScreenForPlanner(PLANNER_ID, OTHER_PLAN_ID))
+                .isInstanceOf(ChatPlanNotFoundException.class);
+        verify(messageRepository, never()).findByPlanIdOrderBySentAtAscMessageIdAsc(any());
+    }
+
+    @Test
+    void プランナーの画面の中身は_存在しないプランなら_404の例外で拒む() {
+        when(planRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findScreenForPlanner(PLANNER_ID, 99L))
+                .isInstanceOf(ChatPlanNotFoundException.class);
     }
 
     // ---- 作りの補助 ----

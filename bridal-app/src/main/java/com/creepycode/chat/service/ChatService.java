@@ -13,6 +13,7 @@ import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.ChatScreen;
+import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.plan.entity.Plan;
@@ -83,6 +84,16 @@ public class ChatService {
     public List<ChatMessageRow> findMessagesForPlanner(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
         return toRows(plan.getPlanId(), plannerId);
+    }
+
+    /**
+     * 担当プランナーのチャット画面の中身を作る（お客様の名前・メッセージ一覧）。
+     * 担当外・存在しないプランは ChatPlanNotFoundException。
+     */
+    @Transactional(readOnly = true)
+    public PlannerChatScreen findScreenForPlanner(Long plannerId, Long planId) {
+        Plan plan = findAssignedPlan(plannerId, planId);
+        return new PlannerChatScreen(senderName(plan.getUserId()), toRows(plan.getPlanId(), plannerId));
     }
 
     /**

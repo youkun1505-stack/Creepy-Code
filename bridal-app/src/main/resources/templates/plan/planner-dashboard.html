@@ -23,6 +23,7 @@
                         <th scope="col">お客様の名前</th>
                         <th scope="col">ステータス</th>
                         <th scope="col">更新日時</th>
+                        <th scope="col">チャット</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -30,6 +31,7 @@
                         <td th:text="${row.customerName()}">テスト 顧客</td>
                         <td th:text="${row.statusLabel()}">AI提案確認中</td>
                         <td th:text="${#temporals.format(row.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</td>
+                        <td><a th:href="@{/planner/plans/{id}/chat(id=${row.planId()})}">チャットを開く</a></td>
                     </tr>
                 </tbody>
             </table>

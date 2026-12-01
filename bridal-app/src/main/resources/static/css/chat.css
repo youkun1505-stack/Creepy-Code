@@ -160,3 +160,11 @@
     margin: 1.5rem 0 0;
     font-size: var(--font-size-small);
 }
+
+.chat-lead {
+    margin: 0 0 1rem;
+}
+
+.chat-lead__name {
+    font-weight: 700;
+}

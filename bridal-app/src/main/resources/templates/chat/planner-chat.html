@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>お客様とのチャット</title>
+    <link rel="stylesheet" th:href="@{/css/chat.css}">
+</head>
+<body>
+    <!-- お客様とのチャット（P-17）：担当プランのお客様とテキストでやり取りする。送ったあとは、この画面を読み直す -->
+    <main layout:fragment="content" class="container chat-page">
+
+        <div class="chat-head">
+            <h1 class="chat-title">お客様とのチャット</h1>
+            <a class="chat-button chat-button--secondary" th:href="@{/planner/plans/{id}/chat(id=${planId})}">最新を表示</a>
+        </div>
+
+        <p class="chat-lead">
+            お客様：<span class="chat-lead__name" th:text="${screen.customerName()}">テスト 顧客</span>
+        </p>
+
+        <!-- 送信が失敗したとき（空・長すぎなど）の理由 -->
+        <div class="chat-notice chat-notice--error" th:if="${errorMessage}" role="alert">
+            <p class="chat-notice__text" th:text="${errorMessage}">メッセージを入力してください</p>
+        </div>
+
+        <section class="chat-box" aria-labelledby="chatListTitle">
+            <h2 class="chat-section-title" id="chatListTitle">これまでのやり取り</h2>
+            <p class="chat-empty" th:if="${#lists.isEmpty(screen.messages())}">まだ、やり取りはありません。</p>
+            <ul class="chat-list" th:unless="${#lists.isEmpty(screen.messages())}">
+                <li class="chat-item" th:each="row : ${screen.messages()}"
+                    th:classappend="${row.mine()} ? 'chat-item--mine' : 'chat-item--other'">
+                    <p class="chat-item__meta">
+                        <span class="chat-item__name" th:text="${row.senderName()}">担当 太郎</span>
+                        <span class="chat-item__time"
+                              th:text="${#temporals.format(row.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/11/20 09:00</span>
+                    </p>
+                    <p class="chat-item__bubble" th:text="${row.content()}">本文</p>
+                </li>
+            </ul>
+        </section>
+
+        <form class="chat-form" th:action="@{/planner/plans/{id}/chat/messages(id=${planId})}" method="post">
+            <label class="chat-form__label" for="chatContent">メッセージ</label>
+            <textarea class="chat-form__input" id="chatContent" name="content" rows="4"
+                      th:text="${draft}"></textarea>
+            <p class="chat-form__hint">
+                <span th:text="${maxLength}">2000</span>文字以内で入力してください。
+            </p>
+            <button type="submit" class="chat-button chat-button--primary">送る</button>
+        </form>
+
+        <p class="chat-back"><a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+    </main>
+</body>
+</html>
