@@ -67,9 +67,11 @@
                     <button type="submit" class="btn auth-button">ログイン</button>
                 </form>
 
-                <!-- 管理者・プランナー画面が未実装のため、デモ用の表示ボタンのみ置く -->
+                <!-- 設定で有効なときだけ、CSRF付きの管理者デモログインを表示する -->
                 <div class="auth-demo-buttons" aria-label="デモ用ログイン">
-                    <button type="button" class="btn auth-button auth-button--secondary">管理者でログイン（デモ）</button>
+                    <form th:if="${demoLoginEnabled}" th:action="@{/auth/login/demo-admin}" method="post">
+                        <button type="submit" class="btn auth-button auth-button--secondary">管理者でログイン（デモ）</button>
+                    </form>
                     <button type="button" class="btn auth-button auth-button--secondary">プランナーでログイン（デモ）</button>
                 </div>
 
