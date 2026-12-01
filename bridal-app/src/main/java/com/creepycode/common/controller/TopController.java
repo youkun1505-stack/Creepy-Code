@@ -29,8 +29,9 @@ public class TopController {
     private static final String URL_DEEPDIVE = "/hearing/deepdive";
     private static final String URL_GENERATING = "/plan/generating";
     private static final String URL_MY_PLAN = "/plan/myplan";
-    // TODO: 料金シミュレーション（P-13）・チャット（P-14）ができたら、それぞれの本当の URL に合わせる（しょたこん）
+    // TODO: 料金シミュレーション（P-13）ができたら、本当の URL に合わせる（しょたこん）
     private static final String URL_SIMULATION = "/plan/simulation";
+    // チャット（P-14）は /chat で作った。本当の URL になっている（ChatController）
     private static final String URL_CHAT = "/chat";
 
     private final LoginService loginService;
