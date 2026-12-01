@@ -13,6 +13,12 @@
     <!-- 会員情報管理（P-19）の詳細。AdminMemberController から開く。変更（F-3）と削除（F-4）の入口を置いている -->
     <main layout:fragment="content" class="container admin-page">
 
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <a th:href="@{/admin/members}">会員情報管理</a>
+            <span aria-current="page">会員の詳細</span>
+        </nav>
+
         <h1 class="admin-title">会員の詳細</h1>
         <p class="admin-lead">会員の基本情報と、最新のプランの状況です。</p>
 
@@ -40,22 +46,26 @@
             <p class="admin-members__empty" th:if="${!member.hasPlan}">プランはまだありません</p>
             <dl class="admin-member-detail__list" th:if="${member.hasPlan}">
                 <dt>プランの状態</dt>
-                <dd th:text="${member.planStatusLabel}">プランナー準備中</dd>
+                <dd><span class="admin-member-detail__status" th:text="${member.planStatusLabel}">プランナー準備中</span></dd>
                 <dt>担当プランナー</dt>
                 <dd th:text="${member.plannerName}">山本 太郎</dd>
             </dl>
         </section>
 
         <!-- 操作。変更（F-3）と削除（F-4）。削除は POST のフォームで送り、送る前に admin.js が確認を出す（data-confirm の文言） -->
-        <section class="admin-member-detail__section" aria-labelledby="memberActionTitle">
+        <section class="admin-member-detail__section admin-member-detail__section--actions" aria-labelledby="memberActionTitle">
             <h2 class="admin-member-detail__heading" id="memberActionTitle">操作</h2>
             <p class="admin-member-detail__actions">
                 <a class="admin-members__link" th:href="@{/admin/members/{id}/edit(id=${member.id})}">氏名・メールアドレスを変更する</a>
             </p>
-            <form class="admin-member-detail__delete" method="post" th:action="@{/admin/members/{id}/delete(id=${member.id})}"
-                  data-confirm="この会員を削除します。削除すると一覧に出なくなり、この画面からは元に戻せません。よろしいですか？">
-                <button class="admin-member-detail__delete-button" type="submit">この会員を削除する</button>
-            </form>
+            <div class="admin-member-detail__danger">
+                <p class="admin-member-detail__delete-note">削除すると会員一覧に表示されなくなり、この画面から元に戻せません。</p>
+                <form class="admin-member-detail__delete" method="post"
+                      th:action="@{/admin/members/{id}/delete(id=${member.id})}"
+                      data-confirm="この会員を削除します。削除すると一覧に出なくなり、この画面からは元に戻せません。よろしいですか？">
+                    <button class="admin-member-detail__delete-button" type="submit">この会員を削除する</button>
+                </form>
+            </div>
         </section>
 
         <p class="admin-members__back"><a th:href="@{/admin/members}">会員の一覧へ戻る</a></p>

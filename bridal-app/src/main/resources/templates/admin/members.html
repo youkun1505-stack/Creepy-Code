@@ -13,6 +13,11 @@
     <!-- 会員情報管理（P-19）の一覧と検索。AdminMemberController から開く。詳細（/admin/members/{id}）は F-2 で作る -->
     <main layout:fragment="content" class="container admin-page">
 
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <span aria-current="page">会員情報管理</span>
+        </nav>
+
         <h1 class="admin-title">会員情報管理</h1>
         <p class="admin-lead">登録している会員（お客様）の一覧です。氏名かメールアドレスで探せます。</p>
 
@@ -20,12 +25,20 @@
         <p class="admin-members__notice" role="status" th:if="${flashMessage}" th:text="${flashMessage}">お知らせ</p>
 
         <!-- 検索の入力欄。GET で送るので、検索の結果を URL のまま開き直せる -->
-        <form class="admin-members__search" method="get" th:action="@{/admin/members}" role="search">
+        <form class="admin-members__search" th:classappend="${keyword != null and !#strings.isEmpty(keyword)} ? 'admin-members__search--active' : ''"
+              method="get" th:action="@{/admin/members}" role="search">
             <label class="admin-members__label" for="memberKeyword">氏名かメールアドレスで探す</label>
             <input class="admin-members__input" type="search" id="memberKeyword" name="keyword"
                    th:value="${keyword}" placeholder="例：山田、example.com">
             <button class="admin-members__button" type="submit">検索する</button>
         </form>
+
+        <div class="admin-members__search-state" th:if="${keyword != null and !#strings.isEmpty(keyword)}">
+            <p class="admin-members__result-count" role="status">
+                検索結果：<strong th:text="${#lists.size(members)}">0</strong>件
+            </p>
+            <a class="admin-members__clear" th:href="@{/admin/members}">検索を解除する</a>
+        </div>
 
         <!-- 該当する会員がいないとき -->
         <p class="admin-members__empty" th:if="${#lists.isEmpty(members)}">該当する会員はいません</p>

@@ -13,6 +13,13 @@
     <!-- 会員情報管理（P-19）の変更。AdminMemberController から開く。変更できるのは氏名とメールアドレスだけ（種別・パスワードは変えない） -->
     <main layout:fragment="content" class="container admin-page">
 
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <a th:href="@{/admin/members}">会員情報管理</a>
+            <a th:href="@{/admin/members/{id}(id=${memberId})}">会員の詳細</a>
+            <span aria-current="page">会員の変更</span>
+        </nav>
+
         <h1 class="admin-title">会員の変更</h1>
         <p class="admin-lead">氏名とメールアドレスを変えられます。種別とパスワードは変わりません。</p>
 
@@ -37,7 +44,7 @@
 
             <p class="admin-member-edit__actions">
                 <button class="admin-members__button" type="submit">保存する</button>
-                <a class="admin-members__link" th:href="@{/admin/members/{id}(id=${memberId})}">変更せずに詳細へ戻る</a>
+                <a class="admin-member-edit__cancel" th:href="@{/admin/members/{id}(id=${memberId})}">変更せずに戻る</a>
             </p>
         </form>
 

@@ -176,6 +176,67 @@
     align-items: center;
     gap: 0.5rem;
     margin: 0 0 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-background-sub);
+}
+
+.admin-members__search--active {
+    margin-bottom: 0;
+}
+
+.admin-members__breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0 0 1.25rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-members__breadcrumb > * + *::before {
+    margin-right: 0.5rem;
+    color: var(--color-text-sub);
+    content: "/";
+}
+
+.admin-members__breadcrumb a {
+    color: var(--color-main-dark);
+}
+
+.admin-members__breadcrumb [aria-current="page"] {
+    color: var(--color-text);
+    font-weight: 700;
+}
+
+.admin-members__search-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-rule);
+    border-top: 0;
+    background-color: var(--color-surface);
+}
+
+.admin-members__result-count {
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-members__result-count strong {
+    color: var(--color-main-dark);
+}
+
+.admin-members__clear {
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
 }
 
 .admin-members__label {
@@ -228,6 +289,7 @@
 }
 
 .admin-members__table {
+    min-width: 42rem;
     width: 100%;
     border-collapse: collapse;
     background-color: var(--color-surface);
@@ -256,6 +318,30 @@
     font-weight: 700;
 }
 
+.admin-members__table tbody tr:nth-child(even) {
+    background-color: var(--color-background-sub);
+}
+
+.admin-members__table th:nth-child(1) {
+    width: 18%;
+}
+
+.admin-members__table th:nth-child(2) {
+    width: 42%;
+}
+
+.admin-members__table th:nth-child(3) {
+    width: 20%;
+}
+
+.admin-members__table th:nth-child(4) {
+    width: 20%;
+}
+
+.admin-members__table td:nth-child(2) {
+    overflow-wrap: anywhere;
+}
+
 .admin-members__link {
     color: var(--color-main-dark);
     font-weight: 700;
@@ -279,6 +365,16 @@
 /* 会員の詳細（P-19）。基本情報・最新のプラン・操作を、見出しで区切る */
 .admin-member-detail__section {
     margin: 0 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    min-width: 0;
+}
+
+.admin-member-detail__section--actions {
+    display: grid;
+    gap: 1rem;
 }
 
 .admin-member-detail__heading {
@@ -296,6 +392,7 @@
     gap: 0.5rem 1.5rem;
     margin: 0;
     font-size: var(--font-size-small);
+    min-width: 0;
 }
 
 .admin-member-detail__list dt {
@@ -305,6 +402,18 @@
 
 .admin-member-detail__list dd {
     margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-member-detail__status {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    font-weight: 700;
     overflow-wrap: anywhere;
 }
 
@@ -319,6 +428,18 @@
 /* 削除ボタン（F-4）。押すと確認が出る。枠を実線にして、押せるボタンだと分かるようにする */
 .admin-member-detail__delete {
     margin: 0;
+}
+
+.admin-member-detail__danger {
+    padding: 1rem;
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-background-sub);
+}
+
+.admin-member-detail__delete-note {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
 }
 
 .admin-member-detail__delete-button {
@@ -341,6 +462,107 @@
 .admin-member-detail__actions a:focus-visible {
     outline: 3px solid var(--color-main);
     outline-offset: 2px;
+}
+
+.admin-member-edit {
+    max-width: 40rem;
+    padding: 1.5rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+}
+
+.admin-member-edit__field + .admin-member-edit__field {
+    margin-top: 1.25rem;
+}
+
+.admin-member-edit__field .admin-members__label {
+    display: block;
+    margin-bottom: 0.4rem;
+}
+
+.admin-member-edit__field .admin-members__input {
+    width: 100%;
+}
+
+.admin-member-edit__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin: 1.5rem 0 0;
+}
+
+.admin-member-edit__actions .admin-members__button {
+    order: 0;
+}
+
+.admin-member-edit__cancel {
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-member-edit__cancel:focus-visible,
+.admin-members__clear:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+.admin-members__button,
+.admin-member-detail__delete-button {
+    min-height: 44px;
+}
+
+@media (max-width: 767.98px) {
+    .admin-members__search {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-members__input {
+        width: 100%;
+        flex-basis: auto;
+    }
+
+    .admin-members__button,
+    .admin-member-detail__delete-button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .admin-members__search-state {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-member-detail__section {
+        padding: 1rem;
+    }
+
+    .admin-member-detail__list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+    }
+
+    .admin-member-detail__list dd + dt {
+        margin-top: 0.75rem;
+    }
+
+    .admin-member-edit {
+        padding: 1rem;
+    }
+
+    .admin-member-edit__actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-member-edit__actions .admin-member-edit__cancel {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
 }
 
 /* 画面番号（P-19 など）。見出しの前に小さく置き、どの画面かを探しやすくする */
