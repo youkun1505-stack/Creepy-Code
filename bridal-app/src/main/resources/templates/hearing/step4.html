@@ -66,6 +66,9 @@
                 関係がありそうなものに「おすすめ」を付けました。
             </p>
 
+            <!-- 選んだ数（hearing.js）。1つも選んでいないときは空にする（読み上げに伝わるよう、隠さずに中身だけ変える） -->
+            <p class="hearing-tags__count" aria-live="polite" data-tag-count></p>
+
             <div class="hearing-actions">
                 <a class="btn hearing-button hearing-button--secondary" th:href="@{/hearing/step3/budget}">戻る</a>
                 <button type="submit" class="btn hearing-button hearing-button--primary">次へ</button>

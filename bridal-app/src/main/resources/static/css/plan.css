@@ -328,6 +328,50 @@ main.plan-page {
     text-align: center;
 }
 
+/* 大枠の目次：項目名を折り返して並べる */
+.plan-toc__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+
+.plan-toc__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--plan-color-accent);
+    font-size: var(--font-size-small);
+    text-decoration: none;
+}
+
+.plan-toc__link:hover,
+.plan-toc__link:focus-visible {
+    background-color: var(--plan-color-accent-soft);
+    color: var(--plan-color-accent);
+}
+
+.plan-toc__back {
+    margin: 1rem 0 0;
+    text-align: right;
+}
+
+.plan-toc__back a {
+    color: var(--plan-color-accent);
+}
+
+/* 目次から飛んだとき、項目の上に少し余白を残す */
+.plan-draft__item,
+#planDraftTitle {
+    scroll-margin-top: 1rem;
+}
+
 /* ---- P-15 プランナーダッシュボード ---- */
 
 .plan-dashboard__empty {
@@ -357,6 +401,16 @@ main.plan-page {
     color: var(--plan-color-accent);
     font-size: var(--font-size-small);
     font-weight: 700;
+}
+
+/* スマホ：「トップに戻る」「目次に戻る」を指で押しやすい高さにする */
+@media (max-width: 575.98px) {
+    .plan-back a,
+    .plan-toc__back a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
 }
 
 /* タブレット・スマホ：1列にして、価値観の要点を大枠の上に出す */

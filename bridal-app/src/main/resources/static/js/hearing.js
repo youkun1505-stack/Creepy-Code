@@ -190,6 +190,7 @@ document.querySelectorAll('[data-undecided]').forEach((checkbox) => {
 document.querySelectorAll('[data-tag-form]').forEach((form) => {
     const tags = Array.from(form.querySelectorAll('[data-tag-key]'));
     const hint = form.querySelector('[data-tag-hint]');
+    const count = form.querySelector('[data-tag-count]');
     const isChecked = (tag) => tag.querySelector('input[type="checkbox"]').checked;
 
     const update = () => {
@@ -210,6 +211,11 @@ document.querySelectorAll('[data-tag-form]').forEach((form) => {
         });
         if (hint) {
             hint.hidden = shown === 0;
+        }
+        // 選んだ数を「次へ」の上に出す
+        if (count) {
+            const selected = tags.filter(isChecked).length;
+            count.textContent = selected === 0 ? '' : `${selected}個選んでいます`;
         }
     };
 

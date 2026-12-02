@@ -116,6 +116,15 @@ h3 {
     outline-offset: 2px;
 }
 
+/* スマホ：指で押しやすいよう、ログアウトの高さを 44px 取る（画面デザインの決まり 3章） */
+@media (max-width: 575.98px) {
+    .site-logout {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
 /* スマホでは会員名を少し小さくして、1行に収める */
 @media (max-width: 575.98px) {
     .site-header__title {

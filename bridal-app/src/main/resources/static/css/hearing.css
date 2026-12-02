@@ -443,6 +443,14 @@ main.hearing-page {
     grid-area: image;
 }
 
+/* 画像の高さを画面の高さの 45% までにして、［ちがう］［好き］が最初の画面に入るようにする */
+.hearing-visual.is-swipe .hearing-visual__list .hearing-visual__image {
+    width: auto;
+    max-width: 100%;
+    max-height: 45vh;
+    margin-inline: auto;
+}
+
 /* 2回目の組は、左右のボタンの列も使って横いっぱいに出す */
 .hearing-visual.is-swipe .hearing-visual__pairs {
     display: block;
@@ -548,7 +556,7 @@ main.hearing-page {
 
 /* ［1つ戻る］：文字だけの控えめなボタン */
 .hearing-text-button {
-    padding: 0.5rem 1rem;
+    padding: 0.625rem 1rem; /* 高さ 44px（画面デザインの決まり 3章） */
     border: 0;
     background-color: transparent;
     color: var(--hearing-color-accent);
@@ -625,21 +633,46 @@ main.hearing-page {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* スマホでは、画像の下に［ちがう］［好き］を横に並べる */
+    /* スマホでは、［ちがう］［好き］を画面の下に固定して横に並べる（画像が長くても、スクロールせずに押せる）。
+       2回目の組では hidden が付いて消える */
     .hearing-visual.is-swipe {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-areas:
             "counter counter"
             "image image"
-            "skip like"
             "actions actions";
         gap: 0.75rem;
     }
 
+    .hearing-visual.is-swipe .hearing-visual__choices {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+        background-color: var(--color-surface);
+        box-shadow: 0 -0.25rem 0.75rem rgba(0, 0, 0, 0.08);
+    }
+
     .hearing-visual.is-swipe .hearing-visual__skip,
     .hearing-visual.is-swipe .hearing-visual__like {
+        grid-area: auto;
         justify-self: stretch;
         min-width: 0;
+    }
+
+    /* 固定したボタンの下に、ページの最後（戻る・フッター）が隠れないよう余白を取る */
+    body:has(.hearing-visual.is-swipe [data-visual-round1-controls]:not([hidden])) {
+        padding-bottom: 5.5rem;
+    }
+
+    /* Tab で下のボタンへ移ったとき、固定したボタンの裏に隠れないようにする */
+    html:has(.hearing-visual.is-swipe [data-visual-round1-controls]:not([hidden])) {
+        scroll-padding-bottom: 5.5rem;
     }
 
     .hearing-visual.is-swipe .hearing-visual__pairs {
@@ -960,9 +993,26 @@ main.hearing-page {
     }
 }
 
-/* スマホ：タグも1列にする */
+/* スマホ：タグは2列のまま、すき間を詰める（1列だと縦に長くなりすぎるため） */
 @media (max-width: 575.98px) {
     .hearing-tags__list {
-        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
     }
+
+    /* 「まだ決まっていない」：指で押しやすいよう、高さを 44px 取る */
+    .hearing-undecided {
+        min-height: 44px;
+    }
+}
+
+/* 選んだ数（hearing.js が出す）。0個のときは中身が空で、高さも 0 になる */
+.hearing-tags__count:empty {
+    margin: 0;
+}
+
+.hearing-tags__count {
+    margin: 1.5rem 0 0;
+    color: var(--hearing-color-accent);
+    font-weight: 700;
+    text-align: right;
 }
