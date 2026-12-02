@@ -1,9 +1,14 @@
 package com.creepycode.plan.repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -19,9 +24,27 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     /** その担当プランナーのプランを、更新日時の新しい順に取り出す（担当が無いときは空）。 */
     List<Plan> findByPlannerIdOrderByUpdatedAtDesc(Long plannerId);
 
-    /** 指定のステータスのプランの件数を返す（管理者ダッシュボードの担当未定のプラン数に使う）。 */
+    /** 指定のステータスのプランの件数を返す（管理者ダッシュボードの担当未定のプラン数と、プランナー管理のアサイン中の件数に使う）。 */
     long countByStatus(PlanStatus status);
+
+    /** 担当プランナーが指定された人たちのプランを、まとめて取り出す（管理者のプランナー管理で件数を数えるため）。 */
+    List<Plan> findByPlannerIdIn(Collection<Long> plannerIds);
+
+    /** その状態のプランを、更新日時の古い順に取り出す（管理者の担当割り当ての一覧で、古いものから並べるため）。 */
+    List<Plan> findByStatusOrderByUpdatedAtAsc(PlanStatus status);
 
     /** プランIDと顧客IDに一致するプランを取得する。 */
     Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);
+
+    /**
+     * 「プランナーアサイン中」のプランだけを、担当の割り当てにする（条件付きの更新）。
+     * 状態が今の値のときだけ書き換えるので、先に割り当てた人の結果を、あとの人が上書きしない。
+     * 戻り値は更新した件数（0 なら、ほかの操作で状態が変わっていた）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Plan p set p.plannerId = :plannerId, p.status = :preparing, p.assignedAt = :now, p.updatedAt = :now "
+            + "where p.planId = :planId and p.status = :assigning")
+    int assignPlannerIfAssigning(@Param("planId") Long planId, @Param("plannerId") Long plannerId,
+            @Param("assigning") PlanStatus assigning, @Param("preparing") PlanStatus preparing,
+            @Param("now") LocalDateTime now);
 }
