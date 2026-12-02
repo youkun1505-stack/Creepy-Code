@@ -26,6 +26,23 @@
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
         </p>
 
+        <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
+        <section class="plan-answers" aria-labelledby="planAnswersTitle">
+            <h2 class="plan-section-title" id="planAnswersTitle">かんたん質問の答え</h2>
+            <p class="plan-answers__empty" th:if="${#lists.isEmpty(detail.answerItems())}">まだ答えていません</p>
+            <dl class="plan-answers__list" th:unless="${#lists.isEmpty(detail.answerItems())}">
+                <div class="plan-answers__item" th:each="item : ${detail.answerItems()}">
+                    <dt class="plan-answers__label" th:text="${item.label()}">理想のカップル像</dt>
+                    <dd class="plan-answers__value">
+                        <span th:text="${item.value()}">値</span>
+                        <ul class="plan-answers__details" th:unless="${#lists.isEmpty(item.details())}">
+                            <li class="plan-answers__detail" th:each="detailText : ${item.details()}" th:text="${detailText}">細かい好み</li>
+                        </ul>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
         <!-- 保存されたプランを読めなかったとき -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
             <p class="plan-notice__text">

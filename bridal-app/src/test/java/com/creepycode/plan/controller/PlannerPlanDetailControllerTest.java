@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
+import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.service.PlanNotFoundException;
@@ -69,7 +70,8 @@ class PlannerPlanDetailControllerTest {
                 List.of(new MyPlanView.Point("引出物", "")),
                 List.of("引出物"), false, UPDATED_AT);
         when(plannerPlanDetailService.findDetail(2L, 10L))
-                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, draft));
+                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, draft,
+                        List.of(new HearingAnswerItemView("理想のカップル像", "ナチュラル（やさしい雰囲気）"))));
     }
 
     @Test
@@ -124,7 +126,8 @@ class PlannerPlanDetailControllerTest {
         MyPlanView unreadable = new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(),
                 false, UPDATED_AT);
         when(plannerPlanDetailService.findDetail(2L, 10L))
-                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, unreadable));
+                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, unreadable,
+                        List.of()));
 
         mockMvc.perform(get(PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
@@ -140,5 +143,54 @@ class PlannerPlanDetailControllerTest {
         mockMvc.perform(get(OTHER_PATH).with(user(PLANNER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(not(containsString("山田 花子"))));
+    }
+
+    @Test
+    void かんたん質問の答えの欄に_6項目の答えを出し_好きな雰囲気の細かい好みは1件ずつ別の行にする() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(
+                        new HearingAnswerItemView("理想のカップル像", "ナチュラル（やさしい雰囲気）"),
+                        new HearingAnswerItemView("好きな雰囲気", "「ナチュラル」と「モダン」が好きなようです",
+                                List.of("なかでも「和」寄りです", "「和モダン」寄りです")),
+                        new HearingAnswerItemView("希望日程", "2027-05-01"),
+                        new HearingAnswerItemView("予算", "3,000,000円"),
+                        new HearingAnswerItemView("決められないこと", "料理"),
+                        new HearingAnswerItemView("こだわりたいこと", "写真・映像"))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("かんたん質問の答え")))
+                .andExpect(content().string(containsString("理想のカップル像")))
+                .andExpect(content().string(containsString("ナチュラル（やさしい雰囲気）")))
+                .andExpect(content().string(containsString("好きな雰囲気")))
+                .andExpect(content().string(containsString("「ナチュラル」と「モダン」が好きなようです")))
+                .andExpect(content().string(containsString("<li class=\"plan-answers__detail\">なかでも「和」寄りです</li>")))
+                .andExpect(content().string(containsString("<li class=\"plan-answers__detail\">「和モダン」寄りです</li>")))
+                .andExpect(content().string(containsString("希望日程")))
+                .andExpect(content().string(containsString("2027-05-01")))
+                .andExpect(content().string(containsString("予算")))
+                .andExpect(content().string(containsString("3,000,000円")))
+                .andExpect(content().string(containsString("決められないこと")))
+                .andExpect(content().string(containsString("料理")))
+                .andExpect(content().string(containsString("こだわりたいこと")))
+                .andExpect(content().string(containsString("写真・映像")))
+                .andExpect(content().string(not(containsString("まだ答えていません"))));
+    }
+
+    @Test
+    void 回答が無いときは_まだ答えていませんと出し_画面は壊れない() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of()));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("かんたん質問の答え")))
+                .andExpect(content().string(containsString("まだ答えていません")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")));
+    }
+
+    /** 回答の欄のテスト用。大枠は出さない（読めない形）にして、欄だけを見る。 */
+    private MyPlanView unreadableView() {
+        return new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(), false, UPDATED_AT);
     }
 }

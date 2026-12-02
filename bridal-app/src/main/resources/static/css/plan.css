@@ -368,3 +368,33 @@ main.plan-page {
 .plan-detail__nav {
     margin: 1rem 0 0;
 }
+
+/* プランナー用のプラン詳細（P-16）：かんたん質問の答え（読むだけ） */
+.plan-answers {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: 0.5rem;
+}
+
+.plan-answers__empty {
+    color: var(--color-text-sub);
+}
+
+.plan-answers__item {
+    margin-bottom: 0.75rem;
+}
+
+.plan-answers__label {
+    font-size: var(--font-size-small);
+}
+
+.plan-answers__value {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.plan-answers__details {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+}

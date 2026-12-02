@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.repository.PlanRepository;
@@ -24,23 +25,26 @@ public class PlannerPlanDetailService {
     private final PlanRepository planRepository;
     private final UserRepository userRepository;
     private final MyPlanService myPlanService;
+    private final AiChatService aiChatService;
 
     public PlannerPlanDetailService(PlanRepository planRepository, UserRepository userRepository,
-            MyPlanService myPlanService) {
+            MyPlanService myPlanService, AiChatService aiChatService) {
         this.planRepository = planRepository;
         this.userRepository = userRepository;
         this.myPlanService = myPlanService;
+        this.aiChatService = aiChatService;
     }
 
     /**
      * 担当プランの詳細を返す。担当外・存在しない・担当未定のプランは PlanNotFoundException（404）。
      * お客様が見つからないときは、名前を「（不明）」にする。
+     * かんたん質問の答えは、担当が確かめられたあとに、そのプランのお客様（plan.userId）の分だけ読む。
      */
     @Transactional(readOnly = true)
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(),
-                plan.getUpdatedAt(), myPlanService.buildView(plan));
+                plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()));
     }
 
     private Plan findAssignedPlan(Long plannerId, Long planId) {

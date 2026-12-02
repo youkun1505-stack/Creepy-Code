@@ -20,6 +20,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.hearing.dto.HearingAnswerItemView;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.entity.Plan;
@@ -46,6 +48,9 @@ class PlannerPlanDetailServiceTest {
 
     @Mock
     private MyPlanService myPlanService;
+
+    @Mock
+    private AiChatService aiChatService;
 
     @InjectMocks
     private PlannerPlanDetailService service;
@@ -141,5 +146,40 @@ class PlannerPlanDetailServiceTest {
         assertThatThrownBy(() -> service.findDetail(PLANNER_ID, null))
                 .isInstanceOf(PlanNotFoundException.class);
         verify(planRepository, never()).findById(any());
+    }
+
+    @Test
+    void 担当のプランは_そのお客様のかんたん質問の答えを読んで返す() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        List<HearingAnswerItemView> answers = List.of(
+                new HearingAnswerItemView("理想のカップル像", "ナチュラル（やさしい雰囲気）"),
+                new HearingAnswerItemView("好きな雰囲気", "「ナチュラル」が好きなようです", List.of("なかでも「和」寄りです")));
+        when(aiChatService.findAnswerItems(CUSTOMER_ID)).thenReturn(answers);
+
+        PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
+
+        assertThat(detail.answerItems()).containsExactlyElementsOf(answers);
+        verify(aiChatService).findAnswerItems(CUSTOMER_ID);
+    }
+
+    @Test
+    void 回答が無いときは_回答の一覧は空になる() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(aiChatService.findAnswerItems(CUSTOMER_ID)).thenReturn(List.of());
+
+        assertThat(service.findDetail(PLANNER_ID, PLAN_ID).answerItems()).isEmpty();
+    }
+
+    @Test
+    void 担当外のプランは_かんたん質問の答えも読まない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.findDetail(OTHER_PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(aiChatService, never()).findAnswerItems(any());
     }
 }
