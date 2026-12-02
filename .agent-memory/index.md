@@ -6,6 +6,7 @@
 
 - [AI サービスを Gemini API から Sign in with ChatGPT に変更](decisions/ai-service-chatgpt.md) — AI 呼び出し（P-10 など）の開発・設定・実行（2026-10-14 決定、2026-11-24 直し）
 - [AI の利用の前提（アカウント・発表・上限・画面の説明）](decisions/ai-usage-premise.md) — AI 呼び出しの開発・発表・深掘りチャット画面の説明文（2026-11-18）
+- [画面デザインの決まり（見出し・ボタン・色・画面の幅・画面の文章）](decisions/screen-design-rules.md) — 画面と CSS を新しく作る・直すとき（2026-12-02）
 
 ## 確かめた知識（knowledge/）
 
