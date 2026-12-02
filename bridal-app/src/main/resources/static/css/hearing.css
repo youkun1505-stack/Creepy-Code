@@ -11,17 +11,17 @@
     --hearing-color-surface: #fffbfb;
     --hearing-color-error: #b02a37;
     --hearing-color-error-soft: #fbeaec;
-    /* STEP1 のカードの色（並び順。帯と選んだときの枠に使う） */
+    /* STEP1 のカードの色（帯と選んだときの枠に使う）。以前は6色だったが、アプリ全体の色に合わせて1色にそろえた（Issue #36） */
     --hearing-card-color-1: var(--color-main);
-    --hearing-card-color-2: #c98b5e;
-    --hearing-card-color-3: #6f87ad;
-    --hearing-card-color-4: #b3933f;
-    --hearing-card-color-5: #9c4a4a;
-    --hearing-card-color-6: #6f9a7e;
-    --hearing-font-size-title: 1.75rem;
+    --hearing-card-color-2: var(--color-main);
+    --hearing-card-color-3: var(--color-main);
+    --hearing-card-color-4: var(--color-main);
+    --hearing-card-color-5: var(--color-main);
+    --hearing-card-color-6: var(--color-main);
+    --hearing-font-size-title: var(--font-size-page-title);
     --hearing-font-size-card-title: 1.125rem;
     --hearing-font-size-result: 1.375rem;
-    --hearing-radius: 0.75rem;
+    --hearing-radius: var(--radius-card);
 }
 
 /* 横幅は Bootstrap の .container（ヘッダーと同じ）に任せる。共通レイアウトの main（.site-main）は、この画面の main で置き換わる */
@@ -229,8 +229,8 @@ main.hearing-page {
 
 .hearing-button {
     min-width: 10rem;
-    padding: 0.75rem 1.5rem;
-    border-radius: 999px;
+    padding: var(--button-padding);
+    border-radius: var(--radius-button);
     font-weight: 700;
     line-height: 1.5;
 }

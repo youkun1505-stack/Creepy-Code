@@ -10,8 +10,9 @@
     <main layout:fragment="content" class="container top-page">
         <div class="top-page__grid" th:classappend="${loggedIn} ? 'is-member'">
 
-            <!-- 左：今の流行（中身は検討中のため、いまは枠だけ） -->
-            <aside class="top-trend" id="trend" aria-labelledby="trendTitle">
+            <!-- 今の流行：中身ができるまで出さない（Issue #36）。中身を入れるときは hidden を外し、
+                 top.css の .top-page__grid の並び（grid-template-columns・grid-template-areas に trend）も戻す -->
+            <aside class="top-trend" id="trend" aria-labelledby="trendTitle" hidden>
                 <h2 class="top-trend__title" id="trendTitle">今の流行</h2>
                 <p class="top-trend__note">準備中です。もうしばらくお待ちください。</p>
                 <ul class="top-trend__list">
@@ -123,7 +124,6 @@
                 <ul class="top-menu__links">
                     <li><a class="top-menu__link" href="#about">このサービスについて</a></li>
                     <li><a class="top-menu__link" href="#flow">ご利用の流れ</a></li>
-                    <li><a class="top-menu__link" href="#trend">今の流行</a></li>
                 </ul>
             </nav>
 

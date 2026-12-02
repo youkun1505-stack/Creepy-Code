@@ -8,8 +8,8 @@
     --plan-color-surface: #fffbfb;
     --plan-color-error: #b02a37;
     --plan-color-error-soft: #fbeaec;
-    --plan-font-size-title: 1.75rem;
-    --plan-radius: 0.75rem;
+    --plan-font-size-title: var(--font-size-page-title);
+    --plan-radius: var(--radius-card);
     --plan-spinner-size: 3rem;
 }
 
@@ -118,7 +118,14 @@ main.plan-page {
     margin-bottom: 0;
 }
 
-/* ボタン（Bootstrap の .btn を土台に、色だけ合わせる） */
+/* ボタン（Bootstrap の .btn を土台に、形はほかの画面と同じ丸いボタンにそろえる） */
+.plan-button {
+    padding: var(--button-padding);
+    border-radius: var(--radius-button);
+    font-weight: 700;
+    line-height: 1.5;
+}
+
 .plan-button--primary {
     border-color: var(--plan-color-accent);
     background-color: var(--plan-color-accent);
