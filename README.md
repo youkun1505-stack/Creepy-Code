@@ -56,6 +56,9 @@ graph LR
 
 ## 4. 動かし方（ビルドと起動手順）
 
+> **手元専用のデータベース（Docker）で試す場合**：共有の Supabase には流さず、自分の PC の中だけで動く PostgreSQL でアプリを試せます。
+> 手順・テスト用アカウントは [local-db/README.md](local-db/README.md) を見てください。
+
 ### 必要な環境
 - Windows 10 / 11（64bit）
 - Java 17（JDK 17）

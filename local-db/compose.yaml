@@ -1,0 +1,50 @@
+# =========================================
+# 手元専用の PostgreSQL（Docker）
+# 共有の Supabase とは関係がない。このファイルの値は、この PC の中だけで使う。
+# 使い方は local-db/README.md を見る。
+#
+# 起動：docker compose -f local-db/compose.yaml up -d
+# 止める：docker compose -f local-db/compose.yaml down
+# ※ 最初からやり直すときだけ down -v を使う（必ず -f local-db/compose.yaml を付ける）
+# =========================================
+
+# このファイルで作るものの名前の頭（ほかの Docker のものと区別するため）
+name: creepy-local-db
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: creepy_local
+      POSTGRES_USER: creepy_local
+      # 手元専用のパスワード（共有の Supabase のパスワードではない）
+      POSTGRES_PASSWORD: creepy_local_only
+      # 日本時間にする（CURRENT_TIMESTAMP の時刻が 9 時間ずれないように）。初回の初期化のときに効く。
+      TZ: Asia/Tokyo
+      PGTZ: Asia/Tokyo
+    ports:
+      # 127.0.0.1 だけで待ち受ける。同じ LAN の別の PC からはつながらない。
+      # 5433 にしているのは、ほかの PostgreSQL（5432）と重ならないため。
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # データは名前つきのボリュームに置く（コンテナを止めても残る）
+      - creepy_local_pgdata:/var/lib/postgresql/data
+      # 初回の起動だけ、名前の順に流れる。db/00〜06 は共有と同じ SQL を読み取り専用でつなぐ（書き換えない）
+      - ../db/00_create_schema.sql:/docker-entrypoint-initdb.d/00_create_schema.sql:ro
+      - ../db/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql:ro
+      - ../db/02_insert_master.sql:/docker-entrypoint-initdb.d/02_insert_master.sql:ro
+      - ../db/03_insert_testdata.sql:/docker-entrypoint-initdb.d/03_insert_testdata.sql:ro
+      - ../db/04_update_archetype_master.sql:/docker-entrypoint-initdb.d/04_update_archetype_master.sql:ro
+      - ../db/05_add_archetype_simple.sql:/docker-entrypoint-initdb.d/05_add_archetype_simple.sql:ro
+      - ../db/06_insert_visual_images.sql:/docker-entrypoint-initdb.d/06_insert_visual_images.sql:ro
+      # 手元専用のテストデータ（最後に流れる）
+      - ./init/90_local_testdata.sql:/docker-entrypoint-initdb.d/90_local_testdata.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U creepy_local -d creepy_local"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  creepy_local_pgdata:
