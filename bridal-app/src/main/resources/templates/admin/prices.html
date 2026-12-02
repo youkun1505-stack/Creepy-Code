@@ -41,7 +41,15 @@
                         <td class="admin-price__num"><span th:text="${#numbers.formatInteger(price.basePrice, 1, 'COMMA')}">0</span> 円</td>
                         <td th:text="${price.feeType}">固定</td>
                         <td class="admin-price__desc" th:text="${price.description}">説明</td>
-                        <td><a class="admin-price__edit" th:href="@{/admin/prices/{id}/edit(id=${price.itemId})}">変更</a></td>
+                        <td class="admin-price__ops">
+                            <a class="admin-price__edit" th:href="@{/admin/prices/{id}/edit(id=${price.itemId})}">変更</a>
+                            <!-- 削除は POST で送る（CSRF の値は th:action が自動で付ける）。誤操作を避けるため確認を出す -->
+                            <form class="admin-price__delete-form" method="post"
+                                  th:action="@{/admin/prices/{id}/delete(id=${price.itemId})}">
+                                <button type="submit" class="admin-price__delete"
+                                        onclick="return confirm('この料金アイテムを削除します。よろしいですか？');">削除</button>
+                            </form>
+                        </td>
                     </tr>
                 </tbody>
             </table>

@@ -34,6 +34,9 @@ public class AdminPriceController {
     private static final String TITLE_EDIT = "料金アイテムの変更";
     private static final String MSG_CREATED = "料金アイテムを追加しました。";
     private static final String MSG_UPDATED = "料金アイテムを変更しました。";
+    private static final String MSG_DELETED = "料金アイテムを削除しました。";
+    private static final String MSG_DELETE_NOT_FOUND =
+            "その料金アイテムは見つからないか、すでに削除されています。何も変えていません。";
     private static final String MSG_BASE_PRICE_TYPE = "基本価格は0以上の整数で入力してください";
     private static final String MSG_NOT_FOUND =
             "その料金アイテムは見つからないか、削除されています。変更は保存していません。";
@@ -104,6 +107,20 @@ public class AdminPriceController {
             return "redirect:" + URL_LIST;
         }
         redirectAttributes.addFlashAttribute("flashMessage", MSG_UPDATED);
+        return "redirect:" + URL_LIST;
+    }
+
+    /**
+     * 料金アイテムを削除する（論理削除）。POST だけで受け付ける（GET では削除しない）。
+     * 削除済み・存在しないIDのときは何も変えず、一覧に戻してその旨を出す。
+     */
+    @PostMapping("/admin/prices/{itemId}/delete")
+    public String delete(@PathVariable Long itemId, RedirectAttributes redirectAttributes) {
+        if (!adminPriceService.delete(itemId)) {
+            redirectAttributes.addFlashAttribute("flashMessage", MSG_DELETE_NOT_FOUND);
+            return "redirect:" + URL_LIST;
+        }
+        redirectAttributes.addFlashAttribute("flashMessage", MSG_DELETED);
         return "redirect:" + URL_LIST;
     }
 

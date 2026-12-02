@@ -53,6 +53,8 @@ class AdminPriceFormControllerTest {
     private static final String URL_EDIT_FORM = "/admin/prices/1/edit";
     private static final String URL_UPDATE = "/admin/prices/1";
     private static final String URL_UPDATE_MISSING = "/admin/prices/99";
+    private static final String URL_DELETE = "/admin/prices/1/delete";
+    private static final String URL_DELETE_MISSING = "/admin/prices/99/delete";
 
     private static final LoginUser ADMIN =
             new LoginUser(3L, "admin@example.com", null, "テスト 管理者", UserRole.ADMIN);
@@ -256,6 +258,53 @@ class AdminPriceFormControllerTest {
                         .param("itemName", "テスト用の衣装")
                         .param("category", "衣装")
                         .param("basePrice", "150000"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verifyNoInteractions(adminPriceService);
+    }
+
+    // ---- 削除 ----
+
+    @Test
+    void 管理者は削除のPOSTで削除でき_一覧に戻ってその旨が出る() throws Exception {
+        when(adminPriceService.delete(1L)).thenReturn(true);
+
+        mockMvc.perform(post(URL_DELETE).with(user(ADMIN)).with(csrf()))
+                .andExpect(redirectedUrl(URL_LIST))
+                .andExpect(flash().attribute("flashMessage", containsString("削除しました")));
+
+        verify(adminPriceService).delete(1L);
+    }
+
+    @Test
+    void 削除済み_存在しないIDの削除は_何も変えず_一覧に戻してその旨を出す() throws Exception {
+        when(adminPriceService.delete(99L)).thenReturn(false);
+
+        mockMvc.perform(post(URL_DELETE_MISSING).with(user(ADMIN)).with(csrf()))
+                .andExpect(redirectedUrl(URL_LIST))
+                .andExpect(flash().attribute("flashMessage", containsString("何も変えていません")));
+    }
+
+    @Test
+    void 削除はGETでは行われず_管理者でも削除の処理は呼ばれない() throws Exception {
+        mockMvc.perform(get(URL_DELETE).with(user(ADMIN)))
+                .andExpect(status().isMethodNotAllowed());
+
+        verifyNoInteractions(adminPriceService);
+    }
+
+    @Test
+    void 顧客とプランナーは削除のPOSTで403になり_削除の処理も呼ばれない() throws Exception {
+        for (LoginUser notAdmin : new LoginUser[] {CUSTOMER, PLANNER}) {
+            mockMvc.perform(post(URL_DELETE).with(user(notAdmin)).with(csrf()))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(adminPriceService);
+    }
+
+    @Test
+    void ログインしていない人の削除のPOSTは_ログイン画面へ送られ_削除の処理も呼ばれない() throws Exception {
+        mockMvc.perform(post(URL_DELETE).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/auth/login"));
         verifyNoInteractions(adminPriceService);

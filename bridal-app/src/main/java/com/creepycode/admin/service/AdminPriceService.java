@@ -69,6 +69,24 @@ public class AdminPriceService {
         return true;
     }
 
+    /**
+     * 料金アイテムを論理削除する（DELETED_AT に今の時刻を入れ、行は消さない）。更新日時も今の時刻にする。
+     * 削除済み・存在しないIDのときは何も変えず false を返す。
+     */
+    @Transactional
+    public boolean delete(Long itemId) {
+        Optional<PriceMaster> found = priceMasterRepository.findByItemIdAndDeletedAtIsNull(itemId);
+        if (found.isEmpty()) {
+            return false;
+        }
+        PriceMaster price = found.get();
+        LocalDateTime now = LocalDateTime.now();
+        price.setDeletedAt(now);
+        price.setUpdatedAt(now);
+        priceMasterRepository.save(price);
+        return true;
+    }
+
     /** 入力の内容を料金マスタの1件に入れる。説明が空のときは NULL にする。 */
     private void applyForm(PriceMaster price, AdminPriceForm form, LocalDateTime now) {
         price.setItemName(form.getItemName());

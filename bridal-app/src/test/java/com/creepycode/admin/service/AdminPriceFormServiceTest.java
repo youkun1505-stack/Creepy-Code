@@ -86,6 +86,32 @@ class AdminPriceFormServiceTest {
     }
 
     @Test
+    void 削除すると_DELETED_AT_と更新日時が入り_行は消さずに保存する() {
+        LocalDateTime created = LocalDateTime.of(2026, 12, 1, 10, 0);
+        PriceMaster existing = price(1L, created, created);
+        when(priceMasterRepository.findByItemIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(existing));
+        LocalDateTime before = LocalDateTime.now();
+
+        boolean deleted = service.delete(1L);
+
+        assertThat(deleted).isTrue();
+        verify(priceMasterRepository).save(existing);
+        verify(priceMasterRepository, never()).delete(any());
+        assertThat(existing.getDeletedAt()).isNotNull().isAfterOrEqualTo(before);
+        assertThat(existing.getUpdatedAt()).isEqualTo(existing.getDeletedAt());
+        assertThat(existing.getCreatedAt()).isEqualTo(created);
+    }
+
+    @Test
+    void 削除済み_存在しないIDの削除は_何も保存せず_false_を返す() {
+        when(priceMasterRepository.findByItemIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
+
+        assertThat(service.delete(99L)).isFalse();
+        verify(priceMasterRepository, never()).save(any());
+        verify(priceMasterRepository, never()).delete(any());
+    }
+
+    @Test
     void 変更画面用の値は_削除されていないアイテムから取り出す() {
         LocalDateTime created = LocalDateTime.of(2026, 12, 1, 10, 0);
         when(priceMasterRepository.findByItemIdAndDeletedAtIsNull(1L))

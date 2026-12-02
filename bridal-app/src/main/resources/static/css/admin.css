@@ -203,6 +203,36 @@
     white-space: nowrap;
 }
 
+/* 操作の列。変更のリンクと削除のボタンを横に並べる */
+.admin-price__ops {
+    white-space: nowrap;
+}
+
+.admin-price__delete-form {
+    display: inline;
+    margin: 0 0 0 0.75rem;
+}
+
+/* 削除のボタン。誤って押しにくいよう、枠だけの控えめな見た目にする */
+.admin-price__delete {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-text-sub);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    cursor: pointer;
+}
+
+.admin-price__delete:hover {
+    background-color: var(--color-background-sub);
+}
+
+.admin-price__delete:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
 /* 基本価格は右寄せにして、桁をそろえて見やすくする */
 .admin-price__num {
     text-align: right;
