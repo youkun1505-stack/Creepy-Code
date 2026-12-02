@@ -421,16 +421,106 @@ h3 {
     font-size: var(--font-size-small);
 }
 
-/* スマホ表示対応（狭い画面でも押しやすく崩れない） */
+/* スマホ：ページ全体を1本でスクロールし、入力欄は画面の下に付いてくる */
 @media (max-width: 575.98px) {
-    .deepdive-chat__form-footer {
-        flex-direction: column-reverse;
-        align-items: stretch;
-        gap: 0.5rem;
+    /* 一覧は中でスクロールさせない（入れ子のスクロールは、指で動かしにくいため） */
+    .deepdive-chat__log {
+        max-height: none;
+        overflow: visible;
     }
 
+    /* 返事に移ったとき、吹き出しの上に少し余白を残す（deepdive.js の scrollToLatest） */
+    .deepdive-message {
+        scroll-margin-top: 1rem;
+    }
+
+    /* 入力欄：会話の欄にいるあいだは画面の下に付いてくる。かんたん質問の答えまで進むと、一緒に上に流れる。
+       入力・添付・送信を3行にまとめて、画面を広く使う */
+    .deepdive-chat__form {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pending pending"
+            "status status"
+            "input input"
+            "attach submit"
+            "name clear"
+            "hint count";
+        align-items: center;
+        gap: 0.5rem;
+        margin: 1rem -0.75rem 0;
+        padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--color-border);
+        background-color: var(--color-background-sub);
+    }
+
+    /* 考えています…・エラー：入力欄の上に出す（同時に出ても重ならないよう、行を分ける） */
+    .deepdive-chat__pending {
+        grid-area: pending;
+        margin: 0;
+    }
+
+    .deepdive-chat__error {
+        grid-area: status;
+        margin: 0;
+    }
+
+    /* 包んでいる箱を消して、中身を上のグリッドに並べる */
+    .deepdive-chat__attach,
+    .deepdive-chat__form-footer,
     .deepdive-chat__meta {
-        justify-content: flex-end;
+        display: contents;
+    }
+
+    /* 見出し「相談の内容」は、読み上げにだけ残す（入力欄が何かは、置き場所で分かるため） */
+    .deepdive-chat__form .form-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .deepdive-chat__form .form-control {
+        grid-area: input;
+        height: 4.25rem;
+    }
+
+    .deepdive-chat__attach-button {
+        grid-area: attach;
+        justify-self: start;
+        min-height: 44px;
+    }
+
+    .deepdive-chat__file-name {
+        grid-area: name;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .deepdive-chat__file-clear {
+        grid-area: clear;
+        min-height: 44px;
+    }
+
+    .deepdive-chat__form-footer .deepdive-chat__submit {
+        grid-area: submit;
+        min-height: 44px;
+        padding: 0.5rem 1.25rem;
+    }
+
+    .deepdive-chat__attach-hint {
+        grid-area: hint;
+    }
+
+    .deepdive-chat__count {
+        grid-area: count;
+        text-align: right;
     }
 
     /* スマホのソフトウェアキーボードには通常 Ctrl キーが無いため非表示にする */
@@ -438,11 +528,8 @@ h3 {
         display: none;
     }
 
-    .deepdive-chat__count {
-        text-align: right;
-    }
-
-    .deepdive-chat__submit {
+    /* 「やり直す」は横いっぱいにして押しやすくする */
+    .deepdive-chat__retry {
         width: 100%;
         padding: 0.75rem 1.5rem;
     }
