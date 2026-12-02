@@ -29,7 +29,7 @@ public class TopController {
     private static final String URL_DEEPDIVE = "/hearing/deepdive";
     private static final String URL_GENERATING = "/plan/generating";
     private static final String URL_MY_PLAN = "/plan/myplan";
-    // TODO: 料金シミュレーション（P-13）ができたら、本当の URL に合わせる（しょたこん）
+    // 料金シミュレーション（P-13）は /plan/simulation で作った。本当の URL になっている（SimulationController）
     private static final String URL_SIMULATION = "/plan/simulation";
     // チャット（P-14）は /chat で作った。本当の URL になっている（ChatController）
     private static final String URL_CHAT = "/chat";
@@ -168,8 +168,7 @@ public class TopController {
         items.add(new HubMenuItem(hearingLabel, hearingUrl, !sent, hearingNote));
         items.add(new HubMenuItem("AIに相談する", URL_DEEPDIVE, true, null));
         items.add(new HubMenuItem("マイプラン", URL_MY_PLAN, planReady, planNote));
-        // 料金シミュレーション（P-13）はまだ作っていないので、押せないようにしておく
-        items.add(new HubMenuItem("料金シミュレーション", URL_SIMULATION, false, "準備中です"));
+        items.add(new HubMenuItem("料金シミュレーション", URL_SIMULATION, true, null));
         items.add(new HubMenuItem("プランナーとのチャット", URL_CHAT, stage == Stage.ASSIGNED, chatNote));
         return items;
     }

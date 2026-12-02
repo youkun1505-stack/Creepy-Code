@@ -116,7 +116,7 @@ class TopControllerTest {
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", true, null),
                         new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
-                        new HubMenuItem("料金シミュレーション", "/plan/simulation", false, "準備中です"),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
                                 "マイプランで「プランナーに相談する」を選ぶと使えます"))));
     }
@@ -142,7 +142,7 @@ class TopControllerTest {
                                 "プランナーに送った後の変更は、担当プランナーにお伝えください"),
                         new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
-                        new HubMenuItem("料金シミュレーション", "/plan/simulation", false, "準備中です"),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
                                 "担当プランナーを決めています。決まるとここから相談できます"))));
     }
@@ -156,7 +156,7 @@ class TopControllerTest {
                         new HubMenuItem("かんたん質問の続き", "/hearing/step2", true, null),
                         new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
                         new HubMenuItem("マイプラン", "/plan/myplan", false, "AIがプランを作ると見られます"),
-                        new HubMenuItem("料金シミュレーション", "/plan/simulation", false, "準備中です"),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
                                 "マイプランで「プランナーに相談する」を選ぶと使えます"))));
     }
@@ -176,7 +176,7 @@ class TopControllerTest {
                                 "プランナーに送った後の変更は、担当プランナーにお伝えください"),
                         new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
-                        new HubMenuItem("料金シミュレーション", "/plan/simulation", false, "準備中です"),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", true, null))));
     }
 
