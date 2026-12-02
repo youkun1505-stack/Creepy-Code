@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
-    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。行き先の画面（P-19・P-20・P-23・P-24）はまだ無いので、押せない形で固定の文字にしている -->
+    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。P-24 だけ /admin/prices へのリンク（料金マスタの一覧）になっている。行き先の画面（P-19・P-20・P-23）はまだ無いので、押せない形で固定の文字にしている -->
     <main layout:fragment="content" class="container admin-page">
 
         <h1 class="admin-title">管理者ダッシュボード</h1>
@@ -75,9 +75,8 @@
                     <h2 class="admin-panel__title"><span class="admin-hub__code">P-24</span>料金ダッシュボード</h2>
                     <p class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</p>
                     <p class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</p>
-                    <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24">料金ダッシュボードを開く</span>
-                    <span class="admin-hub__note" id="adminNoteP24">準備中です</span>
+                    <a class="admin-hub__open" th:href="@{/admin/prices}"
+                       aria-describedby="adminDescP24 adminCountP24">料金ダッシュボードを開く</a>
                 </section>
 
             </div>

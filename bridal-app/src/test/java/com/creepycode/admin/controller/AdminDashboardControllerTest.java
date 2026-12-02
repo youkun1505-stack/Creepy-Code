@@ -100,6 +100,13 @@ class AdminDashboardControllerTest {
     }
 
     @Test
+    void 料金ダッシュボードの行から_料金の一覧へ移れる() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/prices\"")));
+    }
+
+    @Test
     void 評価が無いときは_満足度に_まだありません_と出る() throws Exception {
         when(adminDashboardService.summarize())
                 .thenReturn(new AdminDashboardSummary(12L, 3L, 40L, "まだありません"));
