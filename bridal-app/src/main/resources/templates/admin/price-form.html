@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>料金ダッシュボード</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 料金アイテムの追加（AdminPriceController の /admin/prices/new）と変更（/admin/prices/{id}/edit）で共通に使う。
+         送り先は formAction（POST）。誤りがあるときは、同じ画面にエラーを出す（保存はしない） -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <h1 class="admin-title" th:text="${formTitle}">料金アイテムの追加</h1>
+        <p class="admin-lead"><a th:href="@{/admin/prices}">料金ダッシュボードの一覧に戻る</a></p>
+
+        <form class="admin-price__form" th:object="${priceForm}" th:action="@{${formAction}}" method="post" novalidate>
+
+            <div class="admin-price__field">
+                <label class="form-label" for="itemName">アイテム名（200文字まで）</label>
+                <input type="text" class="form-control" id="itemName" th:field="*{itemName}" th:errorclass="is-invalid">
+                <p class="admin-price__error" th:if="${#fields.hasErrors('itemName')}" th:errors="*{itemName}">アイテム名を入力してください</p>
+            </div>
+
+            <div class="admin-price__field">
+                <label class="form-label" for="category">カテゴリ（100文字まで）</label>
+                <input type="text" class="form-control" id="category" th:field="*{category}" th:errorclass="is-invalid">
+                <p class="admin-price__error" th:if="${#fields.hasErrors('category')}" th:errors="*{category}">カテゴリを入力してください</p>
+            </div>
+
+            <div class="admin-price__field">
+                <label class="form-label" for="basePrice">基本価格（円）</label>
+                <input type="number" class="form-control" id="basePrice" min="0" max="99999999" th:field="*{basePrice}" th:errorclass="is-invalid">
+                <p class="admin-price__error" th:if="${#fields.hasErrors('basePrice') and basePriceTypeError == null}" th:errors="*{basePrice}">基本価格を入力してください</p>
+                <p class="admin-price__error" th:if="${basePriceTypeError != null}" th:text="${basePriceTypeError}">基本価格は0以上の整数で入力してください</p>
+            </div>
+
+            <div class="admin-price__field">
+                <label class="form-check-label" for="variable">
+                    <input type="checkbox" class="form-check-input" id="variable" th:field="*{variable}">
+                    人数などで金額が変わる（変動）
+                </label>
+                <p class="admin-price__hint">チェックを外すと「固定」になります。</p>
+            </div>
+
+            <div class="admin-price__field">
+                <label class="form-label" for="description">説明（500文字まで）</label>
+                <textarea class="form-control" id="description" rows="3" th:field="*{description}" th:errorclass="is-invalid"></textarea>
+                <p class="admin-price__error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}">説明は500文字以内で入力してください</p>
+            </div>
+
+            <p class="admin-price__actions">
+                <button type="submit" class="btn btn-primary">保存する</button>
+                <a class="admin-price__cancel" th:href="@{/admin/prices}">やめる</a>
+            </p>
+        </form>
+
+    </main>
+</body>
+</html>
