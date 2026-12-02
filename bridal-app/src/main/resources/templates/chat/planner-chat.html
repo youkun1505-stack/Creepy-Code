@@ -67,7 +67,8 @@
             <button type="submit" class="chat-button chat-button--primary">送る</button>
         </form>
 
-        <p class="chat-back"><a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+        <p class="chat-back"><a th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a>
+            ／ <a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>
 </body>
 </html>

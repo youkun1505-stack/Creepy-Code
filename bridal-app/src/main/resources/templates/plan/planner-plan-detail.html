@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>プラン詳細</title>
+    <link rel="stylesheet" th:href="@{/css/plan.css}">
+</head>
+<body>
+    <!-- プランナー用のプラン詳細（P-16）：担当プランの大枠（11項目）と価値観の要点を読むだけ。チャット（P-17）へ行ける -->
+    <main layout:fragment="content" class="container plan-page plan-detail">
+
+        <div class="plan-myplan__head">
+            <h1 class="plan-title">プラン詳細</h1>
+            <p class="plan-status">
+                <span class="plan-status__label">いまの状態</span>
+                <span class="plan-status__value" th:text="${detail.statusLabel()}">AI提案確認中</span>
+            </p>
+        </div>
+        <p class="plan-lead">
+            お客様：<span class="plan-detail__name" th:text="${detail.customerName()}">テスト 顧客</span><br>
+            更新日時：<span th:text="${#temporals.format(detail.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</span>
+        </p>
+
+        <p class="plan-detail__nav">
+            <a class="btn plan-button plan-button--primary"
+               th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
+        </p>
+
+        <!-- 保存されたプランを読めなかったとき -->
+        <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
+            <p class="plan-notice__text">
+                プランを表示できませんでした。お手数ですが、システムの担当者にお問い合わせください。
+            </p>
+        </div>
+
+        <div class="plan-myplan__body" th:if="${detail.draft().readable()}">
+            <!-- 左：プランの大枠（11項目） -->
+            <section class="plan-draft" aria-labelledby="planDraftTitle">
+                <h2 class="plan-section-title" id="planDraftTitle">プランの大枠</h2>
+                <ol class="plan-draft__list">
+                    <li class="plan-draft__item" th:each="item : ${detail.draft().items()}"
+                        th:attr="data-plan-item=${item.key()}">
+                        <h3 class="plan-draft__label" th:text="${item.label()}">コンセプト</h3>
+                        <p class="plan-draft__proposal" th:text="${item.proposal()}">提案</p>
+                        <p class="plan-draft__reason">
+                            <span class="plan-draft__reason-label">そう考えた理由</span>
+                            <span class="plan-draft__reason-text" th:text="${item.reason()}">理由</span>
+                        </p>
+                    </li>
+                </ol>
+            </section>
+
+            <!-- 右：価値観の要点 -->
+            <aside class="plan-values" aria-labelledby="planValuesTitle">
+                <h2 class="plan-section-title" id="planValuesTitle">お客様の価値観の要点</h2>
+
+                <h3 class="plan-values__title">大事にしていること</h3>
+                <ul class="plan-values__list">
+                    <li th:each="point : ${detail.draft().important()}">
+                        <span class="plan-values__item" th:text="${point.item()}">写真</span>
+                        <span class="plan-values__reason" th:if="${!#strings.isEmpty(point.reason())}"
+                              th:text="${point.reason()}">理由</span>
+                    </li>
+                </ul>
+
+                <h3 class="plan-values__title">削ってもよい部分</h3>
+                <ul class="plan-values__list" th:unless="${#lists.isEmpty(detail.draft().removable())}">
+                    <li th:each="point : ${detail.draft().removable()}">
+                        <span class="plan-values__item" th:text="${point.item()}">引出物</span>
+                        <span class="plan-values__reason" th:if="${!#strings.isEmpty(point.reason())}"
+                              th:text="${point.reason()}">理由</span>
+                    </li>
+                </ul>
+                <p class="plan-values__none" th:if="${#lists.isEmpty(detail.draft().removable())}">特にありません</p>
+
+                <h3 class="plan-values__title">削ってよい順</h3>
+                <ol class="plan-values__order" th:unless="${#lists.isEmpty(detail.draft().removalOrder())}">
+                    <li th:each="name : ${detail.draft().removalOrder()}" th:text="${name}">引出物</li>
+                </ol>
+                <p class="plan-values__none" th:if="${#lists.isEmpty(detail.draft().removalOrder())}">特にありません</p>
+            </aside>
+        </div>
+
+        <p class="plan-back"><a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+    </main>
+</body>
+</html>

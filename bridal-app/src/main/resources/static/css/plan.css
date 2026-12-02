@@ -363,3 +363,8 @@ main.plan-page {
         order: -1;
     }
 }
+
+/* プランナー用のプラン詳細（P-16）：チャットへのボタン */
+.plan-detail__nav {
+    margin: 1rem 0 0;
+}
