@@ -40,11 +40,15 @@ class LoginControllerDemoDisabledTest {
         mockMvc.perform(get("/auth/login"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("demoLoginEnabled", false))
-                .andExpect(model().attributeDoesNotExist("demoLoginForm"));
+                .andExpect(model().attributeDoesNotExist("demoLoginForm"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("管理者でログイン（デモ）"))));
 
         mockMvc.perform(post("/auth/login/demo").with(csrf()).param("name", "田中太郎"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(model().attributeDoesNotExist("demoLoginForm"));
+        mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                .andExpect(status().is3xxRedirection());
 
         verify(userDetailsService, never()).loadUserByUsername(anyString());
         verify(loginService, never()).startSession(any(), any(), any());

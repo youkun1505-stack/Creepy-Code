@@ -101,6 +101,42 @@ public class LoginController {
         return "redirect:/";
     }
 
+    /** 設定で有効な場合だけ、通常の認証処理を通してテスト管理者としてログインする。 */
+    @PostMapping("/demo-admin")
+    public String demoAdminLogin(@AuthenticationPrincipal LoginUser currentUser,
+            Model model, HttpServletRequest request, HttpServletResponse response) {
+        if (currentUser != null) {
+            return "redirect:" + loginService.homeUrl(currentUser.getRole());
+        }
+        if (!demoLoginEnabled) {
+            return "redirect:/auth/login";
+        }
+
+        Optional<LoginUser> authenticatedUser = loginService.authenticate("administrator@example.com", "admin");
+        if (authenticatedUser.isEmpty()) {
+            return adminDemoFailed(model);
+        }
+        LoginUser adminUser = authenticatedUser.get();
+        if (adminUser.getRole() != UserRole.ADMIN || !adminUser.isEnabled()
+                || !adminUser.isAccountNonLocked() || !adminUser.isAccountNonExpired()) {
+            return adminDemoFailed(model);
+        }
+
+        loginService.startSession(adminUser, request, response);
+        return "redirect:" + loginService.homeUrl(adminUser.getRole());
+    }
+
+    /** 管理者デモ認証の失敗を共通メッセージで表示する。 */
+    private String adminDemoFailed(Model model) {
+        org.springframework.validation.BeanPropertyBindingResult errors =
+                new org.springframework.validation.BeanPropertyBindingResult(new LoginForm(), "loginForm");
+        errors.reject("failed", FAILED_MESSAGE);
+        model.addAttribute("loginForm", errors.getTarget());
+        model.addAttribute(BindingResult.MODEL_KEY_PREFIX + "loginForm", errors);
+        addLinks(model);
+        return VIEW;
+    }
+
     /** メールアドレスとパスワードを確かめ、ログインして種別に合わせた画面へ進める。合わないときは、同じ画面にエラーを出す。 */
     @PostMapping
     public String login(@AuthenticationPrincipal LoginUser currentUser,

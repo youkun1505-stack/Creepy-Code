@@ -230,4 +230,48 @@ class LoginControllerTest {
 
         verify(loginService, never()).startSession(any(), any(), any());
     }
+
+    @Test
+    void 有効時の管理者デモは通常認証を通して管理者画面へ進める() throws Exception {
+        LoginUser admin = new LoginUser(3L, "administrator@example.com", "hash", "テスト管理者", UserRole.ADMIN);
+        when(loginService.authenticate("administrator@example.com", "admin")).thenReturn(Optional.of(admin));
+
+        mockMvc.perform(get("/auth/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("管理者でログイン（デモ）")));
+        mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                .andExpect(redirectedUrl("/admin/dashboard"));
+
+        verify(loginService).authenticate("administrator@example.com", "admin");
+        verify(loginService).startSession(eq(admin), any(), any());
+    }
+
+    @Test
+    void 管理者デモは認証失敗や管理者以外ではログインさせない() throws Exception {
+        when(loginService.authenticate("administrator@example.com", "admin"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new LoginUser(4L, "administrator@example.com", "hash", "顧客", UserRole.CUSTOMER)));
+
+        mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"));
+        mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"));
+
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void 管理者デモはログイン中とCSRFなしのPOSTを拒否する() throws Exception {
+        LoginUser current = new LoginUser(1L, "customer@example.com", null, "ログイン中", UserRole.CUSTOMER);
+
+        mockMvc.perform(post("/auth/login/demo-admin").with(user(current)).with(csrf()))
+                .andExpect(redirectedUrl("/"));
+        mockMvc.perform(post("/auth/login/demo-admin"))
+                .andExpect(status().isForbidden());
+
+        verify(loginService, never()).authenticate("administrator@example.com", "admin");
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
 }
