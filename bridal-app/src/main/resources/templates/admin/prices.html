@@ -13,6 +13,13 @@
         <h1 class="admin-title">料金ダッシュボード</h1>
         <p class="admin-lead">料金マスタのアイテムの一覧です。</p>
 
+        <!-- 操作の結果（追加・変更・見つからなかった）を、一覧の上に1行で出す -->
+        <p class="admin-price__flash" role="status" th:if="${flashMessage}" th:text="${flashMessage}">操作の結果</p>
+
+        <p class="admin-price__actions">
+            <a class="admin-price__add" th:href="@{/admin/prices/new}">料金アイテムを追加する</a>
+        </p>
+
         <p class="admin-price__empty" th:if="${prices.isEmpty()}">料金マスタのアイテムはまだありません。</p>
 
         <div class="admin-price__wrap" th:unless="${prices.isEmpty()}">
@@ -24,6 +31,7 @@
                         <th scope="col">基本価格</th>
                         <th scope="col">固定／変動</th>
                         <th scope="col">説明</th>
+                        <th scope="col">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -33,6 +41,7 @@
                         <td class="admin-price__num"><span th:text="${#numbers.formatInteger(price.basePrice, 1, 'COMMA')}">0</span> 円</td>
                         <td th:text="${price.feeType}">固定</td>
                         <td class="admin-price__desc" th:text="${price.description}">説明</td>
+                        <td><a class="admin-price__edit" th:href="@{/admin/prices/{id}/edit(id=${price.itemId})}">変更</a></td>
                     </tr>
                 </tbody>
             </table>
