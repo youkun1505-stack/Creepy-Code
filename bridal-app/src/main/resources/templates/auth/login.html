@@ -16,7 +16,7 @@
                 <h2 class="auth-guide__title" id="guideTitle">登録すると、できること</h2>
                 <!-- 「登録すると、できること」の3つは、会員登録（P-02）と共通の部品 -->
                 <ul th:replace="~{common/auth-merit :: merit}"></ul>
-                <p class="auth-guide__text">登録は、氏名・メールアドレス・パスワードを入力するだけです。</p>
+                <p class="auth-guide__text">登録は、氏名・メールアドレス・パスワードだけです。</p>
                 <a class="btn auth-button auth-button--secondary" th:href="@{${registerUrl}}">会員登録してはじめる</a>
                 <div class="auth-guide__rings" aria-hidden="true"></div>
             </aside>
@@ -24,7 +24,6 @@
             <!-- 右：ログインのフォーム -->
             <section class="auth-card" aria-labelledby="loginTitle">
                 <h1 class="auth-card__title" id="loginTitle">ログイン</h1>
-                <p class="auth-card__lead">登録したメールアドレスとパスワードを入力してください。</p>
                 <p class="auth-form__summary" role="status" th:if="${flashMessage}" th:text="${flashMessage}">
                     登録を受け付けました。ログイン画面をご確認ください。
                 </p>

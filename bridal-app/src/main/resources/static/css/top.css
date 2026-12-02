@@ -275,12 +275,6 @@ main.top-page {
 }
 
 /* ログイン後：次にやること */
-.top-next__label {
-    margin-bottom: 0.25rem;
-    color: var(--color-text);
-    font-size: var(--font-size-small);
-}
-
 .top-next__title {
     margin-bottom: 1rem;
     color: var(--color-page-title);

@@ -63,7 +63,7 @@ class TopControllerTest {
                 .andExpect(model().attribute("greeting", "ようこそ"))
                 .andExpect(model().attribute("nextAction",
                         new TopController.NextAction("まずはかんたんな質問に答えてみましょう",
-                                "最初は「どんな式にしたい？」から。近いものを1つ選ぶだけで、あとから変えられます。",
+                                "「どんな式にしたい？」から。あとから変えられます。",
                                 "はじめる", "/hearing/step1")))
                 .andExpect(model().attribute("progressSteps", contains(
                         new ProgressStep("かんたん質問", "current"), new ProgressStep("AIの質問に答える", "todo"),

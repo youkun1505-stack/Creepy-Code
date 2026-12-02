@@ -43,7 +43,6 @@
             <!-- 右：登録フォーム -->
             <section class="auth-card" aria-labelledby="registerTitle">
                 <h1 class="auth-card__title" id="registerTitle">会員登録</h1>
-                <p class="auth-card__lead">次の4つを入力してください。すべて必須です。</p>
 
                 <!-- 入力チェックはサーバー側で行い、メッセージの出し方をそろえるため、ブラウザの入力チェック（吹き出し）は止めている -->
                 <form class="auth-form" th:action="@{/auth/register}" th:object="${registerForm}" method="post" novalidate>
@@ -63,9 +62,8 @@
                     <div class="auth-form__field">
                         <label class="auth-form__label" for="email">メールアドレス<span class="auth-form__required">必須</span></label>
                         <input type="email" class="form-control auth-form__input" th:field="*{email}" th:errorclass="is-invalid"
-                               th:attr="aria-invalid=${#fields.hasErrors('email')}" aria-describedby="emailHint emailError"
+                               th:attr="aria-invalid=${#fields.hasErrors('email')}" aria-describedby="emailError"
                                autocomplete="email" maxlength="255" placeholder="例：hanako@example.com" required>
-                        <p class="auth-form__hint" id="emailHint">ログインのときに使います。</p>
                         <p class="auth-form__error" id="emailError" th:if="${#fields.hasErrors('email')}"
                            th:errors="*{email}">このメールアドレスはすでに登録されています。ログインしてください</p>
                     </div>
@@ -89,12 +87,11 @@
                         <label class="auth-form__label" for="passwordConfirm">パスワード（確認用）<span class="auth-form__required">必須</span></label>
                         <div class="auth-form__password">
                             <input type="password" class="form-control auth-form__input" th:field="*{passwordConfirm}" th:errorclass="is-invalid"
-                                   th:attr="aria-invalid=${#fields.hasErrors('passwordConfirm')}" aria-describedby="passwordConfirmHint passwordConfirmError"
+                                   th:attr="aria-invalid=${#fields.hasErrors('passwordConfirm')}" aria-describedby="passwordConfirmError"
                                    autocomplete="new-password" required>
                             <button type="button" class="auth-form__toggle" data-toggle-password="passwordConfirm"
                                     aria-controls="passwordConfirm" aria-label="確認用のパスワードを表示">表示</button>
                         </div>
-                        <p class="auth-form__hint" id="passwordConfirmHint">同じパスワードを、もう一度入力してください。</p>
                         <p class="auth-form__error" id="passwordConfirmError" th:if="${#fields.hasErrors('passwordConfirm')}"
                            th:errors="*{passwordConfirm}">パスワードと確認用のパスワードが一致しません</p>
                     </div>
