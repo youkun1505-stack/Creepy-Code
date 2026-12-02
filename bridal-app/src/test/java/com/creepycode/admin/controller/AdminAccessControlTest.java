@@ -160,4 +160,13 @@ class AdminAccessControlTest {
         verify(adminPlanAssignService).findDetail(PLAN_ID);
         verify(adminPlanAssignService).assign(PLAN_ID, PLANNER_ID);
     }
+
+    @Test
+    void 管理者でもCSRFの値がないPOSTは403になり_割り当てのServiceは呼ばれない() throws Exception {
+        // CSRF の値を付けないで送る。権限の判定の前に CSRF で止まり、割り当ては行われない
+        mockMvc.perform(post(ASSIGN).with(user(ADMIN)).param("plannerId", "2"))
+                .andExpect(status().isForbidden());
+
+        verify(adminPlanAssignService, never()).assign(anyLong(), any());
+    }
 }
