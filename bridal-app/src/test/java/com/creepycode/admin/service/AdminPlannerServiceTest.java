@@ -34,7 +34,7 @@ class AdminPlannerServiceTest {
     private final AdminPlannerService service = new AdminPlannerService(userRepository, planRepository);
 
     @Test
-    void 担当件数は_担当プランの合計で_状態ごとの件数も数える() {
+    void 担当中は_準備中とお客様確認中の合計で_合意済みを含めず_状態ごとの件数も数える() {
         when(userRepository.findByRoleAndDeletedAtIsNullOrderByUserIdAsc(UserRole.PLANNER))
                 .thenReturn(List.of(planner(PLANNER_A, "山田 太郎")));
         when(planRepository.findByPlannerIdIn(List.of(PLANNER_A))).thenReturn(List.of(
@@ -48,7 +48,8 @@ class AdminPlannerServiceTest {
         assertThat(overview.rows()).hasSize(1);
         PlannerLoadRow row = overview.rows().get(0);
         assertThat(row.name()).isEqualTo("山田 太郎");
-        assertThat(row.totalCount()).isEqualTo(4);
+        // 合意済み（13）を含む4件のうち、担当中は準備中2＋お客様確認中1の3件
+        assertThat(row.activeCount()).isEqualTo(3);
         assertThat(row.countOf(PlanStatus.PLANNER_PREPARING)).isEqualTo(2);
         assertThat(row.countOf(PlanStatus.CUSTOMER_REVIEWING)).isEqualTo(1);
         assertThat(row.countOf(PlanStatus.AGREED)).isEqualTo(1);
@@ -65,7 +66,7 @@ class AdminPlannerServiceTest {
 
         assertThat(overview.rows()).extracting(PlannerLoadRow::name).containsExactly("山田 太郎", "佐藤 花子");
         PlannerLoadRow empty = overview.rows().get(1);
-        assertThat(empty.totalCount()).isZero();
+        assertThat(empty.activeCount()).isZero();
         for (PlanStatus status : AdminPlannerService.STATUS_COLUMNS) {
             assertThat(empty.countOf(status)).isZero();
         }

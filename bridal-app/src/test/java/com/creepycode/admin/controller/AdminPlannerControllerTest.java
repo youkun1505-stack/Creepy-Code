@@ -89,7 +89,8 @@ class AdminPlannerControllerTest {
         mockMvc.perform(get(PATH).with(user(ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("山田 太郎")))
-                .andExpect(content().string(containsString("担当件数")))
+                .andExpect(content().string(containsString("担当中（準備中＋お客様確認中）")))
+                .andExpect(content().string(not(containsString("担当件数"))))
                 .andExpect(content().string(containsString("担当プランナーが準備中")))
                 .andExpect(content().string(containsString("合意済み")))
                 .andExpect(content().string(not(containsString("プランナーはまだいません"))));
@@ -117,7 +118,7 @@ class AdminPlannerControllerTest {
     private static PlannerOverview overviewWithOnePlanner() {
         return new PlannerOverview(
                 AdminPlannerService.STATUS_COLUMNS,
-                List.of(new PlannerLoadRow("山田 太郎", 3,
+                List.of(new PlannerLoadRow("山田 太郎", 2,
                         Map.of(PlanStatus.PLANNER_PREPARING, 2, PlanStatus.AGREED, 1))),
                 4L);
     }

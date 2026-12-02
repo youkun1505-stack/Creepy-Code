@@ -9,7 +9,7 @@
     <main layout:fragment="content" class="container site-main">
 
         <h1 class="page-title">プランナー管理</h1>
-        <p class="page-lead">プランナーごとの担当件数と、いまの状態ごとの件数です。</p>
+        <p class="page-lead">プランナーごとの担当中の件数と、いまの状態ごとの件数です。</p>
 
         <p class="alert alert-info">
             「プランナーアサイン中」のプランは
@@ -17,20 +17,22 @@
             <a th:href="@{/admin/plans/assigning}">担当プランナーを割り当てる</a>
         </p>
 
+        <p class="page-lead">「担当中」は、準備中＋お客様確認中の件数です（合意済みは含みません）。</p>
+
         <p th:if="${#lists.isEmpty(overview.rows())}">プランナーはまだいません</p>
 
         <table class="table" th:unless="${#lists.isEmpty(overview.rows())}">
             <thead>
                 <tr>
                     <th scope="col">プランナーの名前</th>
-                    <th scope="col">担当件数</th>
+                    <th scope="col">担当中（準備中＋お客様確認中）</th>
                     <th scope="col" th:each="status : ${overview.statusColumns()}" th:text="${status.label}">状態</th>
                 </tr>
             </thead>
             <tbody>
                 <tr th:each="row : ${overview.rows()}">
                     <td th:text="${row.name()}">テスト プランナー</td>
-                    <td th:text="${row.totalCount()}">0</td>
+                    <td th:text="${row.activeCount()}">0</td>
                     <td th:each="status : ${overview.statusColumns()}" th:text="${row.countOf(status)}">0</td>
                 </tr>
             </tbody>

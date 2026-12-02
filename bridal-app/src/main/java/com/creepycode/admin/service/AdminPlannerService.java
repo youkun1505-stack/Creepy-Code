@@ -63,7 +63,10 @@ public class AdminPlannerService {
                 .collect(Collectors.groupingBy(Plan::getPlannerId));
     }
 
-    /** 1人のプランナーの担当プラン（どの状態も）を数えて、1行にする。 */
+    /**
+     * 1人のプランナーの担当プラン（どの状態も）を状態ごとに数えて、1行にする。
+     * 担当中の件数は、準備中とお客様確認中の合計（合意済みは数えない）。
+     */
     private PlannerLoadRow toRow(User planner, List<Plan> plans) {
         Map<PlanStatus, Integer> countByStatus = new EnumMap<>(PlanStatus.class);
         for (Plan plan : plans) {
@@ -71,6 +74,8 @@ public class AdminPlannerService {
                 countByStatus.merge(plan.getStatus(), 1, Integer::sum);
             }
         }
-        return new PlannerLoadRow(planner.getName(), plans.size(), countByStatus);
+        int activeCount = countByStatus.getOrDefault(PlanStatus.PLANNER_PREPARING, 0)
+                + countByStatus.getOrDefault(PlanStatus.CUSTOMER_REVIEWING, 0);
+        return new PlannerLoadRow(planner.getName(), activeCount, countByStatus);
     }
 }
