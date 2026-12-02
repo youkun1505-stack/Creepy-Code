@@ -1,6 +1,7 @@
 package com.creepycode.admin.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -97,6 +98,22 @@ class AdminDashboardControllerTest {
                 .andExpect(content().string(containsString("<strong>3</strong>")))
                 .andExpect(content().string(containsString("<strong>40</strong>")))
                 .andExpect(content().string(containsString("<strong>4.3点</strong>")));
+    }
+
+    @Test
+    void プランナー管理_P23_は_planners_へのリンクになる() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/planners\"")))
+                .andExpect(content().string(containsString("プランナー管理を開く</a>")))
+                .andExpect(content().string(not(containsString("adminNoteP23"))));
+    }
+
+    @Test
+    void 料金ダッシュボードの行から_料金の一覧へ移れる() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/prices\"")));
     }
 
     @Test

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>担当プランナーの割り当て</title>
+</head>
+<body>
+    <!-- 担当プランナーの割り当て（P-23）：プランの内容を確かめて、プランナーを選んで割り当てる -->
+    <main layout:fragment="content" class="container site-main">
+
+        <h1 class="page-title">プランの内容を確かめて、担当プランナーを選ぶ</h1>
+        <p class="page-lead">プラン番号 <strong th:text="${detail.planId()}">1</strong>（いまの状態：<span th:text="${detail.statusLabel()}">担当プランナーを決めています</span>）</p>
+
+        <p class="alert alert-danger" role="alert" th:if="${assignError}" th:text="${assignError}">エラー</p>
+
+        <p class="alert alert-danger" role="alert" th:unless="${detail.readable()}">
+            プランの内容を表示できませんでした。
+        </p>
+
+        <div th:if="${detail.readable()}">
+            <section aria-labelledby="draftTitle">
+                <h2 class="h4" id="draftTitle">プランの大枠（AIが作ったもの）</h2>
+                <ol>
+                    <li th:each="item : ${detail.draftItems()}">
+                        <h3 class="h6" th:text="${item.label()}">コンセプト</h3>
+                        <p th:text="${item.proposal()}">提案</p>
+                        <p><small>そう考えた理由：<span th:text="${item.reason()}">理由</span></small></p>
+                    </li>
+                </ol>
+            </section>
+
+            <section aria-labelledby="valuesTitle">
+                <h2 class="h4" id="valuesTitle">お客様の価値観の要点</h2>
+
+                <h3 class="h6">大事にしていること</h3>
+                <ul>
+                    <li th:each="point : ${detail.values().important()}">
+                        <span th:text="${point.item()}">写真</span>
+                        <small th:if="${!#strings.isEmpty(point.reason())}" th:text="${point.reason()}">理由</small>
+                    </li>
+                </ul>
+
+                <h3 class="h6">削ってもよい部分</h3>
+                <ul th:unless="${#lists.isEmpty(detail.values().removable())}">
+                    <li th:each="point : ${detail.values().removable()}">
+                        <span th:text="${point.item()}">引出物</span>
+                        <small th:if="${!#strings.isEmpty(point.reason())}" th:text="${point.reason()}">理由</small>
+                    </li>
+                </ul>
+                <p th:if="${#lists.isEmpty(detail.values().removable())}">特にありません</p>
+
+                <h3 class="h6">削ってよい順</h3>
+                <ol th:unless="${#lists.isEmpty(detail.values().removalOrder())}">
+                    <li th:each="name : ${detail.values().removalOrder()}" th:text="${name}">引出物</li>
+                </ol>
+                <p th:if="${#lists.isEmpty(detail.values().removalOrder())}">特にありません</p>
+            </section>
+        </div>
+
+        <div th:if="${detail.assigning()}">
+            <h2 class="h4">担当プランナー</h2>
+            <p class="alert alert-warning" th:if="${#lists.isEmpty(detail.planners())}">
+                担当プランナーがまだいません。プランナーを登録してから、もう一度開いてください。
+            </p>
+            <form th:unless="${#lists.isEmpty(detail.planners())}"
+                  th:action="@{/admin/plans/{id}/assign(id=${detail.planId()})}" method="post">
+                <div class="mb-3">
+                    <label class="form-label" for="plannerId">プランナーを選ぶ（担当件数つき）</label>
+                    <select class="form-select" id="plannerId" name="plannerId" required>
+                        <option value="">選んでください</option>
+                        <option th:each="planner : ${detail.planners()}" th:value="${planner.userId()}"
+                                th:text="${planner.name() + '（担当 ' + planner.assignedCount() + ' 件）'}">山田 太郎（担当 2 件）</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">このプランナーに割り当てる</button>
+            </form>
+        </div>
+
+        <p class="alert alert-info" th:unless="${detail.assigning()}">
+            このプランは「プランナーアサイン中」ではないため、割り当てできません。
+        </p>
+
+        <p><a th:href="@{/admin/plans/assigning}">一覧に戻る</a></p>
+    </main>
+</body>
+</html>

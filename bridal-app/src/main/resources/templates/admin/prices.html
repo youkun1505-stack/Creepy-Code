@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>料金ダッシュボード</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 料金ダッシュボード（P-24）の一覧。AdminPriceController から開く。削除されていないアイテムを ID 順に出す -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <h1 class="admin-title">料金ダッシュボード</h1>
+        <p class="admin-lead">料金マスタのアイテムの一覧です。</p>
+
+        <!-- 操作の結果（追加・変更・見つからなかった）を、一覧の上に1行で出す -->
+        <p class="admin-price__flash" role="status" th:if="${flashMessage}" th:text="${flashMessage}">操作の結果</p>
+
+        <!-- 基本価格を変えて保存したときだけ、影響を受ける未合意プランの件数を出す（AdminPriceController の update） -->
+        <p class="admin-price__affected" role="status" th:if="${affectedPlanCount != null}"
+           th:text="'この改定の影響を受ける未合意プランは ' + ${affectedPlanCount} + ' 件です。'">影響を受ける未合意プランの件数</p>
+
+        <p class="admin-price__actions">
+            <a class="admin-price__add" th:href="@{/admin/prices/new}">料金アイテムを追加する</a>
+        </p>
+
+        <p class="admin-price__empty" th:if="${prices.isEmpty()}">料金マスタのアイテムはまだありません。</p>
+
+        <div class="admin-price__wrap" th:unless="${prices.isEmpty()}">
+            <table class="admin-price__table">
+                <thead>
+                    <tr>
+                        <th scope="col">アイテム名</th>
+                        <th scope="col">カテゴリ</th>
+                        <th scope="col">基本価格</th>
+                        <th scope="col">固定／変動</th>
+                        <th scope="col">説明</th>
+                        <th scope="col">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="price : ${prices}">
+                        <td th:text="${price.itemName}">アイテム名</td>
+                        <td th:text="${price.category}">カテゴリ</td>
+                        <td class="admin-price__num"><span th:text="${#numbers.formatInteger(price.basePrice, 1, 'COMMA')}">0</span> 円</td>
+                        <td th:text="${price.feeType}">固定</td>
+                        <td class="admin-price__desc" th:text="${price.description}">説明</td>
+                        <td class="admin-price__ops">
+                            <a class="admin-price__edit" th:href="@{/admin/prices/{id}/edit(id=${price.itemId})}">変更</a>
+                            <!-- 削除は POST で送る（CSRF の値は th:action が自動で付ける）。誤操作を避けるため確認を出す -->
+                            <form class="admin-price__delete-form" method="post"
+                                  th:action="@{/admin/prices/{id}/delete(id=${price.itemId})}">
+                                <button type="submit" class="admin-price__delete"
+                                        onclick="return confirm('この料金アイテムを削除します。よろしいですか？');">削除</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+</body>
+</html>

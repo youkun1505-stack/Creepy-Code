@@ -45,12 +45,24 @@ public class Plan {
     // 合意済みになった日時（未合意は NULL）
     private LocalDateTime agreedAt;
 
+    // プランナーを割り当てた日時（未割り当ては NULL）
+    private LocalDateTime assignedAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
 
+    /** プランが合意済みかどうかを判定する。合意済みプランは価格改定の影響を受けない。 */
+    public boolean isAgreed() {
+        return this.status == PlanStatus.AGREED || this.agreedAt != null;
+    }
+
     public Long getPlanId() {
         return planId;
+    }
+
+    public void setPlanId(Long planId) {
+        this.planId = planId;
     }
 
     public Long getUserId() {
@@ -63,6 +75,20 @@ public class Plan {
 
     public Long getPlannerId() {
         return plannerId;
+    }
+
+    // 担当プランナーと割り当て日時を入れる（状態・updatedAt は呼ぶ側で決める）
+    public void assign(Long plannerId, LocalDateTime assignedAt) {
+        this.plannerId = plannerId;
+        this.assignedAt = assignedAt;
+    }
+
+    public LocalDateTime getAssignedAt() {
+        return assignedAt;
+    }
+
+    public void setPlannerId(Long plannerId) {
+        this.plannerId = plannerId;
     }
 
     public Long getAnswerId() {
@@ -101,8 +127,16 @@ public class Plan {
         return plannerPlan;
     }
 
+    public void setPlannerPlan(String plannerPlan) {
+        this.plannerPlan = plannerPlan;
+    }
+
     public LocalDateTime getAgreedAt() {
         return agreedAt;
+    }
+
+    public void setAgreedAt(LocalDateTime agreedAt) {
+        this.agreedAt = agreedAt;
     }
 
     public LocalDateTime getCreatedAt() {

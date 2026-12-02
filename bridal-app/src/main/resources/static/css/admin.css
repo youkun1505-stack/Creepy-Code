@@ -161,7 +161,7 @@
     outline-offset: 2px;
 }
 
-/* 押せない項目（P-20・P-23・P-24）。枠を点線にし、文字は本文より薄い色にして、cursor: not-allowed と合わせて「押せない」が分かるようにする（色だけに頼らない） */
+/* 押せない項目（P-20）。枠を点線にし、文字は本文より薄い色にして、cursor: not-allowed と合わせて「押せない」が分かるようにする（色だけに頼らない） */
 .admin-hub__link.is-disabled {
     border: 1px dashed var(--color-text-sub);
     background-color: var(--color-background-sub);
@@ -275,6 +275,31 @@
     outline-offset: 2px;
 }
 
+/* 開ける行き先へのリンク（P-24）。押せるので、枠は実線・文字は濃いメインカラーにする */
+.admin-hub__open {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.admin-hub__open:hover {
+    background-color: var(--color-main-soft);
+}
+
+.admin-hub__open:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
 .admin-members__empty {
     margin: 0;
     padding: 1.5rem;
@@ -290,6 +315,23 @@
 
 .admin-members__table {
     min-width: 42rem;
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--color-surface);
+    font-size: var(--font-size-small);
+}
+
+/* 料金マスタの一覧（P-24）。表の枠線と文字の色は common.css の変数を使う */
+.admin-price__empty {
+    margin: 0;
+    color: var(--color-text-sub);
+}
+
+.admin-price__wrap {
+    overflow-x: auto;
+}
+
+.admin-price__table {
     width: 100%;
     border-collapse: collapse;
     background-color: var(--color-surface);
@@ -459,6 +501,51 @@
     outline-offset: 2px;
 }
 
+.admin-price__table th,
+.admin-price__table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-price__table th {
+    color: var(--color-main-dark);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* 操作の列。変更のリンクと削除のボタンを横に並べる */
+.admin-price__ops {
+    white-space: nowrap;
+}
+
+.admin-price__delete-form {
+    display: inline;
+    margin: 0 0 0 0.75rem;
+}
+
+/* 削除のボタン。誤って押しにくいよう、枠だけの控えめな見た目にする */
+.admin-price__delete {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-text-sub);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    cursor: pointer;
+}
+
+.admin-price__delete:hover {
+    background-color: var(--color-background-sub);
+}
+
+.admin-price__delete:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
 .admin-member-detail__actions a:focus-visible {
     outline: 3px solid var(--color-main);
     outline-offset: 2px;
@@ -563,6 +650,12 @@
         display: inline-flex;
         align-items: center;
     }
+}
+
+/* 基本価格は右寄せにして、桁をそろえて見やすくする */
+.admin-price__num {
+    text-align: right;
+    white-space: nowrap;
 }
 
 /* 画面番号（P-19 など）。見出しの前に小さく置き、どの画面かを探しやすくする */
