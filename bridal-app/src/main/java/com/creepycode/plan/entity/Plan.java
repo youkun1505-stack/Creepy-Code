@@ -52,8 +52,17 @@ public class Plan {
 
     private LocalDateTime updatedAt;
 
+    /** プランが合意済みかどうかを判定する。合意済みプランは価格改定の影響を受けない。 */
+    public boolean isAgreed() {
+        return this.status == PlanStatus.AGREED || this.agreedAt != null;
+    }
+
     public Long getPlanId() {
         return planId;
+    }
+
+    public void setPlanId(Long planId) {
+        this.planId = planId;
     }
 
     public Long getUserId() {
@@ -76,6 +85,10 @@ public class Plan {
 
     public LocalDateTime getAssignedAt() {
         return assignedAt;
+    }
+
+    public void setPlannerId(Long plannerId) {
+        this.plannerId = plannerId;
     }
 
     public Long getAnswerId() {
@@ -114,8 +127,16 @@ public class Plan {
         return plannerPlan;
     }
 
+    public void setPlannerPlan(String plannerPlan) {
+        this.plannerPlan = plannerPlan;
+    }
+
     public LocalDateTime getAgreedAt() {
         return agreedAt;
+    }
+
+    public void setAgreedAt(LocalDateTime agreedAt) {
+        this.agreedAt = agreedAt;
     }
 
     public LocalDateTime getCreatedAt() {

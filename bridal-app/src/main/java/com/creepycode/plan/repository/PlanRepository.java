@@ -28,4 +28,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** その状態のプランを、更新日時の古い順に取り出す（管理者の担当割り当ての一覧で、古いものから並べるため）。 */
     List<Plan> findByStatusOrderByUpdatedAtAsc(PlanStatus status);
+
+    /** プランIDと顧客IDに一致するプランを取得する。 */
+    Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);
 }
