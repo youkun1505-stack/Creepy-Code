@@ -21,4 +21,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** 指定のステータスのプランの件数を返す（管理者ダッシュボードの担当未定のプラン数に使う）。 */
     long countByStatus(PlanStatus status);
+
+    /** プランIDと顧客IDに一致するプランを取得する。 */
+    Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);
 }
