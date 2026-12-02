@@ -1,5 +1,7 @@
 package com.creepycode.plan.service;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -7,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.repository.PlanRepository;
@@ -38,13 +42,23 @@ public class PlannerPlanDetailService {
     /**
      * 担当プランの詳細を返す。担当外・存在しない・担当未定のプランは PlanNotFoundException（404）。
      * お客様が見つからないときは、名前を「（不明）」にする。
-     * かんたん質問の答えは、担当が確かめられたあとに、そのプランのお客様（plan.userId）の分だけ読む。
+     * かんたん質問の答えと会話履歴は、担当が確かめられたあとに、そのプランのお客様（plan.userId）の分だけ読む。
      */
     @Transactional(readOnly = true)
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(),
-                plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()));
+                plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
+                chatMessages(plan.getUserId()));
+    }
+
+    /** お客様と AI の会話を、古い順・全件で返す。発言者の表示名は「お客様」「AI」。 */
+    private List<PlannerChatMessageView> chatMessages(Long customerId) {
+        return aiChatService.findHistory(customerId).stream()
+                .map(message -> new PlannerChatMessageView(
+                        AiChatMessage.ROLE_USER.equals(message.getRole()) ? "お客様" : "AI",
+                        message.getCreatedAt(), message.getContent()))
+                .toList();
     }
 
     private Plan findAssignedPlan(Long plannerId, Long planId) {

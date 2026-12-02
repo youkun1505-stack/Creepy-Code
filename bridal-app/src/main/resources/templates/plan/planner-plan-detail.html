@@ -43,6 +43,22 @@
             </dl>
         </section>
 
+        <!-- お客様と AI の会話（読むだけ・古い順・全件）。本文は文字として出す（th:utext は使わない） -->
+        <section class="plan-history" aria-labelledby="planHistoryTitle">
+            <h2 class="plan-section-title" id="planHistoryTitle">お客様と AI の会話</h2>
+            <p class="plan-history__empty" th:if="${#lists.isEmpty(detail.messages())}">会話はまだありません</p>
+            <ol class="plan-history__list" th:unless="${#lists.isEmpty(detail.messages())}">
+                <li class="plan-history__item" th:each="message : ${detail.messages()}">
+                    <p class="plan-history__meta">
+                        <span class="plan-history__speaker" th:text="${message.speaker()}">お客様</span>
+                        <time class="plan-history__time" th:if="${message.createdAt() != null}"
+                              th:text="${#temporals.format(message.createdAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</time>
+                    </p>
+                    <p class="plan-history__content" th:text="${message.content()}">本文</p>
+                </li>
+            </ol>
+        </section>
+
         <!-- 保存されたプランを読めなかったとき -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
             <p class="plan-notice__text">

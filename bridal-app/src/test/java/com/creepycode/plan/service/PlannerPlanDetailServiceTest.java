@@ -21,8 +21,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
+import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -181,5 +183,52 @@ class PlannerPlanDetailServiceTest {
         assertThatThrownBy(() -> service.findDetail(OTHER_PLANNER_ID, PLAN_ID))
                 .isInstanceOf(PlanNotFoundException.class);
         verify(aiChatService, never()).findAnswerItems(any());
+    }
+
+    @Test
+    void 担当のプランは_そのお客様の会話を古い順に_お客様とAIの表示名で返す() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        LocalDateTime first = LocalDateTime.of(2026, 10, 1, 9, 0);
+        LocalDateTime second = LocalDateTime.of(2026, 10, 1, 9, 1);
+        when(aiChatService.findHistory(CUSTOMER_ID)).thenReturn(List.of(
+                chat(AiChatMessage.ROLE_USER, "式場の雰囲気を知りたいです", first),
+                chat(AiChatMessage.ROLE_AI, "ナチュラルな式場が合いそうです", second)));
+
+        PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
+
+        assertThat(detail.messages()).containsExactly(
+                new PlannerChatMessageView("お客様", first, "式場の雰囲気を知りたいです"),
+                new PlannerChatMessageView("AI", second, "ナチュラルな式場が合いそうです"));
+        verify(aiChatService).findHistory(CUSTOMER_ID);
+    }
+
+    @Test
+    void 発言が無いときは_会話の一覧は空になる() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(aiChatService.findHistory(CUSTOMER_ID)).thenReturn(List.of());
+
+        assertThat(service.findDetail(PLANNER_ID, PLAN_ID).messages()).isEmpty();
+    }
+
+    @Test
+    void 担当外のプランは_会話履歴も読まない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.findDetail(OTHER_PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(aiChatService, never()).findHistory(any());
+    }
+
+    private AiChatMessage chat(String role, String content, LocalDateTime createdAt) {
+        AiChatMessage message = new AiChatMessage();
+        message.setUserId(CUSTOMER_ID);
+        message.setRole(role);
+        message.setContent(content);
+        message.setCreatedAt(createdAt);
+        return message;
     }
 }

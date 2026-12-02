@@ -32,6 +32,7 @@ import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.service.PlanNotFoundException;
 import com.creepycode.plan.service.PlannerPlanDetailService;
@@ -187,6 +188,48 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(content().string(containsString("かんたん質問の答え")))
                 .andExpect(content().string(containsString("まだ答えていません")))
                 .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")));
+    }
+
+    @Test
+    void 会話の欄に_発言を古い順にお客様とAIの表示名で出す() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(
+                        new PlannerChatMessageView("お客様", LocalDateTime.of(2026, 10, 1, 9, 0), "式場を探しています"),
+                        new PlannerChatMessageView("AI", LocalDateTime.of(2026, 10, 1, 9, 1), "ナチュラルな式場が合いそうです"))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("お客様と AI の会話")))
+                .andExpect(content().string(containsString("2026/10/01 09:00")))
+                .andExpect(content().string(containsString("式場を探しています")))
+                .andExpect(content().string(containsString("ナチュラルな式場が合いそうです")))
+                .andExpect(content().string(containsString("plan-history__speaker\">お客様</span>")))
+                .andExpect(content().string(containsString("plan-history__speaker\">AI</span>")))
+                .andExpect(content().string(not(containsString("会話はまだありません"))));
+    }
+
+    @Test
+    void 会話が無いときは_会話はまだありませんと出す() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of()));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("お客様と AI の会話")))
+                .andExpect(content().string(containsString("会話はまだありません")));
+    }
+
+    @Test
+    void 会話の本文は_scriptを含んでも文字としてエスケープして出す() throws Exception {
+        String malicious = "<script>alert('x')</script>こんにちは";
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(
+                        new PlannerChatMessageView("お客様", LocalDateTime.of(2026, 10, 1, 9, 0), malicious))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;こんにちは")))
+                .andExpect(content().string(not(containsString("<script>alert"))));
     }
 
     /** 回答の欄のテスト用。大枠は出さない（読めない形）にして、欄だけを見る。 */
