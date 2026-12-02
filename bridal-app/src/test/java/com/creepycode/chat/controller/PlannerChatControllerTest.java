@@ -113,6 +113,15 @@ class PlannerChatControllerTest {
     }
 
     @Test
+    void プラン詳細へ戻るリンクと_担当プラン一覧へ戻るリンクを出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("プラン詳細に戻る")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/10\"")))
+                .andExpect(content().string(containsString("担当プラン一覧に戻る")));
+    }
+
+    @Test
     void 担当外や存在しないプランは_404になる() throws Exception {
         when(chatService.findScreenForPlanner(2L, 99L)).thenThrow(new ChatPlanNotFoundException());
 

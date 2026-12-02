@@ -120,6 +120,14 @@ class PlannerDashboardControllerTest {
     }
 
     @Test
+    void 一覧の各行から_プラン詳細へ移るリンクを出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/planner/plans/10\"")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/11\"")));
+    }
+
+    @Test
     void 担当のプランが無ければ_まだありませんと出す() throws Exception {
         when(plannerDashboardService.findPlans(2L)).thenReturn(List.of());
 
