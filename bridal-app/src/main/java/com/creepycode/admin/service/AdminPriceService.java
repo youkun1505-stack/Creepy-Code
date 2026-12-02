@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.admin.dto.AdminPriceForm;
 import com.creepycode.admin.dto.AdminPriceRow;
+import com.creepycode.admin.repository.PriceRevisionRepository;
 import com.creepycode.plan.entity.PriceMaster;
 import com.creepycode.plan.repository.PriceMasterRepository;
 
@@ -24,9 +25,21 @@ public class AdminPriceService {
     private static final String FEE_FIXED = "固定";
 
     private final PriceMasterRepository priceMasterRepository;
+    private final PriceRevisionRepository priceRevisionRepository;
 
-    public AdminPriceService(PriceMasterRepository priceMasterRepository) {
+    public AdminPriceService(PriceMasterRepository priceMasterRepository,
+            PriceRevisionRepository priceRevisionRepository) {
         this.priceMasterRepository = priceMasterRepository;
+        this.priceRevisionRepository = priceRevisionRepository;
+    }
+
+    /**
+     * 基本価格を newBasePrice に変えたとき、影響を受ける未合意プランの件数を返す（基本設計書 5-3・6-12）。
+     * 保存はしない。件数を出すかどうかは Controller が、基本価格が実際に変わったかで決める。
+     */
+    @Transactional(readOnly = true)
+    public long countAffectedPlans(Long itemId, int newBasePrice) {
+        return priceRevisionRepository.countAffectedUnagreedPlans(itemId, newBasePrice);
     }
 
     /** 削除されていない料金アイテムを、アイテムID順の一覧にして返す。 */

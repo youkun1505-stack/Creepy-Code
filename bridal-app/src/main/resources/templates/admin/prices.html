@@ -16,6 +16,10 @@
         <!-- 操作の結果（追加・変更・見つからなかった）を、一覧の上に1行で出す -->
         <p class="admin-price__flash" role="status" th:if="${flashMessage}" th:text="${flashMessage}">操作の結果</p>
 
+        <!-- 基本価格を変えて保存したときだけ、影響を受ける未合意プランの件数を出す（AdminPriceController の update） -->
+        <p class="admin-price__affected" role="status" th:if="${affectedPlanCount != null}"
+           th:text="'この改定の影響を受ける未合意プランは ' + ${affectedPlanCount} + ' 件です。'">影響を受ける未合意プランの件数</p>
+
         <p class="admin-price__actions">
             <a class="admin-price__add" th:href="@{/admin/prices/new}">料金アイテムを追加する</a>
         </p>

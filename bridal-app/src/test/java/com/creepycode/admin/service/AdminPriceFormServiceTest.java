@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.creepycode.admin.dto.AdminPriceForm;
+import com.creepycode.admin.repository.PriceRevisionRepository;
 import com.creepycode.plan.entity.PriceMaster;
 import com.creepycode.plan.repository.PriceMasterRepository;
 
@@ -25,7 +26,8 @@ import com.creepycode.plan.repository.PriceMasterRepository;
 class AdminPriceFormServiceTest {
 
     private final PriceMasterRepository priceMasterRepository = mock(PriceMasterRepository.class);
-    private final AdminPriceService service = new AdminPriceService(priceMasterRepository);
+    private final PriceRevisionRepository priceRevisionRepository = mock(PriceRevisionRepository.class);
+    private final AdminPriceService service = new AdminPriceService(priceMasterRepository, priceRevisionRepository);
 
     @Test
     void 追加すると_作成日時と更新日時が入って保存される() {

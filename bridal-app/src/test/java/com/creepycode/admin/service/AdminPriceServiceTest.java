@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.creepycode.admin.dto.AdminPriceRow;
+import com.creepycode.admin.repository.PriceRevisionRepository;
 import com.creepycode.plan.entity.PriceMaster;
 import com.creepycode.plan.repository.PriceMasterRepository;
 
@@ -20,7 +21,8 @@ import com.creepycode.plan.repository.PriceMasterRepository;
 class AdminPriceServiceTest {
 
     private final PriceMasterRepository priceMasterRepository = mock(PriceMasterRepository.class);
-    private final AdminPriceService service = new AdminPriceService(priceMasterRepository);
+    private final PriceRevisionRepository priceRevisionRepository = mock(PriceRevisionRepository.class);
+    private final AdminPriceService service = new AdminPriceService(priceMasterRepository, priceRevisionRepository);
 
     @Test
     void 削除されていないアイテムを_ID順の検索で取り出し_一覧の行に変える() {
@@ -41,6 +43,14 @@ class AdminPriceServiceTest {
         when(priceMasterRepository.findAllByDeletedAtIsNullOrderByItemIdAsc()).thenReturn(List.of());
 
         assertThat(service.listActivePrices()).isEmpty();
+    }
+
+    @Test
+    void 影響を受ける未合意プランの件数は_Repositoryの数えた値をそのまま返す() {
+        when(priceRevisionRepository.countAffectedUnagreedPlans(1L, 160000)).thenReturn(3L);
+
+        assertThat(service.countAffectedPlans(1L, 160000)).isEqualTo(3L);
+        verify(priceRevisionRepository).countAffectedUnagreedPlans(1L, 160000);
     }
 
     private PriceMaster price(Long id, String name, String category, int basePrice, boolean variable,

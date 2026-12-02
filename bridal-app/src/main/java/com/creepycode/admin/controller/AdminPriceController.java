@@ -102,11 +102,17 @@ public class AdminPriceController {
             putBasePriceTypeError(model, bindingResult);
             return FORM_VIEW;
         }
+        Optional<AdminPriceForm> before = adminPriceService.findActiveForEdit(itemId);
         if (!adminPriceService.update(itemId, priceForm)) {
             redirectAttributes.addFlashAttribute("flashMessage", MSG_NOT_FOUND);
             return "redirect:" + URL_LIST;
         }
         redirectAttributes.addFlashAttribute("flashMessage", MSG_UPDATED);
+        // 基本価格が実際に変わったときだけ、影響を受ける未合意プランの件数を出す（追加・価格以外の変更では出さない）
+        if (before.isPresent() && basePriceChanged(before.get().getBasePrice(), priceForm.getBasePrice())) {
+            long affected = adminPriceService.countAffectedPlans(itemId, priceForm.getBasePrice());
+            redirectAttributes.addFlashAttribute("affectedPlanCount", affected);
+        }
         return "redirect:" + URL_LIST;
     }
 
@@ -143,5 +149,10 @@ public class AdminPriceController {
 
     private String updateUrl(Long itemId) {
         return URL_LIST + "/" + itemId;
+    }
+
+    /** 変更前と変更後の基本価格が違うかを返す（どちらかが空なら変わったとは見ない）。 */
+    private boolean basePriceChanged(Integer before, Integer after) {
+        return before != null && after != null && !before.equals(after);
     }
 }
