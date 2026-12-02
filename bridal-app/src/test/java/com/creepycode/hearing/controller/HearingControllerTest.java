@@ -107,7 +107,7 @@ class HearingControllerTest {
                 .andExpect(content().string(containsString("どんな式にしたい？")))
                 .andExpect(content().string(containsString("家族や親しい人と、ゆったりと")))
                 .andExpect(content().string(containsString("シンプルに、無理なく")))
-                .andExpect(content().string(containsString("ぴったりでなくても大丈夫です。")))
+                .andExpect(content().string(containsString("あとでプランナーと相談して変えられます。")))
                 // 「まだイメージできない」はやめたので、説明にもカードにも出ない
                 .andExpect(content().string(not(containsString("まだイメージできない"))))
                 .andExpect(content().string(not(containsString("checked"))));

@@ -419,7 +419,6 @@ main.hearing-page {
     grid-template-areas:
         "counter counter counter"
         "skip image like"
-        "hint hint hint"
         "actions actions actions";
     column-gap: 1.5rem;
     align-items: center;
@@ -532,10 +531,6 @@ main.hearing-page {
     justify-self: start;
 }
 
-.hearing-visual.is-swipe .hearing-visual__hint {
-    grid-area: hint;
-}
-
 .hearing-visual.is-swipe .hearing-actions {
     grid-area: actions;
 }
@@ -549,13 +544,6 @@ main.hearing-page {
 
 .hearing-visual__choices .hearing-button {
     min-width: 12rem;
-}
-
-.hearing-visual__hint {
-    margin: 0.75rem 0 0;
-    color: var(--color-text-sub);
-    font-size: var(--font-size-small);
-    text-align: center;
 }
 
 /* ［1つ戻る］：文字だけの控えめなボタン */
@@ -644,7 +632,6 @@ main.hearing-page {
             "counter counter"
             "image image"
             "skip like"
-            "hint hint"
             "actions actions";
         gap: 0.75rem;
     }
@@ -787,7 +774,31 @@ main.hearing-page {
     font-size: var(--hearing-font-size-note-title);
 }
 
+.hearing-note__lead {
+    margin-bottom: 0.5rem;
+}
+
+/* 「くわしく」：くわしい話と出典をしまっておく。押せる高さを 44px 取る */
+.hearing-note__more {
+    margin-top: 0.25rem;
+}
+
+.hearing-note__summary {
+    min-height: 44px;
+    padding: 0.625rem 0;
+    color: var(--hearing-color-accent);
+    font-weight: 700;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.hearing-note__summary:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
 .hearing-note__list {
+    margin-top: 0.25rem;
     margin-bottom: 0.75rem;
     padding-left: 1.25rem;
 }
