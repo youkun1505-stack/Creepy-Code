@@ -10,11 +10,11 @@
     <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
-    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。P-23（プランナー管理）は開けるリンクにし、行き先がまだ無い画面（P-19・P-20・P-24）だけ、押せない形で固定の文字にしている -->
+    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。P-23 は /admin/planners（プランナー管理）、P-24 は /admin/prices（料金マスタの一覧）へのリンクにしている。行き先の画面がまだ無い P-19・P-20 だけ、押せない形で固定の文字にしている -->
     <main layout:fragment="content" class="container admin-page">
 
         <h1 class="admin-title">管理者ダッシュボード</h1>
-        <p class="admin-lead">確認したい画面を選んでください。準備中の画面（P-19・P-20・P-24）は、まだ開けません。</p>
+        <p class="admin-lead">確認したい画面を選んでください。準備中の画面（P-19・P-20）は、まだ開けません。</p>
 
         <!-- 左に縦のタブ、右に選んだ行き先の中身を並べる。data-admin-tabs は admin.js が読む目印。
              JavaScript が動かないときは、タブの一覧は出さず（CSS の既定で隠す）、4つの中身がすべて縦に並ぶ。
@@ -73,9 +73,8 @@
                     <h2 class="admin-panel__title"><span class="admin-hub__code">P-24</span>料金ダッシュボード</h2>
                     <p class="admin-hub__desc" id="adminDescP24">料金マスタのアイテムを追加・価格変更・削除します。</p>
                     <p class="admin-hub__count" id="adminCountP24">料金マスタ <strong th:text="${summary.priceMasterCount}">--</strong> 件</p>
-                    <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP24 adminCountP24 adminNoteP24">料金ダッシュボードを開く</span>
-                    <span class="admin-hub__note" id="adminNoteP24">準備中です</span>
+                    <a class="admin-hub__open" th:href="@{/admin/prices}"
+                       aria-describedby="adminDescP24 adminCountP24">料金ダッシュボードを開く</a>
                 </section>
 
             </div>
