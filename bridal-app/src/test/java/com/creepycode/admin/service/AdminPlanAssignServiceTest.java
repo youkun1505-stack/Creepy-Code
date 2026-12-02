@@ -1,7 +1,11 @@
 package com.creepycode.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -48,14 +52,31 @@ class AdminPlanAssignServiceTest {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
                 .thenReturn(Optional.of(planner(PLANNER_ID)));
+        when(planRepository.assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW)).thenReturn(1);
 
         AssignStatus status = service.assign(PLAN_ID, PLANNER_ID);
 
         assertThat(status).isEqualTo(AssignStatus.ASSIGNED);
-        assertThat(plan.getPlannerId()).isEqualTo(PLANNER_ID);
-        assertThat(plan.getStatus()).isEqualTo(PlanStatus.PLANNER_PREPARING);
-        assertThat(plan.getAssignedAt()).isEqualTo(NOW);
-        assertThat(plan.getUpdatedAt()).isEqualTo(NOW);
+        // 保存内容は、条件付き更新に渡した引数で確かめる（担当・状態・割り当て日時・更新日時）
+        verify(planRepository).assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW);
+    }
+
+    @Test
+    void 割り当てる直前に状態が変わっていたら_条件付き更新は0件になり_NOT_ASSIGNINGを返す() {
+        Plan plan = plan(PLAN_ID, PlanStatus.PLANNER_ASSIGNING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(planner(PLANNER_ID)));
+        when(planRepository.assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW)).thenReturn(0);
+
+        AssignStatus status = service.assign(PLAN_ID, PLANNER_ID);
+
+        assertThat(status).isEqualTo(AssignStatus.NOT_ASSIGNING);
+        verify(planRepository).assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW);
     }
 
     @Test
@@ -69,6 +90,7 @@ class AdminPlanAssignServiceTest {
         assertThat(plan.getPlannerId()).isNull();
         assertThat(plan.getAssignedAt()).isNull();
         assertThat(plan.getStatus()).isEqualTo(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        verify(planRepository, never()).assignPlannerIfAssigning(anyLong(), anyLong(), any(), any(), any());
     }
 
     @Test
@@ -83,6 +105,7 @@ class AdminPlanAssignServiceTest {
         assertThat(status).isEqualTo(AssignStatus.PLANNER_NOT_FOUND);
         assertThat(plan.getPlannerId()).isNull();
         assertThat(plan.getStatus()).isEqualTo(PlanStatus.PLANNER_ASSIGNING);
+        verify(planRepository, never()).assignPlannerIfAssigning(anyLong(), anyLong(), any(), any(), any());
     }
 
     @Test
@@ -94,6 +117,7 @@ class AdminPlanAssignServiceTest {
 
         assertThat(status).isEqualTo(AssignStatus.PLANNER_NOT_FOUND);
         assertThat(plan.getStatus()).isEqualTo(PlanStatus.PLANNER_ASSIGNING);
+        verify(planRepository, never()).assignPlannerIfAssigning(anyLong(), any(), any(), any(), any());
     }
 
     @Test

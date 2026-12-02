@@ -85,6 +85,8 @@ public class AdminPlanAssignService {
     /**
      * 選んだプランナーを、そのプランの担当にする。
      * プランを取り直して、状態が「プランナーアサイン中」で、プランナーが削除されていない PLANNER のときだけ更新する。
+     * 更新は、DB 側で「状態が今もプランナーアサイン中」の行だけに条件をつける（同時に割り当てた人がいても上書きしない）。
+     * 条件付き更新の件数が 0 なら、そのあいだに状態が変わっていたので NOT_ASSIGNING を返す。
      * 担当プランナー（PLANNER_ID）と割り当て日時（ASSIGNED_AT）と更新日時（UPDATED_AT）は、同じ今の日時にそろえる。
      */
     @Transactional
@@ -93,17 +95,18 @@ public class AdminPlanAssignService {
         if (found.isEmpty()) {
             return AssignStatus.PLAN_NOT_FOUND;
         }
-        Plan plan = found.get();
-        if (plan.getStatus() != PlanStatus.PLANNER_ASSIGNING) {
+        if (found.get().getStatus() != PlanStatus.PLANNER_ASSIGNING) {
             return AssignStatus.NOT_ASSIGNING;
         }
         if (plannerId == null || userRepository.findByUserIdAndRoleAndDeletedAtIsNull(plannerId, UserRole.PLANNER).isEmpty()) {
             return AssignStatus.PLANNER_NOT_FOUND;
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        plan.assign(plannerId, now);
-        plan.setStatus(PlanStatus.PLANNER_PREPARING);
-        plan.setUpdatedAt(now);
+        int updated = planRepository.assignPlannerIfAssigning(planId, plannerId,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, now);
+        if (updated == 0) {
+            return AssignStatus.NOT_ASSIGNING;
+        }
         return AssignStatus.ASSIGNED;
     }
 

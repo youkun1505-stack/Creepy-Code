@@ -1,10 +1,14 @@
 package com.creepycode.plan.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -31,4 +35,16 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** プランIDと顧客IDに一致するプランを取得する。 */
     Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);
+
+    /**
+     * 「プランナーアサイン中」のプランだけを、担当の割り当てにする（条件付きの更新）。
+     * 状態が今の値のときだけ書き換えるので、先に割り当てた人の結果を、あとの人が上書きしない。
+     * 戻り値は更新した件数（0 なら、ほかの操作で状態が変わっていた）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Plan p set p.plannerId = :plannerId, p.status = :preparing, p.assignedAt = :now, p.updatedAt = :now "
+            + "where p.planId = :planId and p.status = :assigning")
+    int assignPlannerIfAssigning(@Param("planId") Long planId, @Param("plannerId") Long plannerId,
+            @Param("assigning") PlanStatus assigning, @Param("preparing") PlanStatus preparing,
+            @Param("now") LocalDateTime now);
 }
