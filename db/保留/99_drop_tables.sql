@@ -1,7 +1,7 @@
 -- =========================================
 -- 99_drop_tables.sql
 -- 実行場所：Supabase の SQL Editor（管理担当が1回だけ実行する。全員共通のDBなので各自では実行しない）
--- 内容：T-01〜T-15 の全テーブルを削除する（作り直し用）
+-- 内容：T-01〜T-16 の全テーブルを削除する（作り直し用）
 --       子テーブルから順に削除する
 --
 -- ※ ふだんは実行しない（テーブルを作り直すと決めたときだけ使う）
@@ -13,6 +13,7 @@
 SET search_path TO creepy;
 
 DROP TABLE IF EXISTS CONVERSATION_LOGS CASCADE;
+DROP TABLE IF EXISTS AI_CHAT_MESSAGES CASCADE;
 DROP TABLE IF EXISTS EVAL_COMMENTS CASCADE;
 DROP TABLE IF EXISTS APP_EVALUATIONS CASCADE;
 DROP TABLE IF EXISTS PLAN_REVISIONS CASCADE;
