@@ -106,7 +106,12 @@
             </aside>
         </div>
 
-        <!-- プランナーに相談する（送付）。AI提案確認中で、プランを読めたときだけ出す -->
+        <!-- 作り直しの最中は送れない（作り直しが終わると、ボタンが出る） -->
+        <div class="plan-notice plan-send" th:if="${regenerating}" role="status">
+            <p class="plan-notice__text">プランを作り直しています。終わると、プランナーに相談できます。</p>
+        </div>
+
+        <!-- プランナーに相談する（送付）。AI提案確認中で、プランを読めて、作り直しの最中でないときだけ出す -->
         <section class="plan-notice plan-send" th:if="${canSend}" aria-labelledby="planSendTitle">
             <h2 class="plan-section-title" id="planSendTitle">この内容で、プランナーに相談しますか？</h2>
             <p class="plan-notice__text">プランと価値観の要点を、お店に送ります。</p>

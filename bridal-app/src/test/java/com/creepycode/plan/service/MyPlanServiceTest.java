@@ -1,6 +1,7 @@
 package com.creepycode.plan.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.creepycode.common.ai.DummyAiClient;
@@ -39,7 +41,8 @@ class MyPlanServiceTest {
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlanDraftJson draftJson = new PlanDraftJson(objectMapper);
-    private final MyPlanService service = new MyPlanService(planRepository, answerRepository, draftJson);
+    private final PlanUserLock userLock = new PlanUserLock();
+    private final MyPlanService service = new MyPlanService(planRepository, answerRepository, draftJson, userLock);
 
     @Test
     void 大枠の11項目を順に_価値観の要点と一緒に画面の形にする() {
@@ -146,7 +149,7 @@ class MyPlanServiceTest {
     private final Clock fixedClock = Clock.fixed(ZonedDateTime.of(NOW, ZoneId.of("Asia/Tokyo")).toInstant(),
             ZoneId.of("Asia/Tokyo"));
     private final MyPlanService sendService =
-            new MyPlanService(planRepository, answerRepository, draftJson, fixedClock);
+            new MyPlanService(planRepository, answerRepository, draftJson, userLock, fixedClock);
 
     @Test
     void AI提案確認中のプランは_条件付きの更新でプランナーアサイン中にする() {
@@ -248,6 +251,42 @@ class MyPlanServiceTest {
         when(planRepository.findById(7L)).thenReturn(Optional.of(regenerating));
 
         assertThat(sendService.sendToPlanner(USER_ID)).isEqualTo(SendResult.NOT_READY);
+    }
+
+    @Test
+    void 作り直しの最中は_プランを読まずに送らない() {
+        assertThat(userLock.tryLock(USER_ID)).isTrue();
+
+        assertThat(sendService.sendToPlanner(USER_ID)).isEqualTo(SendResult.REGENERATING);
+        assertThat(sendService.isRegenerating(USER_ID)).isTrue();
+        verify(planRepository, never()).findFirstByUserIdOrderByCreatedAtDesc(any());
+        verifyNotUpdated();
+        // 作り直しの側が付けた印は、送付の側では外さない
+        assertThat(userLock.isLocked(USER_ID)).isTrue();
+    }
+
+    @Test
+    void 送ったあとも送れなかったあとも_印は外れる() {
+        Plan plan = savedPlan(10L, PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(plan));
+        when(planRepository.sendToPlannerIfDraftReview(7L, USER_ID, PlanStatus.CUSTOMER_DRAFT_REVIEW,
+                PlanStatus.PLANNER_ASSIGNING, NOW)).thenReturn(1);
+        assertThat(sendService.sendToPlanner(USER_ID)).isEqualTo(SendResult.SENT);
+        assertThat(sendService.isRegenerating(USER_ID)).isFalse();
+
+        plan.setStatus(PlanStatus.CREATING);
+        assertThat(sendService.sendToPlanner(USER_ID)).isEqualTo(SendResult.NOT_READY);
+        assertThat(sendService.isRegenerating(USER_ID)).isFalse();
+    }
+
+    @Test
+    void DBの読み出しが失敗しても_印は外れる() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenThrow(new DataAccessResourceFailureException("つながらない"));
+
+        assertThatThrownBy(() -> sendService.sendToPlanner(USER_ID))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+        assertThat(sendService.isRegenerating(USER_ID)).isFalse();
     }
 
     private void verifyNotUpdated() {

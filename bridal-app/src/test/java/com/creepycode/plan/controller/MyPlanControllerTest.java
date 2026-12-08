@@ -194,7 +194,27 @@ class MyPlanControllerTest {
                 .andExpect(content().string(containsString("プランナーに相談する</button>")))
                 .andExpect(content().string(containsString("送ったあとは、かんたん質問を変えられません。")))
                 .andExpect(content().string(not(containsString("準備中です"))))
+                .andExpect(content().string(not(containsString("プランを作り直しています。"))))
                 .andExpect(content().string(not(containsString("担当が決まるまで、もうしばらくお待ちください。"))));
+    }
+
+    @Test
+    void 作り直しの最中は_ボタンを出さず_その旨を出す() throws Exception {
+        when(myPlanService.isRegenerating(1L)).thenReturn(true);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/plan/myplan/send"))))
+                .andExpect(content().string(containsString("プランを作り直しています。終わると、プランナーに相談できます。")));
+    }
+
+    @Test
+    void 作り直しの最中に送ろうとしたら_エラーを出してマイプランへ戻す() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.REGENERATING);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl("/plan/myplan"))
+                .andExpect(flash().attribute("flashError", "プランを作り直しています。終わってから送ってください。"));
     }
 
     @Test

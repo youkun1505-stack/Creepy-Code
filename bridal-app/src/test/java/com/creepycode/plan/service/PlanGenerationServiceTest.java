@@ -55,12 +55,13 @@ class PlanGenerationServiceTest {
     private final PlanMaterial material = new PlanMaterial("確定情報", "会話はまだありません");
 
     private PlanGenerationService service;
+    private final PlanUserLock userLock = new PlanUserLock();
     private final List<PlanStatus> savedStatuses = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         service = new PlanGenerationService(answerRepository, planRepository, materialService, draftAiService,
-                draftJson);
+                draftJson, userLock);
         when(materialService.build(eq(USER_ID), any())).thenReturn(material);
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         // 保存したときの状態を記録し、新しい行には番号を振る（DB の自動採番の代わり）
@@ -264,6 +265,42 @@ class PlanGenerationServiceTest {
             executor.shutdownNow();
         }
         verify(draftAiService, times(1)).requestDraft(any());
+    }
+
+    @Test
+    void プランナーへの送付の最中は_作っている最中として返し_AIを呼ばない() {
+        latestAnswer(10L, "");
+        assertThat(userLock.tryLock(USER_ID)).isTrue();
+
+        assertThat(service.generate(USER_ID)).isEqualTo(PlanGenerationResult.IN_PROGRESS);
+        verify(draftAiService, never()).requestDraft(any());
+        // 送付の側が付けた印は、生成の側では外さない
+        assertThat(userLock.isLocked(USER_ID)).isTrue();
+    }
+
+    @Test
+    void 作っている間は印が付き_終わったら外れる() throws Exception {
+        latestAnswer(10L, "");
+        CountDownLatch aiCalled = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(draftAiService.requestDraft(material)).thenAnswer(invocation -> {
+            aiCalled.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return validResponse;
+        });
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<PlanGenerationResult> first = executor.submit(() -> service.generate(USER_ID));
+            assertThat(aiCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(userLock.isLocked(USER_ID)).isTrue();
+
+            release.countDown();
+            assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(PlanGenerationResult.GENERATED);
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(userLock.isLocked(USER_ID)).isFalse();
     }
 
     @Test

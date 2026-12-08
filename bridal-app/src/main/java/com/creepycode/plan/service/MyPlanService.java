@@ -36,8 +36,10 @@ public class MyPlanService {
         NO_PLAN,
         /** もう送ってある（プランナーアサイン中より先）。二重に押したときもこれになる。 */
         ALREADY_SENT,
-        /** まだ送れない状態（作成中・作り直し中など、AI提案確認中ではない）。 */
+        /** まだ送れない状態（作成中など、AI提案確認中ではない）。 */
         NOT_READY,
+        /** プランを作り直している最中なので送らない（作り直しが終わってから送ってもらう）。 */
+        REGENERATING,
         /** 保存されたプランを読めないので送らない（管理者もプランナーも中身を見られないため）。 */
         UNREADABLE
     }
@@ -45,31 +47,51 @@ public class MyPlanService {
     private final PlanRepository planRepository;
     private final OnboardingAnswerRepository answerRepository;
     private final PlanDraftJson draftJson;
+    private final PlanUserLock userLock;
     private final Clock clock;
 
     @Autowired
     public MyPlanService(PlanRepository planRepository, OnboardingAnswerRepository answerRepository,
-            PlanDraftJson draftJson) {
-        this(planRepository, answerRepository, draftJson, Clock.systemDefaultZone());
+            PlanDraftJson draftJson, PlanUserLock userLock) {
+        this(planRepository, answerRepository, draftJson, userLock, Clock.systemDefaultZone());
     }
 
     /** テスト用：今の日時を決められるように、Clock を受け取る。 */
     MyPlanService(PlanRepository planRepository, OnboardingAnswerRepository answerRepository,
-            PlanDraftJson draftJson, Clock clock) {
+            PlanDraftJson draftJson, PlanUserLock userLock, Clock clock) {
         this.planRepository = planRepository;
         this.answerRepository = answerRepository;
         this.draftJson = draftJson;
+        this.userLock = userLock;
         this.clock = clock;
+    }
+
+    /** その顧客のプランを、いま作り直している最中かを返す（マイプランで［プランナーに相談する］を出さないため）。 */
+    public boolean isRegenerating(Long userId) {
+        return userLock.isLocked(userId);
     }
 
     /**
      * その顧客のプランを、担当プランナーの割り当て待ち（プランナーアサイン中）にする（P-12 の［プランナーに相談する］）。
      * 送れるのは「AI提案確認中」で、大枠と価値観の要点を読めるプランだけ。
-     * 状態の書き換えは条件付きの更新で行い、ほかの操作と重なって書き換えられなかったときは、読み直して結果を決める。
+     * 作り直し（P-11）の最中は送らない。作り直しと同じ顧客ごとの印（PlanUserLock）を取ってから進めるので、
+     * 送っている間に作り直しが始まることもない（作り直しの側は「作っている最中」として少し待つ）。
+     * 状態の書き換えは条件付きの更新で行い、二重に押したときなどで書き換えられなかったときは、読み直して結果を決める。
+     * 書き換えは Repository の中で確定してから印を外す（このメソッドはトランザクションで包まない）。
      * 回答が変わっている（作り直しを勧めている）ときも、今のプランのまま送れる（作り直すかは顧客が決める）。
      */
-    @Transactional
     public SendResult sendToPlanner(Long userId) {
+        if (!userLock.tryLock(userId)) {
+            return SendResult.REGENERATING;
+        }
+        try {
+            return sendLocked(userId);
+        } finally {
+            userLock.unlock(userId);
+        }
+    }
+
+    private SendResult sendLocked(Long userId) {
         Optional<Plan> found = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
         if (found.isEmpty()) {
             return SendResult.NO_PLAN;
@@ -82,7 +104,7 @@ public class MyPlanService {
         int updated = planRepository.sendToPlannerIfDraftReview(plan.getPlanId(), userId,
                 PlanStatus.CUSTOMER_DRAFT_REVIEW, PlanStatus.PLANNER_ASSIGNING, LocalDateTime.now(clock));
         if (updated == 0) {
-            // 読んでから書き換えるまでの間に、ほかの操作（二重に押した・作り直し）で状態が変わった
+            // 読んでから書き換えるまでの間に、ほかの操作（別の画面からの送信など）で状態が変わった
             return planRepository.findById(plan.getPlanId())
                     .map(Plan::getStatus)
                     .filter(PlanStatus::isSentToPlanner)

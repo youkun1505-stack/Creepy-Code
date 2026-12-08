@@ -35,6 +35,7 @@ public class MyPlanController {
     static final String MESSAGE_SENT = "プランナーに送りました。担当が決まるまでお待ちください。";
     static final String MESSAGE_ALREADY_SENT = "このプランは、もうプランナーに送っています。";
     static final String MESSAGE_NOT_READY = "いまはプランを送れません。画面を読み込み直してください。";
+    static final String MESSAGE_REGENERATING = "プランを作り直しています。終わってから送ってください。";
     static final String MESSAGE_UNREADABLE = "プランを読めなかったため、送れませんでした。お店にお問い合わせください。";
 
     private final MyPlanService myPlanService;
@@ -49,7 +50,8 @@ public class MyPlanController {
      * プランが作成中（CREATING）で AI の大枠がまだできていないときは、生成中の画面（P-11）へ進める。
      * それ以外で大枠が欠けているとき（手で直したデータなど）は、生成中へは送らない（生成は「もうできている」か
      * 「送付後」を返してここへ戻るので、行ったり来たりになるため）。画面で「表示できません」と出す。
-     * ［プランナーに相談する］は、AI提案確認中でプランを読めたときだけ出す（canSend）。
+     * ［プランナーに相談する］は、AI提案確認中でプランを読めて、作り直しの最中でないときだけ出す（canSend）。
+     * 作り直しの最中は、その旨を出す（regenerating）。
      * 送ったあと担当が決まるまでは、その旨を出す（assigning）。
      */
     @GetMapping
@@ -65,8 +67,11 @@ public class MyPlanController {
             return "redirect:" + URL_GENERATING;
         }
         MyPlanView view = myPlanService.buildView(plan.get());
+        boolean draftReview = plan.get().getStatus() == PlanStatus.CUSTOMER_DRAFT_REVIEW;
+        boolean regenerating = draftReview && myPlanService.isRegenerating(loginUser.getUserId());
         model.addAttribute("plan", view);
-        model.addAttribute("canSend", plan.get().getStatus() == PlanStatus.CUSTOMER_DRAFT_REVIEW && view.readable());
+        model.addAttribute("canSend", draftReview && view.readable() && !regenerating);
+        model.addAttribute("regenerating", regenerating);
         model.addAttribute("assigning", plan.get().getStatus() == PlanStatus.PLANNER_ASSIGNING);
         return VIEW;
     }
@@ -89,6 +94,7 @@ public class MyPlanController {
             case SENT -> redirectAttributes.addFlashAttribute("flashMessage", MESSAGE_SENT);
             case ALREADY_SENT -> redirectAttributes.addFlashAttribute("flashMessage", MESSAGE_ALREADY_SENT);
             case NOT_READY -> redirectAttributes.addFlashAttribute("flashError", MESSAGE_NOT_READY);
+            case REGENERATING -> redirectAttributes.addFlashAttribute("flashError", MESSAGE_REGENERATING);
             case UNREADABLE -> redirectAttributes.addFlashAttribute("flashError", MESSAGE_UNREADABLE);
         }
         return "redirect:" + URL_MY_PLAN;

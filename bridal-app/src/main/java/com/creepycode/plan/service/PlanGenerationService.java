@@ -1,10 +1,8 @@
 package com.creepycode.plan.service;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,16 +32,18 @@ public class PlanGenerationService {
     private final PlanDraftAiService draftAiService;
     private final PlanDraftJson draftJson;
 
-    // いまプランを作っている顧客（USER_ID）。アプリ1つの中で、同じ顧客の生成が重ならないようにする
-    private final Map<Long, Boolean> running = new ConcurrentHashMap<>();
+    // いまプランを触っている顧客の印。アプリ1つの中で、同じ顧客の生成どうし・生成と送付（P-12）が重ならないようにする
+    private final PlanUserLock userLock;
 
     public PlanGenerationService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository,
-            PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson) {
+            PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson,
+            PlanUserLock userLock) {
         this.answerRepository = answerRepository;
         this.planRepository = planRepository;
         this.materialService = materialService;
         this.draftAiService = draftAiService;
         this.draftJson = draftJson;
+        this.userLock = userLock;
     }
 
     /** プランを作れる（STEP4 まで答えている＝いちばん新しい回答の UNDECIDED_TAGS が NULL でない）かを返す。 */
@@ -65,7 +65,8 @@ public class PlanGenerationService {
     public PlanGenerationResult generate(Long userId) {
         // 同じ顧客の生成が重なると、同じ回答の行を2つ作ろうとしたり、md に2回書いたりするので、1つずつにする。
         // P-11 は30秒で［やり直す］を出すが、AI もそれまで待つため、前の呼び出しがまだ動いていることがある
-        if (running.putIfAbsent(userId, Boolean.TRUE) != null) {
+        // プランナーへの送付（P-12）の最中も、同じく待ってもらう（送付は一瞬で終わる）
+        if (!userLock.tryLock(userId)) {
             return PlanGenerationResult.IN_PROGRESS;
         }
         try {
@@ -75,7 +76,7 @@ public class PlanGenerationService {
             LOGGER.warn("プランを保存できませんでした（userId={}）：{}", userId, e.getMessage());
             return PlanGenerationResult.FAILED;
         } finally {
-            running.remove(userId);
+            userLock.unlock(userId);
         }
     }
 
