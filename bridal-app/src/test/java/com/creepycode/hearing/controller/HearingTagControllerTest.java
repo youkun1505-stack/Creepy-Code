@@ -136,23 +136,23 @@ class HearingTagControllerTest {
     }
 
     @Test
-    void 選んだタグを保存してAI深掘りへ進める() throws Exception {
+    void 選んだタグを保存してプランの生成中の画面へ進める() throws Exception {
         when(tagService.saveTags(1L, List.of("u-venue", "u-food"), List.of("d-venue"))).thenReturn(true);
 
         mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf())
                 .param("undecided", "u-venue", "u-food").param("decided", "d-venue"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/hearing/deepdive"));
+                .andExpect(redirectedUrl("/plan/generating"));
         verify(tagService).saveTags(1L, List.of("u-venue", "u-food"), List.of("d-venue"));
     }
 
     @Test
-    void 何も選ばなくても保存してAI深掘りへ進める() throws Exception {
+    void 何も選ばなくても保存してプランの生成中の画面へ進める() throws Exception {
         when(tagService.saveTags(eq(1L), isNull(), isNull())).thenReturn(true);
 
         mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/hearing/deepdive"));
+                .andExpect(redirectedUrl("/plan/generating"));
         verify(tagService).saveTags(eq(1L), isNull(), isNull());
     }
 

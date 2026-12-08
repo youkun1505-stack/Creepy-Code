@@ -322,6 +322,69 @@ class PlanGenerationServiceTest {
         verify(draftAiService, never()).requestDraft(any());
     }
 
+    // ---- 2026-12-08 の流れの変更：AI 相談の内容を反映して作り直す・はじめて作るかの判定 ----
+
+    @Test
+    void 相談の反映なら_今の回答のプランがもうできていても_相談の内容で作り直す() {
+        latestAnswer(10L, "");
+        Plan plan = plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[\"前の中身\"]}");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(plan));
+        when(draftAiService.requestDraft(material)).thenReturn(validResponse);
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.GENERATED);
+
+        // AI への材料は、AI 相談の会話を含む材料（PlanMaterialService が作る）
+        verify(materialService).build(eq(USER_ID), any());
+        assertThat(plan.getAiDraft()).doesNotContain("前の中身");
+        assertThat(plan.getAnswerId()).isEqualTo(10L);
+        assertThat(plan.getStatus()).isEqualTo(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+    }
+
+    @Test
+    void 相談の反映でも_プランナーに送った後は作り直さない() {
+        latestAnswer(10L, "");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.PLANNER_ASSIGNING, "{\"items\":[]}")));
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.SENT_TO_PLANNER);
+        verify(draftAiService, never()).requestDraft(any());
+    }
+
+    @Test
+    void 相談の反映でも_作っている最中なら重ねて作らない() {
+        latestAnswer(10L, "");
+        assertThat(userLock.tryLock(USER_ID)).isTrue();
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.IN_PROGRESS);
+        verify(draftAiService, never()).requestDraft(any());
+    }
+
+    @Test
+    void 相談の反映で失敗したら_プランは前のまま() {
+        latestAnswer(10L, "");
+        Plan plan = plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[\"前の中身\"]}");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(plan));
+        when(draftAiService.requestDraft(material)).thenThrow(new AiException("時間切れ"));
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.FAILED);
+        assertThat(plan.getAiDraft()).contains("前の中身");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 大枠が保存されたプランがあるときだけ_プランがあると返す() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
+        assertThat(service.hasDraftedPlan(USER_ID)).isFalse();
+
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.CREATING, null)));
+        assertThat(service.hasDraftedPlan(USER_ID)).isFalse();
+
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[]}")));
+        assertThat(service.hasDraftedPlan(USER_ID)).isTrue();
+    }
+
     private OnboardingAnswer latestAnswer(Long answerId, String undecidedTags) {
         OnboardingAnswer answer = new OnboardingAnswer();
         ReflectionTestUtils.setField(answer, "answerId", answerId);

@@ -54,6 +54,24 @@ public class PlanGenerationService {
     }
 
     /**
+     * その顧客に、AI が作ったプランがもうあるか（大枠が保存されているか）を返す。
+     * 生成中の画面（P-11）を開いたときに、はじめて作るのか（できたら AI 相談へ進める）を決めるために使う。
+     */
+    public boolean hasDraftedPlan(Long userId) {
+        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+                .map(plan -> plan.getAiDraft() != null)
+                .orElse(false);
+    }
+
+    /**
+     * AI 相談（P-10）の［相談した内容をプランに反映する］から呼ぶ。今の回答のプランがもうできていても、
+     * AI 相談の会話を材料にして作り直す。ほかの決まり（送付後は作らない・重ならない・失敗したら前のまま）は generate と同じ。
+     */
+    public PlanGenerationResult generateReflectingChat(Long userId) {
+        return generate(userId, true);
+    }
+
+    /**
      * 顧客のいちばん新しい回答から、プランの大枠と価値観の要点を作って保存する。
      * - STEP4 まで答えていない（UNDECIDED_TAGS が NULL）ときは作らない（NOT_READY）
      * - プランナーに送った後は作らない（SENT_TO_PLANNER）
@@ -63,6 +81,11 @@ public class PlanGenerationService {
      * - 失敗したとき（AI の失敗・返事の形の誤り）は、プランの中身を変えずに FAILED を返す
      */
     public PlanGenerationResult generate(Long userId) {
+        return generate(userId, false);
+    }
+
+    /** reflectChat が true のときは、今の回答のプランがもうできていても作り直す（AI 相談の内容を反映するため）。 */
+    private PlanGenerationResult generate(Long userId, boolean reflectChat) {
         // 同じ顧客の生成が重なると、同じ回答の行を2つ作ろうとしたり、md に2回書いたりするので、1つずつにする。
         // P-11 は30秒で［やり直す］を出すが、AI もそれまで待つため、前の呼び出しがまだ動いていることがある
         // プランナーへの送付（P-12）の最中も、同じく待ってもらう（送付は一瞬で終わる）
@@ -70,7 +93,7 @@ public class PlanGenerationService {
             return PlanGenerationResult.IN_PROGRESS;
         }
         try {
-            return generateOnce(userId);
+            return generateOnce(userId, reflectChat);
         } catch (DataIntegrityViolationException e) {
             // 別の PC で同じ顧客が同時に作ったときなど、DB の重複の決まりに当たったとき
             LOGGER.warn("プランを保存できませんでした（userId={}）：{}", userId, e.getMessage());
@@ -80,7 +103,7 @@ public class PlanGenerationService {
         }
     }
 
-    private PlanGenerationResult generateOnce(Long userId) {
+    private PlanGenerationResult generateOnce(Long userId, boolean reflectChat) {
         Optional<OnboardingAnswer> latest = answerRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
         if (latest.isEmpty() || latest.get().getUndecidedTags() == null) {
             return PlanGenerationResult.NOT_READY;
@@ -93,7 +116,7 @@ public class PlanGenerationService {
             if (plan.getStatus().isSentToPlanner()) {
                 return PlanGenerationResult.SENT_TO_PLANNER;
             }
-            if (plan.getStatus() == PlanStatus.CUSTOMER_DRAFT_REVIEW
+            if (!reflectChat && plan.getStatus() == PlanStatus.CUSTOMER_DRAFT_REVIEW
                     && Objects.equals(plan.getAnswerId(), answer.getAnswerId())) {
                 return PlanGenerationResult.ALREADY_GENERATED;
             }

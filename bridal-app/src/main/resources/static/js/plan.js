@@ -125,7 +125,7 @@ document.querySelectorAll('[data-plan-generating]').forEach((page) => {
         clientFailures = 0;
 
         if (result.status === 'done') {
-            moveTo(result.next, 'できました。マイプランへ進みます…');
+            moveTo(result.next, 'できました。次の画面へ進みます…');
             return;
         }
         if (result.status === 'redirect') {
@@ -164,7 +164,7 @@ document.querySelectorAll('[data-plan-generating]').forEach((page) => {
     // もう一度頼まずに待ち直す（頼んでも「作っている最中」が返るだけのため）。止まっているときは、もう一度頼む
     const retry = () => {
         if (waiting) {
-            message.textContent = 'まだ作っています。できしだい、マイプランへ進みます…';
+            message.textContent = 'まだ作っています。できしだい、次の画面へ進みます…';
             show(null);
             startSlowTimer();
             return;

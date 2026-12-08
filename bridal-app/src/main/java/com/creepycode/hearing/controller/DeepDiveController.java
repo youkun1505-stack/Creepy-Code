@@ -3,6 +3,7 @@ package com.creepycode.hearing.controller;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,11 +30,17 @@ import com.creepycode.hearing.dto.AiChatMessageRequest;
 import com.creepycode.hearing.dto.AiChatMessageView;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.hearing.service.ChatReply;
+import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.plan.service.MyPlanService;
 
 import jakarta.servlet.http.HttpSession;
 
 /**
  * AIに相談する画面（P-10）。チャット形式で、利用者の発言に AI が答える。
+ * AI が作ったプランがあれば、その要点を横に出し、［相談した内容をプランに反映する］で作り直せるようにする
+ * （2026-12-08 に流れを変更：STEP4 → 生成 → この画面 → 反映して作り直す → マイプラン）。
  */
 @Controller
 @RequestMapping("/hearing/deepdive")
@@ -53,17 +60,22 @@ public class DeepDiveController {
     private static final String SAVE_NOTICE = "この返事は保存できませんでした。画面を読み込み直すと消えます。";
 
     private final AiChatService aiChatService;
+    private final MyPlanService myPlanService;
 
-    public DeepDiveController(AiChatService aiChatService) {
+    public DeepDiveController(AiChatService aiChatService, MyPlanService myPlanService) {
         this.aiChatService = aiChatService;
+        this.myPlanService = myPlanService;
     }
 
     /**
      * 画面を表示する。ログイン中の顧客の、それまでの相談の履歴を古い順に渡す（chatMessages）。
      * かんたん質問の答えの欄の項目も渡す（answerItems。答えが無ければ空）。欄は読むだけ。
+     * AI が作ったプランを読めるときは、その中身も渡す（planView。無いときは null）。
+     * ［相談した内容をプランに反映する］は、プランが AI提案確認中で、作り直しの最中でないときだけ出す（canReflect）。
      */
     @GetMapping
     public String show(@AuthenticationPrincipal LoginUser loginUser, Model model) {
+        addPlan(loginUser.getUserId(), model);
         List<AiChatMessageView> chatMessages = aiChatService.findHistory(loginUser.getUserId()).stream()
                 .map(message -> new AiChatMessageView(message.getRole(), message.getContent(), message.getCreatedAt()))
                 .toList();
@@ -71,6 +83,23 @@ public class DeepDiveController {
         model.addAttribute("answerItems", aiChatService.findAnswerItems(loginUser.getUserId()));
         model.addAttribute("maxChatLength", AiChatService.MAX_LENGTH);
         return VIEW;
+    }
+
+    /** 横に出すプランと、反映のボタンを出すかを Model に入れる。 */
+    private void addPlan(Long userId, Model model) {
+        MyPlanView planView = null;
+        boolean canReflect = false;
+        Optional<Plan> plan = myPlanService.findPlan(userId);
+        if (plan.isPresent() && plan.get().getAiDraft() != null) {
+            MyPlanView view = myPlanService.buildView(plan.get());
+            if (view.readable()) {
+                planView = view;
+                canReflect = plan.get().getStatus() == PlanStatus.CUSTOMER_DRAFT_REVIEW
+                        && !myPlanService.isRegenerating(userId);
+            }
+        }
+        model.addAttribute("planView", planView);
+        model.addAttribute("canReflect", canReflect);
     }
 
     /**

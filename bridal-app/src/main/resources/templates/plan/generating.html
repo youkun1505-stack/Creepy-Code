@@ -6,10 +6,12 @@
     <link rel="stylesheet" th:href="@{/css/plan.css}">
 </head>
 <body>
-    <!-- AIプラン生成中（P-11）。開くと plan.js が生成を頼み、できたらマイプラン（P-12）へ進む -->
-    <!-- data-plan-generating：plan.js がこの画面を見分ける目印。data-generate-url に生成を頼む先を入れる -->
+    <!-- AIプラン生成中（P-11）。開くと plan.js が生成を頼み、できたら次の画面へ進む（はじめては AI に相談（P-10）、作り直しはマイプラン（P-12）） -->
+    <!-- data-plan-generating：plan.js がこの画面を見分ける目印。data-generate-url に生成を頼む先を入れる。
+         AI 相談の［相談した内容をプランに反映する］から来たときは、mode=reflect を付けて作り直してもらう -->
     <main layout:fragment="content" class="container plan-page plan-generating"
-          data-plan-generating th:data-generate-url="@{/plan/generating}">
+          data-plan-generating
+          th:data-generate-url="${reflect} ? @{/plan/generating(mode='reflect')} : @{/plan/generating}">
 
         <h1 class="plan-title">AIがプランのたたき台を作っています</h1>
         <p class="plan-lead">

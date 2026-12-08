@@ -44,6 +44,7 @@ import com.creepycode.plan.controller.PlannerDashboardController;
 import com.creepycode.plan.dto.HubState;
 import com.creepycode.plan.service.HubStateService;
 import com.creepycode.plan.service.PlannerDashboardService;
+import com.creepycode.plan.service.MyPlanService;
 
 /**
  * ページの守り（基本設計書 8-1・8-2）のテスト。
@@ -87,6 +88,10 @@ class SecurityConfigTest {
     // チャット画面（ChatController）が使う。ここでは「担当が未定で、一覧が空」の顧客として返す
     @MockitoBean
     private ChatService chatService;
+
+    // AIに相談する（DeepDiveController）が横に出すプランを読むときに使う（2026-12-08 の流れの変更で足した）。ここではプランが無い顧客として返す
+    @MockitoBean
+    private MyPlanService myPlanService;
 
     @BeforeEach
     void setUp() {
