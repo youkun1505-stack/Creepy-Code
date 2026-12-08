@@ -47,4 +47,17 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     int assignPlannerIfAssigning(@Param("planId") Long planId, @Param("plannerId") Long plannerId,
             @Param("assigning") PlanStatus assigning, @Param("preparing") PlanStatus preparing,
             @Param("now") LocalDateTime now);
+
+    /**
+     * その顧客の「AI提案確認中」のプランだけを、「プランナーアサイン中」にする（条件付きの更新。P-12 の［プランナーに相談する］）。
+     * 状態が今の値のときだけ書き換えるので、二重に押したときや、作り直しと重なったときに、状態を戻したり2回送ったりしない。
+     * 更新日時は送った日時にする（管理者の割り当ての一覧は、更新日時の古い順に並ぶため）。
+     * 戻り値は更新した件数（0 なら、ほかの操作で状態が変わっていた）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Plan p set p.status = :assigning, p.updatedAt = :now "
+            + "where p.planId = :planId and p.userId = :userId and p.status = :draftReview")
+    int sendToPlannerIfDraftReview(@Param("planId") Long planId, @Param("userId") Long userId,
+            @Param("draftReview") PlanStatus draftReview, @Param("assigning") PlanStatus assigning,
+            @Param("now") LocalDateTime now);
 }

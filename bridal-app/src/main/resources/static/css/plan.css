@@ -321,10 +321,9 @@ main.plan-page {
     font-size: var(--font-size-small);
 }
 
-.plan-note {
-    margin: 2.5rem 0 0;
-    color: var(--color-text-sub);
-    font-size: var(--font-size-small);
+/* プランナーに相談する（送付）：大枠と価値観の下に、まん中寄せで出す */
+.plan-send {
+    margin-top: 2.5rem;
     text-align: center;
 }
 

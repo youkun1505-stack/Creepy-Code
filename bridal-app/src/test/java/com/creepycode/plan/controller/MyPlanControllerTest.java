@@ -6,9 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +37,7 @@ import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.service.MyPlanService;
+import com.creepycode.plan.service.MyPlanService.SendResult;
 
 /**
  * マイプラン（P-12）の Controller のテスト。DB は使わず、Service は偽物にする。
@@ -176,6 +180,139 @@ class MyPlanControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("プランを表示できませんでした")))
                 .andExpect(content().string(not(containsString("data-plan-item"))));
+    }
+
+    // ---- ［プランナーに相談する］（送付） ----
+
+    private static final String SEND_PATH = "/plan/myplan/send";
+
+    @Test
+    void AI提案確認中でプランを読めれば_プランナーに相談するボタンを出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/plan/myplan/send\"")))
+                .andExpect(content().string(containsString("プランナーに相談する</button>")))
+                .andExpect(content().string(containsString("送ったあとは、かんたん質問を変えられません。")))
+                .andExpect(content().string(not(containsString("準備中です"))))
+                .andExpect(content().string(not(containsString("担当が決まるまで、もうしばらくお待ちください。"))));
+    }
+
+    @Test
+    void プランを読めなければ_プランナーに相談するボタンを出さない() throws Exception {
+        when(myPlanService.buildView(plan)).thenReturn(planView(false, false));
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/plan/myplan/send"))));
+    }
+
+    @Test
+    void 送ったあとは_ボタンを出さず_担当を決めていることを出す() throws Exception {
+        plan.setStatus(PlanStatus.PLANNER_ASSIGNING);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/plan/myplan/send"))))
+                .andExpect(content().string(containsString("担当が決まるまで、もうしばらくお待ちください。")));
+    }
+
+    @Test
+    void 担当が決まったあとは_ボタンも担当を決めている案内も出さない() throws Exception {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/plan/myplan/send"))))
+                .andExpect(content().string(not(containsString("担当が決まるまで、もうしばらくお待ちください。"))));
+    }
+
+    @Test
+    void 送るとマイプランへ戻し_送ったことを1回だけ出す() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.SENT);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/plan/myplan"))
+                .andExpect(flash().attribute("flashMessage", "プランナーに送りました。担当が決まるまでお待ちください。"));
+        verify(myPlanService).sendToPlanner(1L);
+    }
+
+    @Test
+    void 送った直後の画面では_送ったことの文を出し_担当を決めている案内は重ねない() throws Exception {
+        plan.setStatus(PlanStatus.PLANNER_ASSIGNING);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER))
+                        .flashAttr("flashMessage", "プランナーに送りました。担当が決まるまでお待ちください。"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("プランナーに送りました。担当が決まるまでお待ちください。")))
+                .andExpect(content().string(not(containsString("担当が決まるまで、もうしばらくお待ちください。"))));
+    }
+
+    @Test
+    void もう送ってあれば_その旨を出してマイプランへ戻す() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.ALREADY_SENT);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl("/plan/myplan"))
+                .andExpect(flash().attribute("flashMessage", "このプランは、もうプランナーに送っています。"));
+    }
+
+    @Test
+    void まだ送れない状態なら_エラーを出してマイプランへ戻す() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.NOT_READY);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl("/plan/myplan"))
+                .andExpect(flash().attribute("flashError", "いまはプランを送れません。画面を読み込み直してください。"));
+    }
+
+    @Test
+    void プランを読めないときは_エラーを出してマイプランへ戻す() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.UNREADABLE);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl("/plan/myplan"))
+                .andExpect(flash().attribute("flashError", "プランを読めなかったため、送れませんでした。お店にお問い合わせください。"));
+    }
+
+    @Test
+    void エラーの文は画面に出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(CUSTOMER))
+                        .flashAttr("flashError", "いまはプランを送れません。画面を読み込み直してください。"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("role=\"alert\"")))
+                .andExpect(content().string(containsString("いまはプランを送れません。画面を読み込み直してください。")));
+    }
+
+    @Test
+    void プランが無ければトップへ戻す_送るとき() throws Exception {
+        when(myPlanService.sendToPlanner(1L)).thenReturn(SendResult.NO_PLAN);
+
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void 顧客でなければ送らずにトップへ戻す() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+        verify(myPlanService, never()).sendToPlanner(any());
+    }
+
+    @Test
+    void ログインしていないと送れず_ログイン画面へ送る() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(myPlanService, never()).sendToPlanner(any());
+    }
+
+    @Test
+    void CSRFの印が無い送信は受け付けない() throws Exception {
+        mockMvc.perform(post(SEND_PATH).with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        verify(myPlanService, never()).sendToPlanner(any());
     }
 
     private MyPlanView planView(boolean answersChanged, boolean readable) {
