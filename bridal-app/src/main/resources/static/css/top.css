@@ -1,4 +1,4 @@
-/* Hallmark · macrostructure: 3列（流行｜本文｜メニュー）· tone: 上品＋親しみ · anchor hue: rose
+/* Hallmark · macrostructure: 2列（本文｜メニュー）。今の流行は中身ができるまで出さない· tone: 上品＋親しみ · anchor hue: rose
  * jp: genre=editorial density=low fonts=Zen Old Mincho（見出し）+Zen Kaku Gothic New（本文）※ フォントは common.css の共通設定を使う
  */
 
@@ -17,10 +17,9 @@
     --top-font-size-hero: 2.25rem;
     --top-font-size-heading: 1.5rem;
     --top-font-size-card-title: 1.125rem;
-    --top-side-width-left: 15rem;
     --top-side-width-right: 16rem;
     --top-sticky-top: 1.5rem;
-    --top-radius: 0.75rem;
+    --top-radius: var(--radius-card);
 }
 
 /* ページの端からはみ出しても横スクロールを出さない（hidden ではなく clip にして、sticky を壊さない） */
@@ -74,16 +73,16 @@ main.top-page {
     }
 }
 
-/* 3列の並び（左：今の流行／中央：本文／右：メニュー） */
+/* 2列の並び（左：本文／右：メニュー）。今の流行（.top-trend）は中身ができるまで hidden にしている */
 .top-page__grid {
     display: grid;
-    grid-template-columns: var(--top-side-width-left) minmax(0, 1fr) var(--top-side-width-right);
-    grid-template-areas: "trend body menu";
+    grid-template-columns: minmax(0, 1fr) var(--top-side-width-right);
+    grid-template-areas: "body menu";
     gap: 2.5rem;
     align-items: start;
 }
 
-/* 左：今の流行。箱にはせず、右側の細い線で本文と区切る */
+/* 今の流行（いまは hidden で出していない）。出すときは .top-page__grid の並びに trend を戻す */
 /* 高さは中央の本文にそろえ、カードの一覧だけを枠の中でスクロールさせる */
 /* height: 0 と min-height: 100% の組み合わせで、流行の件数が増えても列の高さを押し広げないようにしている */
 .top-trend {
@@ -276,15 +275,10 @@ main.top-page {
 }
 
 /* ログイン後：次にやること */
-.top-next__label {
-    margin-bottom: 0.25rem;
-    color: var(--color-text);
-    font-size: var(--font-size-small);
-}
-
 .top-next__title {
     margin-bottom: 1rem;
-    font-size: var(--top-font-size-hero);
+    color: var(--color-page-title);
+    font-size: var(--font-size-page-title);
 }
 
 .top-next__text {
@@ -423,8 +417,8 @@ main.top-page {
 
 /* ボタン（会員登録・ログイン・次にやること） */
 .top-button {
-    padding: 0.75rem 1.5rem;
-    border-radius: 999px;
+    padding: var(--button-padding);
+    border-radius: var(--radius-button);
     font-weight: 700;
     line-height: 1.5;
     white-space: nowrap;
@@ -521,7 +515,6 @@ main.top-page {
 }
 
 .top-hub__item {
-    padding: 0.75rem 0;
     border-bottom: 1px solid var(--top-color-rule);
 }
 
@@ -532,7 +525,8 @@ main.top-page {
 .top-hub__link {
     position: relative;
     display: block;
-    padding-right: 1.5rem;
+    /* 行の上下の余白をリンクの中に持たせて、行のどこを押しても移動できるようにする */
+    padding: 0.75rem 1.5rem 0.75rem 0;
     color: var(--color-text);
     font-weight: 700;
     text-decoration: none;
@@ -541,7 +535,7 @@ main.top-page {
 .top-hub__link::after {
     content: "→";
     position: absolute;
-    top: 0;
+    top: 0.75rem;
     right: 0;
     color: var(--top-color-accent);
 }
@@ -567,29 +561,28 @@ main.top-page {
 
 .top-hub__note {
     display: block;
-    margin-top: 0.25rem;
+    margin-top: -0.5rem;
+    padding-bottom: 0.75rem;
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
     line-height: 1.6;
 }
 
-/* 画面が狭いとき（タブレット・スマホ）は1列にする。順番はメニュー → 本文 → 今の流行 */
+/* 画面が狭いとき（タブレット・スマホ）は1列にする。順番はメニュー → 本文 */
 @media (max-width: 991.98px) {
     .top-page__grid {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
             "menu"
-            "body"
-            "trend";
+            "body";
         gap: 2rem;
     }
 
-    /* ログイン後は「次にやること」を先に見せたいので、本文 → メニュー → 今の流行 の順にする */
+    /* ログイン後は「次にやること」を先に見せたいので、本文 → メニュー の順にする */
     .top-page__grid.is-member {
         grid-template-areas:
             "body"
-            "menu"
-            "trend";
+            "menu";
     }
 
     .top-trend {
@@ -623,8 +616,7 @@ main.top-page {
         padding: 2rem 1.5rem 2.75rem;
     }
 
-    .top-hero__title,
-    .top-next__title {
+    .top-hero__title {
         font-size: 1.75rem;
     }
 }

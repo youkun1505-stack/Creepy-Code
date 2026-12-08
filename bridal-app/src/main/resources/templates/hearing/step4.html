@@ -14,8 +14,7 @@
 
         <h1 class="hearing-title">気になることはある？</h1>
         <p class="hearing-lead">
-            当てはまるものを、いくつでも選んでください。1つも選ばずに次へ進んでも大丈夫です。<br>
-            選んだものは、このあとの AI との相談で参考にします。
+            いくつでも選んでください。1つも選ばずに次へ進んでも大丈夫です。
         </p>
 
         <!-- data-tag-form：選んだタグに関係のありそうなタグへ「おすすめ」の印を付ける（hearing.js）。
@@ -64,8 +63,11 @@
             <!-- おすすめの印が付いたときだけ出す説明（hearing.js） -->
             <!-- role="status"：印が付いたことを、読み上げ機器にも伝える -->
             <p class="hearing-tags__hint" role="status" hidden data-tag-hint>
-                選んだものに関係がありそうなタグに「おすすめ」を付けています。当てはまれば選んでください。
+                関係がありそうなものに「おすすめ」を付けました。
             </p>
+
+            <!-- 選んだ数（hearing.js）。1つも選んでいないときは空にする（読み上げに伝わるよう、隠さずに中身だけ変える） -->
+            <p class="hearing-tags__count" aria-live="polite" data-tag-count></p>
 
             <div class="hearing-actions">
                 <a class="btn hearing-button hearing-button--secondary" th:href="@{/hearing/step3/budget}">戻る</a>

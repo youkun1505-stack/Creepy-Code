@@ -17,15 +17,14 @@
             </p>
         </div>
         <p class="plan-lead">
-            AIが、かんたん質問の答えとAIへの相談の内容から作った、結婚式のたたき台です。<br>
-            これをもとに、担当プランナーと一緒に、くわしいプランを決めていきます。
+            AIが作った、結婚式のたたき台です。担当プランナーと一緒に仕上げます。
         </p>
 
         <!-- STEP をやり直して、プランの元になった回答より新しい回答があるとき -->
         <div class="plan-notice plan-notice--changed" th:if="${plan.answersChanged()}" role="status">
             <p class="plan-notice__text">回答が変わっています。プランを作り直しますか？</p>
             <p class="plan-notice__text plan-notice__sub">作り直すまでは、いまのプランのままです。</p>
-            <a class="btn plan-button plan-button--primary" th:href="@{/plan/generating}">作り直す</a>
+            <a class="btn plan-button plan-button--secondary" th:href="@{/plan/generating}">作り直す</a>
         </div>
 
         <!-- 保存されたプランを読めなかったとき -->
@@ -39,8 +38,18 @@
             <!-- 左：プランの大枠（11項目） -->
             <section class="plan-draft" aria-labelledby="planDraftTitle">
                 <h2 class="plan-section-title" id="planDraftTitle">プランの大枠</h2>
+                <!-- 目次：11項目へ飛べるようにする（縦に長いため） -->
+                <nav class="plan-toc" aria-label="プランの大枠の目次">
+                    <ol class="plan-toc__list">
+                        <li th:each="item : ${plan.items()}">
+                            <a class="plan-toc__link" th:attr="href=${'#planItem-' + item.key()}"
+                               th:text="${item.label()}">コンセプト</a>
+                        </li>
+                    </ol>
+                </nav>
                 <ol class="plan-draft__list">
                     <li class="plan-draft__item" th:each="item : ${plan.items()}"
+                        th:id="${'planItem-' + item.key()}"
                         th:attr="data-plan-item=${item.key()}">
                         <h3 class="plan-draft__label" th:text="${item.label()}">コンセプト</h3>
                         <p class="plan-draft__proposal" th:text="${item.proposal()}">提案</p>
@@ -50,6 +59,7 @@
                         </p>
                     </li>
                 </ol>
+                <p class="plan-toc__back"><a href="#planDraftTitle">目次に戻る</a></p>
             </section>
 
             <!-- 右：価値観の要点（プランナーへの申し送りにも使う） -->

@@ -10,8 +10,9 @@
     <main layout:fragment="content" class="container top-page">
         <div class="top-page__grid" th:classappend="${loggedIn} ? 'is-member'">
 
-            <!-- 左：今の流行（中身は検討中のため、いまは枠だけ） -->
-            <aside class="top-trend" id="trend" aria-labelledby="trendTitle">
+            <!-- 今の流行：中身ができるまで出さない（Issue #36）。中身を入れるときは hidden を外し、
+                 top.css の .top-page__grid の並び（grid-template-columns・grid-template-areas に trend）も戻す -->
+            <aside class="top-trend" id="trend" aria-labelledby="trendTitle" hidden>
                 <h2 class="top-trend__title" id="trendTitle">今の流行</h2>
                 <p class="top-trend__note">準備中です。もうしばらくお待ちください。</p>
                 <ul class="top-trend__list">
@@ -32,8 +33,7 @@
                     <p class="top-hero__eyebrow">結婚式の準備をはじめるふたりへ</p>
                     <h1 class="top-hero__title" id="heroTitle">何から決めればいいか、<br>ここで整理できます</h1>
                     <!-- 和文は改行がそのまま空白になるため、1段落を1行で書いている -->
-                    <p class="top-hero__lead">いくつかの質問に答えると、AIがふたりの希望をまとめて、結婚式プランのたたき台をつくります。</p>
-                    <p class="top-hero__lead">たたき台をもとに、プランナーとアプリの中で相談できます。費用の目安はプランを変えるたびにその場で変わるため、予算と見比べながら決められるのが特長です。</p>
+                    <p class="top-hero__lead">質問に答えるだけで、AIが結婚式プランのたたき台をつくります。</p>
                     <div class="top-hero__rings" aria-hidden="true"></div>
                 </section>
 
@@ -44,28 +44,28 @@
                             <span class="top-flow__number" aria-hidden="true">1</span>
                             <div>
                                 <h3 class="top-flow__step-title">かんたんな質問に答える</h3>
-                                <p class="top-flow__text">「どんな式にしたい？」から始まり、雰囲気・人数・予算などを答えていきます。言葉にしにくい好みは、写真を選ぶだけで大丈夫です。</p>
+                                <p class="top-flow__text">好みは、写真を選ぶだけでも伝えられます。</p>
                             </div>
                         </li>
                         <li class="top-flow__step">
                             <span class="top-flow__number" aria-hidden="true">2</span>
                             <div>
                                 <h3 class="top-flow__step-title">AIがたたき台をつくる</h3>
-                                <p class="top-flow__text">AIが追加でいくつか質問し、ふたりが大事にしたいことを整理したうえで、プランのたたき台をつくります。AIへの相談は、ログインしたらいつでもできます。</p>
+                                <p class="top-flow__text">大事にしたいことを整理して、プランの形にします。</p>
                             </div>
                         </li>
                         <li class="top-flow__step">
                             <span class="top-flow__number" aria-hidden="true">3</span>
                             <div>
                                 <h3 class="top-flow__step-title">プランナーに相談する</h3>
-                                <p class="top-flow__text">たたき台と「大事にしたいこと」「削ってもいいこと」がプランナーに届くので、一から説明し直す必要はありません。担当が決まったら、チャットで相談できます。</p>
+                                <p class="top-flow__text">たたき台が届くので、一から説明し直さずに済みます。</p>
                             </div>
                         </li>
                         <li class="top-flow__step">
                             <span class="top-flow__number" aria-hidden="true">4</span>
                             <div>
                                 <h3 class="top-flow__step-title">内容に合意する</h3>
-                                <p class="top-flow__text">チャットで調整を重ね、納得できた内容でプランを確定します。</p>
+                                <p class="top-flow__text">チャットで調整して、プランを確定します。</p>
                             </div>
                         </li>
                     </ol>
@@ -79,7 +79,6 @@
                 <p class="top-notice" role="status" th:if="${flashMessage}" th:text="${flashMessage}">会員登録が完了しました。まずはかんたんな質問からはじめましょう。</p>
                 <section class="top-next" aria-labelledby="nextTitle">
                     <p class="top-hero__eyebrow" th:text="${greeting}">おかえりなさい</p>
-                    <p class="top-next__label">次にやること</p>
                     <h1 class="top-next__title" id="nextTitle" th:text="${nextAction.title()}">次にやること</h1>
                     <p class="top-next__text" th:text="${nextAction.text()}">説明</p>
                     <a class="btn top-button top-button--primary" th:href="@{${nextAction.url()}}"
@@ -91,7 +90,7 @@
                            th:text="${nextAction.secondaryLabel()}">作り直す</a>
                     </div>
                     <!-- TODO: 画面番号と URL の対応表が決まったら、P-10 の URL も Controller の定数（URL_DEEPDIVE）を Model で渡して使う形にそろえる（しょたこん） -->
-                    <p class="top-next__ai">迷ったときは、<a class="top-next__ai-link" th:href="@{/hearing/deepdive}">AIに相談する</a>こともできます。かんたん質問の途中でも使えます。</p>
+                    <p class="top-next__ai">迷ったら<a class="top-next__ai-link" th:href="@{/hearing/deepdive}">AIに相談する</a>こともできます。</p>
                     <div class="top-hero__rings" aria-hidden="true"></div>
                 </section>
 
@@ -123,7 +122,6 @@
                 <ul class="top-menu__links">
                     <li><a class="top-menu__link" href="#about">このサービスについて</a></li>
                     <li><a class="top-menu__link" href="#flow">ご利用の流れ</a></li>
-                    <li><a class="top-menu__link" href="#trend">今の流行</a></li>
                 </ul>
             </nav>
 

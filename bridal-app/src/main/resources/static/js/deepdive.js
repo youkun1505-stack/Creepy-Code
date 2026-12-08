@@ -58,11 +58,24 @@
         }
         item.append(bubble);
         log.append(item);
+        return item;
     }
 
-    // 一覧の一番下（新しい発言）が見えるように、一覧をスクロールする
-    function scrollToLatest() {
-        log.scrollTop = log.scrollHeight;
+    // スマホの幅（common.css の P-10 のスマホの指定と同じ境目）
+    const narrowScreen = window.matchMedia('(max-width: 575.98px)');
+
+    // 新しい発言が見えるようにする。
+    // 広い画面：一覧の中をスクロールして、一番下を見せる。
+    // スマホ：一覧は中でスクロールしない（ページ全体で1本）ので、ページを動かして返事の頭を見せる。
+    //         読み込んだ直後（reply が無いとき）は、AI の利用の説明が見えるよう、ページは動かさない
+    function scrollToLatest(reply) {
+        if (!narrowScreen.matches) {
+            log.scrollTop = log.scrollHeight;
+            return;
+        }
+        if (reply) {
+            reply.scrollIntoView({ block: 'start' });
+        }
     }
 
     function hideGuide() {
@@ -172,7 +185,7 @@
                 addBubble('USER', shown);
                 // 保存できなかったときは、返事の吹き出しに案内を添える（入力欄の扱いは成功時と同じ）
                 const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
-                addBubble('AI', result.reply, notice);
+                const reply = addBubble('AI', result.reply, notice);
                 hideGuide();
                 // 返事を待つあいだに利用者が書き換えていたら、その文は消さない
                 if (input.value === content) {
@@ -183,7 +196,7 @@
                 if (file && selectedFile() === file) {
                     clearFile();
                 }
-                scrollToLatest();
+                scrollToLatest(reply);
             } else if (response.status === 502 && result && result.giveUp === true) {
                 // 何度も失敗したときは、やり直しではなくプランナーへの依頼を案内する
                 showError(GIVE_UP_ERROR, false);

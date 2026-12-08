@@ -15,7 +15,6 @@
         <p class="hearing-substep">日程と予算 1/2</p>
         <h1 class="hearing-title">いつごろ結婚式をしたい？</h1>
         <p class="hearing-lead">
-            決まっていれば、希望の日付を選んでください。<br>
             まだ決まっていなくても大丈夫です。「まだ決まっていない」にチェックして、次へ進めます。
         </p>
 
@@ -44,14 +43,18 @@
                 <!-- 入力欄ごとの説明（知らない人が多いと思われること）。数字には出典を付ける -->
                 <aside class="hearing-note" aria-labelledby="dateNoteTitle">
                     <h2 class="hearing-note__title" id="dateNoteTitle">知っておくと安心なこと</h2>
-                    <ul class="hearing-note__list">
-                        <li>結婚式の会場探しを始めるのは、平均で式の約10.1か月前です。</li>
-                        <li>人気の会場は、春・秋や連休を中心に早く埋まりやすいといわれています。いまの時点の希望で大丈夫です。</li>
-                    </ul>
-                    <p class="hearing-note__source">
-                        出典：ゼクシィ「準備スタート時期にありがち【結婚式のお悩み相談Q&amp;A】」（2025年10月時点。
-                        平均はゼクシィ結婚トレンド調査2024）
-                    </p>
+                    <p class="hearing-note__lead">会場探しを始めるのは、平均で式の約10.1か月前です。</p>
+                    <!-- くわしい話と出典は、開いたときだけ出す（画面デザインの決まり 4章） -->
+                    <details class="hearing-note__more">
+                        <summary class="hearing-note__summary">くわしく</summary>
+                        <ul class="hearing-note__list">
+                            <li>人気の会場は、春・秋や連休を中心に早く埋まりやすいといわれています。いまの時点の希望で大丈夫です。</li>
+                        </ul>
+                        <p class="hearing-note__source">
+                            出典：ゼクシィ「準備スタート時期にありがち【結婚式のお悩み相談Q&amp;A】」（2025年10月時点。
+                            平均はゼクシィ結婚トレンド調査2024）
+                        </p>
+                    </details>
                 </aside>
             </div>
 

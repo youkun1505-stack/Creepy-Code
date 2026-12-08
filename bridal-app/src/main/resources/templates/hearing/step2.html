@@ -17,7 +17,7 @@
         <h1 class="hearing-title">好きな雰囲気は？</h1>
         <!-- STEP2 は直感で選ぶ欄なので、説明は軽く -->
         <p class="hearing-lead">
-            直感で「好き」「ちがう」を選んでください。<br>
+            直感で選んでください。<br>
             会場や予算に合うかは、あとで合わせられます。
         </p>
 
@@ -63,6 +63,7 @@
             <!-- 2回目：好きなテイストの掘り下げ。JS が動くときは、1回目で「好き」を選んだテイストの組だけを出す -->
             <section class="hearing-visual__round" aria-labelledby="visualRound2Title">
                 <h2 class="hearing-visual__round-title" id="visualRound2Title">2回目：好きな雰囲気を掘り下げる</h2>
+                <!-- JS が動かないときだけ見える説明（選ばずに進める、は消さない文） -->
                 <p class="hearing-visual__round-lead">それぞれ、好きなものに印を付けてください（どちらも・どちらも付けなくても大丈夫です）。</p>
                 <ol class="hearing-visual__pairs">
                     <li class="hearing-visual__pair" th:each="question : ${visualQuestions}"
@@ -102,8 +103,6 @@
                     </li>
                 </ol>
             </section>
-
-            <p class="hearing-visual__hint" data-visual-controls hidden>キーボードの ← → でも選べます。</p>
 
             <div class="hearing-actions">
                 <a class="btn hearing-button hearing-button--secondary" th:href="@{/hearing/step1}">STEP1 に戻る</a>

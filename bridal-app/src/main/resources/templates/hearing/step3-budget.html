@@ -15,7 +15,6 @@
         <p class="hearing-substep">日程と予算 2/2</p>
         <h1 class="hearing-title">予算はどれくらい？</h1>
         <p class="hearing-lead">
-            結婚式全体（挙式と披露宴）にかけたい金額を、万円単位で入れてください。<br>
             まだ決まっていなくても大丈夫です。「まだ決まっていない」にチェックして、次へ進めます。
         </p>
 
@@ -50,16 +49,20 @@
                 <!-- 入力欄ごとの説明（知らない人が多いと思われること）。数字には出典を付ける -->
                 <aside class="hearing-note" aria-labelledby="budgetNoteTitle">
                     <h2 class="hearing-note__title" id="budgetNoteTitle">知っておくと安心なこと</h2>
-                    <ul class="hearing-note__list">
-                        <li>挙式と披露宴をした人の費用の総額は、平均で約299万円でした。</li>
-                        <li>ご祝儀の総額は平均で約187万円、ふたりの自己負担は平均で約159万円でした
-                            （数字ごとに答えた人がちがうので、総額からご祝儀を引いても自己負担にはなりません）。</li>
-                        <li>ここでは、ご祝儀を引く前の「全体の金額」で考えてください。</li>
-                    </ul>
-                    <p class="hearing-note__source">
-                        出典：リクルートブライダル総研「結婚マーケット調査2025」トレンド編（2026年1月22日発表。
-                        2024年4月〜2025年3月に挙式・披露宴などをした人の平均）
-                    </p>
+                    <p class="hearing-note__lead">挙式と披露宴の総額は、平均で約299万円です。</p>
+                    <!-- 誤入力を防ぐ文なので、閉じた中に入れずに出しておく（画面デザインの決まり 4章の「消さない文」） -->
+                    <p class="hearing-note__lead">ここでは、ご祝儀を引く前の「全体の金額」で考えてください。</p>
+                    <details class="hearing-note__more">
+                        <summary class="hearing-note__summary">くわしく</summary>
+                        <ul class="hearing-note__list">
+                            <li>ご祝儀の総額は平均で約187万円、ふたりの自己負担は平均で約159万円でした
+                                （数字ごとに答えた人がちがうので、総額からご祝儀を引いても自己負担にはなりません）。</li>
+                        </ul>
+                        <p class="hearing-note__source">
+                            出典：リクルートブライダル総研「結婚マーケット調査2025」トレンド編（2026年1月22日発表。
+                            2024年4月〜2025年3月に挙式・披露宴などをした人の平均）
+                        </p>
+                    </details>
                 </aside>
             </div>
 

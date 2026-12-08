@@ -20,7 +20,7 @@
     --auth-focus-ring-error: 0 0 0 0.25rem rgba(176, 42, 55, 0.2);
     --auth-shadow-card: 0 0.5rem 1.5rem rgba(138, 90, 101, 0.08);
     --auth-font-size-heading: 1.5rem;
-    --auth-font-size-title: 2rem;
+    --auth-font-size-title: var(--font-size-page-title);
     --auth-font-size-item-title: 1.0625rem;
     --auth-form-width: 30rem;
     --auth-radius: 1rem;
@@ -185,7 +185,7 @@ main.auth-page {
 
 .auth-flow__state {
     padding: 0 0.625rem;
-    border-radius: 999px;
+    border-radius: var(--radius-button);
     background-color: var(--auth-color-accent);
     color: var(--auth-color-surface);
     font-size: var(--font-size-small);
@@ -235,6 +235,7 @@ main.auth-page {
 
 .auth-card__title {
     margin-bottom: 0.5rem;
+    color: var(--color-page-title);
     font-size: var(--auth-font-size-title);
 }
 
@@ -362,7 +363,7 @@ main.auth-page {
     margin-top: 2rem;
     padding: 0.875rem 1.5rem;
     border: 1px solid var(--auth-color-accent);
-    border-radius: 999px;
+    border-radius: var(--radius-button);
     background-color: var(--auth-color-accent);
     color: var(--auth-color-surface);
     font-weight: 700;
