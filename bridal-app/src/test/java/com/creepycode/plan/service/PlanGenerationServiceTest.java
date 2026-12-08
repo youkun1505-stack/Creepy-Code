@@ -47,6 +47,7 @@ class PlanGenerationServiceTest {
     private final PlanRepository planRepository = mock(PlanRepository.class);
     private final PlanMaterialService materialService = mock(PlanMaterialService.class);
     private final PlanDraftAiService draftAiService = mock(PlanDraftAiService.class);
+    private final ConversationLogService conversationLogService = mock(ConversationLogService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlanDraftJson draftJson = new PlanDraftJson(objectMapper);
 
@@ -60,7 +61,7 @@ class PlanGenerationServiceTest {
     @BeforeEach
     void setUp() {
         service = new PlanGenerationService(answerRepository, planRepository, materialService, draftAiService,
-                draftJson);
+                draftJson, conversationLogService);
         when(materialService.build(eq(USER_ID), any())).thenReturn(material);
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         // 保存したときの状態を記録し、新しい行には番号を振る（DB の自動採番の代わり）
@@ -122,6 +123,7 @@ class PlanGenerationServiceTest {
         assertThat(draftJson.readDraft(plan.getAiDraft()).items()).hasSize(PlanItem.values().length);
         assertThat(draftJson.readValues(plan.getValueSummary()).important()).isNotEmpty();
         verify(materialService).build(USER_ID, answer);
+        verify(conversationLogService).record(eq(USER_ID), eq(NEW_PLAN_ID), eq(material), any(), any());
     }
 
     @Test

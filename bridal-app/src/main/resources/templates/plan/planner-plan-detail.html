@@ -43,6 +43,28 @@
             </dl>
         </section>
 
+        <!-- 類似事例（匿名化）。個人名は出さない -->
+        <section class="plan-similar" aria-labelledby="planSimilarTitle">
+            <h2 class="plan-section-title" id="planSimilarTitle">類似事例</h2>
+            <p class="plan-similar__empty" th:if="${#lists.isEmpty(detail.similarCases())}">類似する過去事例は見つかりませんでした</p>
+            <ol class="plan-similar__list" th:unless="${#lists.isEmpty(detail.similarCases())}">
+                <li class="plan-similar__item" th:each="case : ${detail.similarCases()}">
+                    <p class="plan-similar__score" th:text="${case.score()} + '点'">70点</p>
+                    <p class="plan-similar__summary">
+                        <span th:text="${case.archetype()}">理想のカップル像</span>
+                        ／
+                        <span th:text="${case.budgetText()}">予算</span>
+                    </p>
+                    <ul class="plan-similar__points">
+                        <li th:each="point : ${case.matchingPoints()}" th:text="${point}">一致項目</li>
+                    </ul>
+                    <ul class="plan-similar__conversation" th:unless="${#lists.isEmpty(case.conversationPoints())}">
+                        <li th:each="point : ${case.conversationPoints()}" th:text="${point}">会話の要点</li>
+                    </ul>
+                </li>
+            </ol>
+        </section>
+
         <!-- お客様と AI の会話（読むだけ・古い順・全件）。本文は文字として出す（th:utext は使わない） -->
         <section class="plan-history" aria-labelledby="planHistoryTitle">
             <h2 class="plan-section-title" id="planHistoryTitle">お客様と AI の会話</h2>

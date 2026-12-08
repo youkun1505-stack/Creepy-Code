@@ -1,5 +1,6 @@
 package com.creepycode.plan.service;
 
+import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Objects;
@@ -33,17 +34,20 @@ public class PlanGenerationService {
     private final PlanMaterialService materialService;
     private final PlanDraftAiService draftAiService;
     private final PlanDraftJson draftJson;
+    private final ConversationLogService conversationLogService;
 
     // いまプランを作っている顧客（USER_ID）。アプリ1つの中で、同じ顧客の生成が重ならないようにする
     private final Map<Long, Boolean> running = new ConcurrentHashMap<>();
 
     public PlanGenerationService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository,
-            PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson) {
+            PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson,
+            ConversationLogService conversationLogService) {
         this.answerRepository = answerRepository;
         this.planRepository = planRepository;
         this.materialService = materialService;
         this.draftAiService = draftAiService;
         this.draftJson = draftJson;
+        this.conversationLogService = conversationLogService;
     }
 
     /** プランを作れる（STEP4 まで答えている＝いちばん新しい回答の UNDECIDED_TAGS が NULL でない）かを返す。 */
@@ -124,7 +128,13 @@ public class PlanGenerationService {
         plan.setValueSummary(draftJson.toValuesJson(parsed.values()));
         plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         plan.setUpdatedAt(LocalDateTime.now());
-        planRepository.save(plan);
+        Plan saved = planRepository.save(plan);
+        try {
+            conversationLogService.record(userId, saved.getPlanId(), material, parsed.draft(), parsed.values());
+        } catch (UncheckedIOException e) {
+            LOGGER.error("会話履歴の md を書けませんでした（userId={}, planId={}）",
+                    userId, saved.getPlanId(), e);
+        }
         return PlanGenerationResult.GENERATED;
     }
 

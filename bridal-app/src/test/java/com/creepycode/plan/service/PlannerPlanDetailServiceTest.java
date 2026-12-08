@@ -54,6 +54,9 @@ class PlannerPlanDetailServiceTest {
     @Mock
     private AiChatService aiChatService;
 
+    @Mock
+    private SimilarCaseService similarCaseService;
+
     @InjectMocks
     private PlannerPlanDetailService service;
 

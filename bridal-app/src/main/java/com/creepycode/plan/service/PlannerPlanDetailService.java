@@ -30,13 +30,15 @@ public class PlannerPlanDetailService {
     private final UserRepository userRepository;
     private final MyPlanService myPlanService;
     private final AiChatService aiChatService;
+    private final SimilarCaseService similarCaseService;
 
     public PlannerPlanDetailService(PlanRepository planRepository, UserRepository userRepository,
-            MyPlanService myPlanService, AiChatService aiChatService) {
+            MyPlanService myPlanService, AiChatService aiChatService, SimilarCaseService similarCaseService) {
         this.planRepository = planRepository;
         this.userRepository = userRepository;
         this.myPlanService = myPlanService;
         this.aiChatService = aiChatService;
+        this.similarCaseService = similarCaseService;
     }
 
     /**
@@ -49,7 +51,7 @@ public class PlannerPlanDetailService {
         Plan plan = findAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(),
                 plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
-                chatMessages(plan.getUserId()));
+                chatMessages(plan.getUserId()), similarCaseService.findCases(plan.getUserId(), plan.getPlanId()));
     }
 
     /** お客様と AI の会話を、古い順・全件で返す。発言者の表示名は「お客様」「AI」。 */
