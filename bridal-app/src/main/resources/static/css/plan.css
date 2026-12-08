@@ -493,3 +493,28 @@ main.plan-page {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* 類似事例（匿名化して表示） */
+.plan-similar {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: 0.5rem;
+}
+
+.plan-similar__empty {
+    color: var(--color-text-sub);
+}
+
+.plan-similar__item {
+    margin-bottom: 0.75rem;
+}
+
+.plan-similar__score {
+    margin: 0;
+    font-weight: 700;
+}
+
+.plan-similar__summary {
+    margin: 0.25rem 0;
+}

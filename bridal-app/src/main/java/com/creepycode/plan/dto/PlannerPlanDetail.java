@@ -13,17 +13,25 @@ import com.creepycode.hearing.dto.HearingAnswerItemView;
  * 回答の変更の印（answersChanged）は、プランナーの画面では使わない。
  */
 public record PlannerPlanDetail(Long planId, String customerName, String statusLabel, LocalDateTime updatedAt,
-        MyPlanView draft, List<HearingAnswerItemView> answerItems, List<PlannerChatMessageView> messages) {
+        MyPlanView draft, List<HearingAnswerItemView> answerItems, List<PlannerChatMessageView> messages,
+        List<SimilarCaseView> similarCases) {
+
+    /** 会話履歴と類似事例を含まない既存の形。 */
+    public PlannerPlanDetail(Long planId, String customerName, String statusLabel, LocalDateTime updatedAt,
+            MyPlanView draft, List<HearingAnswerItemView> answerItems, List<PlannerChatMessageView> messages) {
+        this(planId, customerName, statusLabel, updatedAt, draft, answerItems, messages, List.of());
+    }
 
     /** 会話を含まない形（会話の欄が空のときと同じ）。 */
     public PlannerPlanDetail(Long planId, String customerName, String statusLabel, LocalDateTime updatedAt,
             MyPlanView draft, List<HearingAnswerItemView> answerItems) {
-        this(planId, customerName, statusLabel, updatedAt, draft, answerItems, List.of());
+        this(planId, customerName, statusLabel, updatedAt, draft, answerItems, List.of(), List.of());
     }
 
     /** null は空の一覧にそろえる（画面で一覧の有無だけを見ればよいようにする）。 */
     public PlannerPlanDetail {
         answerItems = answerItems == null ? List.of() : List.copyOf(answerItems);
         messages = messages == null ? List.of() : List.copyOf(messages);
+        similarCases = similarCases == null ? List.of() : List.copyOf(similarCases);
     }
 }
