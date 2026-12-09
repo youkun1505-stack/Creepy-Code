@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.creepycode.admin.dto.AdminPlannerDetail;
 import com.creepycode.admin.dto.AssigningPlanRow;
 import com.creepycode.admin.dto.PlanAssignDetail;
 import com.creepycode.admin.dto.PlannerOption;
@@ -58,6 +60,7 @@ class AdminAccessControlTest {
     private static final String PLANNERS = "/admin/planners";
     private static final String LIST = "/admin/plans/assigning";
     private static final String ASSIGN = "/admin/plans/1/assign";
+    private static final String PLANNER_DETAIL = "/admin/planners/2";
     private static final long PLAN_ID = 1L;
     private static final long PLANNER_ID = 2L;
 
@@ -85,6 +88,8 @@ class AdminAccessControlTest {
         // 管理者が使えたことを画面の表示で確かめられるよう、それぞれの Service に中身を返しておく
         when(adminPlannerService.findOverview())
                 .thenReturn(new PlannerOverview(AdminPlannerService.STATUS_COLUMNS, List.of(), 0L));
+        when(adminPlannerService.findDetail(PLANNER_ID)).thenReturn(Optional.of(new AdminPlannerDetail(
+                "テスト プランナー", AdminPlannerService.STATUS_COLUMNS, Map.of(), List.of())));
         when(adminPlanAssignService.findAssigningPlans()).thenReturn(List.of(
                 new AssigningPlanRow(PLAN_ID, LocalDateTime.of(2026, 11, 30, 9, 0))));
         when(adminPlanAssignService.findDetail(PLAN_ID)).thenReturn(Optional.of(
@@ -159,6 +164,32 @@ class AdminAccessControlTest {
         verify(adminPlanAssignService).findAssigningPlans();
         verify(adminPlanAssignService).findDetail(PLAN_ID);
         verify(adminPlanAssignService).assign(PLAN_ID, PLANNER_ID);
+    }
+
+    @Test
+    void プランナー詳細_planners_id_は_未ログインならログイン画面へ送り_Serviceは呼ばれない() throws Exception {
+        mockMvc.perform(get(PLANNER_DETAIL))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+
+        verifyNoInteractions(adminPlannerService);
+    }
+
+    @Test
+    void プランナー詳細_planners_id_は_顧客とプランナーは403になり_Serviceは呼ばれない() throws Exception {
+        mockMvc.perform(get(PLANNER_DETAIL).with(user(CUSTOMER))).andExpect(status().isForbidden());
+        mockMvc.perform(get(PLANNER_DETAIL).with(user(PLANNER))).andExpect(status().isForbidden());
+
+        verify(adminPlannerService, never()).findDetail(anyLong());
+    }
+
+    @Test
+    void プランナー詳細_planners_id_は_管理者なら開ける() throws Exception {
+        mockMvc.perform(get(PLANNER_DETAIL).with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/planner-detail"));
+
+        verify(adminPlannerService).findDetail(PLANNER_ID);
     }
 
     @Test

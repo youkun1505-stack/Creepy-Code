@@ -850,3 +850,84 @@
     color: var(--color-main-dark);
     font-weight: 700;
 }
+
+/* F-2 P-23 プランナー詳細 */
+/* プランナーの詳細（F-2・管理者用）。読むだけの画面。色は common.css の変数だけを使う */
+.admin-planner-detail__section {
+    margin: 0 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    min-width: 0;
+}
+
+.admin-planner-detail__heading {
+    margin: 0 0 0.75rem;
+    padding: 0 0 0.5rem;
+    border-bottom: 2px solid var(--color-main-dark);
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-planner-detail__list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1.5rem;
+    margin: 0;
+    font-size: var(--font-size-small);
+    min-width: 0;
+}
+
+.admin-planner-detail__list dt {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-planner-detail__list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 状態ごとの件数の行。dt と dd を、基本情報の2列の格子にそのまま並べる */
+.admin-planner-detail__count {
+    display: contents;
+}
+
+.admin-planner-detail__empty {
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-planner-detail__scroll {
+    overflow-x: auto;
+}
+
+.admin-planner-detail__caption {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: left;
+}
+
+.admin-planner-detail__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-planner-detail__table th,
+.admin-planner-detail__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-planner-detail__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
