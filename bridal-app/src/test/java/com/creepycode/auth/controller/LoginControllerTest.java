@@ -274,4 +274,51 @@ class LoginControllerTest {
         verify(loginService, never()).authenticate("administrator@example.com", "admin");
         verify(loginService, never()).startSession(any(), any(), any());
     }
+
+    @Test
+    void 有効時のプランナーデモは_テスト用プランナーとしてプランナー画面へ進める() throws Exception {
+        LoginUser planner = new LoginUser(2L, "planner@example.com", "hash", "テスト プランナー", UserRole.PLANNER);
+        when(userDetailsService.loadUserByUsername("planner@example.com")).thenReturn(planner);
+
+        mockMvc.perform(get("/auth/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("プランナーでログイン（デモ）")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/auth/login/demo-planner")));
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(redirectedUrl("/planner/dashboard"));
+
+        verify(userDetailsService).loadUserByUsername("planner@example.com");
+        verify(loginService).startSession(eq(planner), any(), any());
+    }
+
+    @Test
+    void プランナーデモは_利用者がいない_プランナーでない_使えない状態のときはログインさせない() throws Exception {
+        when(userDetailsService.loadUserByUsername("planner@example.com"))
+                .thenThrow(new UsernameNotFoundException("missing"))
+                .thenReturn(new LoginUser(3L, "planner@example.com", "hash", "顧客", UserRole.CUSTOMER));
+
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
+
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void プランナーデモは_ログイン中とCSRFなしのPOSTを拒否する() throws Exception {
+        LoginUser current = new LoginUser(1L, "customer@example.com", null, "ログイン中", UserRole.CUSTOMER);
+
+        mockMvc.perform(post("/auth/login/demo-planner").with(user(current)).with(csrf()))
+                .andExpect(redirectedUrl("/"));
+        mockMvc.perform(post("/auth/login/demo-planner"))
+                .andExpect(status().isForbidden());
+
+        verify(userDetailsService, never()).loadUserByUsername(anyString());
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
 }
