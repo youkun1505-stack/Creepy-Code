@@ -850,3 +850,45 @@
     color: var(--color-main-dark);
     font-weight: 700;
 }
+
+/* F-3 P-19 会員のプラン一覧 */
+.admin-member-plans__scroll {
+    overflow-x: auto;
+}
+
+.admin-member-plans__caption {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: left;
+    caption-side: top;
+}
+
+.admin-member-plans__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-member-plans__table th,
+.admin-member-plans__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-member-plans__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-member-plans__visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
