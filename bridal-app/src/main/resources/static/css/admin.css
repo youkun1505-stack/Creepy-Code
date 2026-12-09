@@ -1033,3 +1033,91 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
 }
+
+/* F-5 P-24 使われているプラン */
+.admin-price__usage {
+    white-space: nowrap;
+    font-size: var(--font-size-small);
+}
+
+.admin-price__usage-link {
+    margin-left: 0.5rem;
+    color: var(--color-main-dark);
+    text-decoration: underline;
+}
+
+.admin-price-usage__base {
+    margin: 0 0 1rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__base dt {
+    display: inline;
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-price-usage__base dd {
+    display: inline;
+    margin: 0 0 0 0.5rem;
+}
+
+.admin-price-usage__note,
+.admin-price-usage__empty {
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__scroll {
+    overflow-x: auto;
+}
+
+.admin-price-usage__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__caption {
+    text-align: left;
+    color: var(--color-text-sub);
+    padding-bottom: 0.5rem;
+}
+
+.admin-price-usage__table th,
+.admin-price-usage__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-price-usage__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+/* 基本価格と違う行は、背景と「差あり」の印で分かるようにする */
+.admin-price-usage__row--changed {
+    background-color: var(--color-background-sub);
+}
+
+.admin-price-usage__diff--changed {
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.admin-price-usage__flag {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: 4px;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__link {
+    color: var(--color-main-dark);
+    text-decoration: underline;
+}

@@ -35,6 +35,7 @@
                         <th scope="col">基本価格</th>
                         <th scope="col">固定／変動</th>
                         <th scope="col">説明</th>
+                        <th scope="col">使っているプラン</th>
                         <th scope="col">操作</th>
                     </tr>
                 </thead>
@@ -45,6 +46,11 @@
                         <td class="admin-price__num"><span th:text="${#numbers.formatInteger(price.basePrice, 1, 'COMMA')}">0</span> 円</td>
                         <td th:text="${price.feeType}">固定</td>
                         <td class="admin-price__desc" th:text="${price.description}">説明</td>
+                        <!-- 使っているプランの件数（同じプランは1件）と、その一覧（/admin/prices/{id}/plans）へのリンク -->
+                        <td class="admin-price__usage">
+                            <span th:text="${price.usedPlanCount} + ' 件'">0 件</span>
+                            <a class="admin-price__usage-link" th:href="@{/admin/prices/{id}/plans(id=${price.itemId})}">使っているプランを見る</a>
+                        </td>
                         <td class="admin-price__ops">
                             <a class="admin-price__edit" th:href="@{/admin/prices/{id}/edit(id=${price.itemId})}">変更</a>
                             <!-- 削除は POST で送る（CSRF の値は th:action が自動で付ける）。誤操作を避けるため確認を出す -->

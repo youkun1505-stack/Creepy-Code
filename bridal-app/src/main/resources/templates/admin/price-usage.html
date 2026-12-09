@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>使っているプラン（料金ダッシュボード）</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 料金アイテムを使っているプランの一覧（P-24）。AdminPriceController の showUsage から開く。読むだけで、ここからは変更しない -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <a th:href="@{/admin/prices}">料金ダッシュボード</a>
+            <span aria-current="page">使っているプラン</span>
+        </nav>
+
+        <h1 class="admin-title">使っているプラン</h1>
+        <p class="admin-lead" th:text="'「' + ${usage.itemName()} + '」を使っているプランの一覧です。読むだけで、ここからは変更しません。'">
+            「テスト用の衣装」を使っているプランの一覧です。
+        </p>
+
+        <dl class="admin-price-usage__base">
+            <dt>今の基本価格</dt>
+            <dd th:text="${#numbers.formatInteger(usage.basePrice(), 1, 'COMMA') + '円'}">150,000円</dd>
+        </dl>
+
+        <p class="admin-price-usage__note">
+            「保存した単価」は、プランに入れたときの単価です。「今の基本価格との差」は、保存した単価から今の基本価格を引いた額です。
+            差があるプランは、文字と色で分かるようにしています。
+        </p>
+
+        <p class="admin-price-usage__empty" th:if="${#lists.isEmpty(usage.plans())}">このアイテムを使っているプランはまだありません</p>
+
+        <div class="admin-price-usage__scroll" th:unless="${#lists.isEmpty(usage.plans())}">
+            <table class="admin-price-usage__table">
+                <caption class="admin-price-usage__caption">このアイテムを使っているプラン（1プラン1行）</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">プラン番号</th>
+                        <th scope="col">お客様</th>
+                        <th scope="col">状態</th>
+                        <th scope="col">数量</th>
+                        <th scope="col">保存した単価</th>
+                        <th scope="col">今の基本価格との差</th>
+                        <th scope="col">詳細</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${usage.plans()}" th:classappend="${row.changed()} ? 'admin-price-usage__row--changed' : ''">
+                        <td th:text="${row.planId()}">1</td>
+                        <td th:text="${row.customerName()}">テスト 顧客</td>
+                        <td th:text="${row.statusLabel()}">AI提案確認中</td>
+                        <td th:text="${row.quantity()}">1</td>
+                        <td th:text="${#numbers.formatInteger(row.savedUnitPrice(), 1, 'COMMA') + '円'}">150,000円</td>
+                        <td th:classappend="${row.changed()} ? 'admin-price-usage__diff--changed' : ''">
+                            <span th:if="${row.changed()}" class="admin-price-usage__flag">差あり</span>
+                            <span th:if="${row.changed()}"
+                                  th:text="${row.diff() > 0 ? '+' : ''} + ${#numbers.formatInteger(row.diff(), 1, 'COMMA')} + '円'">+10,000円</span>
+                            <span th:unless="${row.changed()}">同じ</span>
+                        </td>
+                        <td><a class="admin-price-usage__link" th:href="@{/admin/plans/{id}(id=${row.planId()})}">プランの詳細を見る</a></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-members__back"><a th:href="@{/admin/prices}">料金ダッシュボードに戻る</a></p>
+
+    </main>
+</body>
+</html>
