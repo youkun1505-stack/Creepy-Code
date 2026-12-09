@@ -13,9 +13,39 @@
 --   強い権限が付いているときは、この SQL は止まる（ALTER ROLE で強い権限を指定しない。持ち主が一般ユーザーだと権限エラーになるため）
 --
 -- ※ パスワードはこのファイルに書かない。ロールはパスワードなしで作られる。
---    このファイルを流したあと、リーダーが次の SQL でパスワードを決める（値はチームの連絡帳で共有し、ここには書かない）
+--
+-- ===== リーダーが Supabase で行う手順（この順に行う。パスワードの値はここに書かない） =====
+-- ① Supabase の SQL Editor（表の持ち主 postgres）で、このファイルの全体を流す。
+--    2回流してもエラーにならない。ロールはパスワードなしで作られるので、この時点ではアプリはつながらない。
+-- ② SQL Editor で、決めたパスワードを使って次の SQL を流す（決めた値は、チームの連絡帳にだけ書く）
 --      ALTER ROLE creepy_app WITH PASSWORD '（決めた値）';
+--    creepy_readonly は、調べる用に必要なときだけ、同じ形で流す
 --      ALTER ROLE creepy_readonly WITH PASSWORD '（決めた値）';
+-- ③ 流したあとの確かめ方（SQL Editor は、複数の文を一度に流すと最後の文の結果しか出ないことがあるため、次の SELECT は1つずつ別々に流す）
+--    ・ロールの強い権限の確認：次の SELECT の結果で、rolsuper・rolcreatedb・rolcreaterole・rolbypassrls がすべて false、rolcanlogin が true なら正しい
+--      SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin
+--      FROM pg_roles
+--      WHERE rolname IN ('creepy_app', 'creepy_readonly');
+--    ・権限の確認（SET ROLE は使わない。Supabase では SET ROLE 自体が権限で止まることがあり、表の権限エラーと区別がつかないため）
+--      次の SELECT を1つだけ流す。1行の結果の各列が、行末の「-- 」の期待値どおりなら正しい
+--      SELECT
+--        has_column_privilege('creepy_readonly', 'creepy.users', 'password_hash', 'SELECT') AS ro_users_password_hash,        -- false
+--        has_column_privilege('creepy_readonly', 'creepy.users', 'email', 'SELECT') AS ro_users_email,                        -- true
+--        has_column_privilege('creepy_readonly', 'creepy.reset_tokens', 'token', 'SELECT') AS ro_reset_tokens_token,          -- false
+--        has_column_privilege('creepy_readonly', 'creepy.reset_tokens', 'expires_at', 'SELECT') AS ro_reset_tokens_expires_at, -- true
+--        has_table_privilege('creepy_readonly', 'creepy.users', 'INSERT') AS ro_users_insert,                                 -- false
+--        has_table_privilege('creepy_app', 'creepy.users', 'SELECT') AS app_users_select,                                     -- true
+--        has_table_privilege('creepy_app', 'creepy.users', 'INSERT') AS app_users_insert,                                     -- true
+--        has_table_privilege('creepy_app', 'creepy.users', 'TRUNCATE') AS app_users_truncate,                                 -- false
+--        has_schema_privilege('creepy_app', 'creepy', 'CREATE') AS app_creepy_create,                                         -- false
+--        has_schema_privilege('creepy_app', 'public', 'CREATE') AS app_public_create,                                         -- false
+--        has_schema_privilege('creepy_readonly', 'creepy', 'CREATE') AS ro_creepy_create,                                     -- false
+--        has_schema_privilege('creepy_readonly', 'public', 'CREATE') AS ro_public_create;                                     -- false
+-- ④ チームの連絡帳（Discord など）に、ユーザー名（creepy_app.<プロジェクトID>）とパスワードを書いて共有する。
+--    各自は、自分の環境変数 DB_USERNAME と DB_PASSWORD を、この値に切り替えて起動する（README の「必要な環境変数」の節）
+-- ⑤ うまくいかないときは、各自の環境変数を元に戻す：DB_USERNAME を postgres.<プロジェクトID>、DB_PASSWORD を今までの共有のパスワードに戻す。
+--    creepy_app・creepy_readonly は消さなくてよい。戻したらリーダーに知らせる
+--
 -- ※ 接続のユーザー名は、共有の接続口（プーラー）では creepy_app.<プロジェクトID> の形で書く（README の環境変数の節を見る）
 -- ※ 後から creepy の表に列を足したら、creepy_readonly の列の許可を足し直す（足した列は自動では見えない）。
 --    例：GRANT SELECT (新しい列名) ON 表名 TO creepy_readonly;
