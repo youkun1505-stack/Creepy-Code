@@ -321,10 +321,9 @@ main.plan-page {
     font-size: var(--font-size-small);
 }
 
-.plan-note {
-    margin: 2.5rem 0 0;
-    color: var(--color-text-sub);
-    font-size: var(--font-size-small);
+/* プランナーに相談する（送付）：大枠と価値観の下に、まん中寄せで出す */
+.plan-send {
+    margin-top: 2.5rem;
     text-align: center;
 }
 
@@ -492,4 +491,35 @@ main.plan-page {
     margin: 0.25rem 0 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* 保存できたときの案内（プランナーのプラン詳細 P-16） */
+.plan-notice--success {
+    border-color: var(--plan-color-accent);
+}
+
+/* プランの編集欄（P-16・担当プランが準備中のときだけ出る） */
+.plan-edit__form {
+    max-width: 48rem;
+    margin: 0 auto 2rem;
+}
+
+.plan-edit__label {
+    display: block;
+    margin: 1rem 0 0.5rem;
+    font-weight: bold;
+}
+
+.plan-edit__input {
+    width: 100%;
+    padding: 0.75rem;
+    font-family: monospace;
+    font-size: 16px;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+}
+
+.plan-edit__actions {
+    margin: 1.5rem 0 0;
+    text-align: center;
 }

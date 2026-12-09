@@ -189,4 +189,103 @@ class PlanGenerationControllerTest {
                 .andExpect(jsonPath("$.status").value("redirect"))
                 .andExpect(jsonPath("$.next").value("/plan/myplan"));
     }
+    // ---- 2026-12-08 の流れの変更：STEP4 → 生成 → AI 相談 → 反映して作り直す → マイプラン ----
+
+    @Test
+    void はじめて作るときに画面を開くと_できたらAI相談へ進むよう返す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(generationService.hasDraftedPlan(1L)).thenReturn(false);
+        when(generationService.generate(1L)).thenReturn(PlanGenerationResult.GENERATED);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)).session(session))
+                .andExpect(status().isOk());
+        assertThat(session.getAttribute(PlanGenerationController.FIRST_GENERATION)).isEqualTo(Boolean.TRUE);
+
+        mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf()).session(session))
+                .andExpect(jsonPath("$.status").value("done"))
+                .andExpect(jsonPath("$.next").value("/hearing/deepdive"));
+        assertThat(session.getAttribute(PlanGenerationController.FIRST_GENERATION)).isNull();
+    }
+
+    @Test
+    void プランがもうあるときに画面を開くと_できたらマイプランへ進むよう返す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PlanGenerationController.FIRST_GENERATION, Boolean.TRUE);
+        when(generationService.hasDraftedPlan(1L)).thenReturn(true);
+        when(generationService.generate(1L)).thenReturn(PlanGenerationResult.GENERATED);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)).session(session))
+                .andExpect(status().isOk());
+        assertThat(session.getAttribute(PlanGenerationController.FIRST_GENERATION)).isNull();
+
+        mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf()).session(session))
+                .andExpect(jsonPath("$.next").value("/plan/myplan"));
+    }
+
+    @Test
+    void はじめての生成が失敗したあとも_できるまではAI相談へ進む印を残す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PlanGenerationController.FIRST_GENERATION, Boolean.TRUE);
+        when(generationService.generate(1L)).thenReturn(PlanGenerationResult.FAILED, PlanGenerationResult.GENERATED);
+
+        mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf()).session(session))
+                .andExpect(jsonPath("$.status").value("failed"));
+        assertThat(session.getAttribute(PlanGenerationController.FIRST_GENERATION)).isEqualTo(Boolean.TRUE);
+
+        mockMvc.perform(post(PATH).with(user(CUSTOMER)).with(csrf()).session(session))
+                .andExpect(jsonPath("$.next").value("/hearing/deepdive"));
+    }
+
+    @Test
+    void 反映を押すと印を覚えて生成中の画面へ進め_画面は1回だけmode付きで呼ぶ() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(generationService.hasDraftedPlan(1L)).thenReturn(true);
+
+        mockMvc.perform(post(PATH + "/reflect").with(user(CUSTOMER)).with(csrf()).session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/plan/generating"));
+        assertThat(session.getAttribute(PlanGenerationController.REFLECT_REQUESTED)).isEqualTo(Boolean.TRUE);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-generate-url=\"/plan/generating?mode=reflect\"")));
+        // 印は1回使ったら消す（あとで別の道から開いたときに、勝手に作り直さないため）
+        assertThat(session.getAttribute(PlanGenerationController.REFLECT_REQUESTED)).isNull();
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)).session(session))
+                .andExpect(content().string(containsString("data-generate-url=\"/plan/generating\"")));
+    }
+
+    @Test
+    void modeがreflectなら_相談の内容で作り直しを頼み_できたらマイプランへ進むよう返す() throws Exception {
+        when(generationService.generateReflectingChat(1L)).thenReturn(PlanGenerationResult.GENERATED);
+
+        mockMvc.perform(post(PATH).param("mode", "reflect").with(user(CUSTOMER)).with(csrf()))
+                .andExpect(jsonPath("$.status").value("done"))
+                .andExpect(jsonPath("$.next").value("/plan/myplan"));
+        verify(generationService).generateReflectingChat(1L);
+        verify(generationService, never()).generate(anyLong());
+    }
+
+    @Test
+    void STEP4まで答えていなくてトップへ戻すときも_反映の印は消す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PlanGenerationController.REFLECT_REQUESTED, Boolean.TRUE);
+        when(generationService.isReady(1L)).thenReturn(false);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)).session(session))
+                .andExpect(redirectedUrl("/"));
+        assertThat(session.getAttribute(PlanGenerationController.REFLECT_REQUESTED)).isNull();
+    }
+
+    @Test
+    void 反映は顧客だけ_CSRFの値が無いものは断る() throws Exception {
+        mockMvc.perform(post(PATH + "/reflect").with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+        mockMvc.perform(post(PATH + "/reflect").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(PATH).param("mode", "reflect").with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(generationService, never()).generateReflectingChat(anyLong());
+    }
 }

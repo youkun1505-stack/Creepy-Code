@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -26,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +56,10 @@ import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.hearing.service.ChatReply;
+import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.plan.service.MyPlanService;
 
 /**
  * AI相談チャット（P-10）の Controller のテスト。DB は使わず、Service は偽物にする。
@@ -76,6 +82,10 @@ class DeepDiveControllerTest {
 
     @MockitoBean
     private AiChatService aiChatService;
+
+    // 横に出すプラン（2026-12-08 の流れの変更で足した）。既定ではプランは無い
+    @MockitoBean
+    private MyPlanService myPlanService;
 
     // SecurityConfig が使う（このテストではログインの確かめはしないので、偽物でよい）
     @MockitoBean
@@ -444,5 +454,71 @@ class DeepDiveControllerTest {
         message.setContent(content);
         message.setCreatedAt(createdAt);
         return message;
+    }
+    // ---- 横に出すプランと［相談した内容をプランに反映する］（2026-12-08 の流れの変更） ----
+
+    private static final String REFLECT_URL = "/plan/generating/reflect";
+
+    private Plan planWithDraft(PlanStatus status) {
+        Plan plan = new Plan();
+        plan.setStatus(status);
+        plan.setAiDraft("{}");
+        when(myPlanService.findPlan(1L)).thenReturn(Optional.of(plan));
+        when(myPlanService.buildView(plan)).thenReturn(new MyPlanView("AI提案確認中", true,
+                List.of(new MyPlanView.Item("concept", "コンセプト", "森の中のガーデンで、ゆったりと", "理由")),
+                List.of(), List.of(), List.of(), false, LocalDateTime.of(2026, 12, 8, 10, 0)));
+        return plan;
+    }
+
+    @Test
+    void プランが無ければ_プランの欄も反映のボタンも出さない() throws Exception {
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("いまのプラン"))))
+                .andExpect(content().string(not(containsString(REFLECT_URL))));
+    }
+
+    @Test
+    void AI提案確認中のプランがあれば_要点と反映のボタンを出す() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("いまのプラン")))
+                .andExpect(content().string(containsString("コンセプト")))
+                .andExpect(content().string(containsString("森の中のガーデンで、ゆったりと")))
+                .andExpect(content().string(containsString("action=\"/plan/generating/reflect\"")))
+                .andExpect(content().string(containsString("相談した内容をプランに反映する")))
+                .andExpect(content().string(containsString("href=\"/plan/myplan\"")));
+    }
+
+    @Test
+    void 作り直しの最中は_要点は出すが反映のボタンは出さない() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        when(myPlanService.isRegenerating(1L)).thenReturn(true);
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("いまのプラン")))
+                .andExpect(content().string(not(containsString(REFLECT_URL))));
+    }
+
+    @Test
+    void プランナーに送ったあとは_要点は出すが反映のボタンは出さない() throws Exception {
+        planWithDraft(PlanStatus.PLANNER_ASSIGNING);
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("いまのプラン")))
+                .andExpect(content().string(not(containsString(REFLECT_URL))));
+    }
+
+    @Test
+    void 保存されたプランを読めなければ_プランの欄を出さない() throws Exception {
+        Plan plan = planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        when(myPlanService.buildView(plan)).thenReturn(new MyPlanView("AI提案確認中", false, List.of(), List.of(),
+                List.of(), List.of(), false, LocalDateTime.of(2026, 12, 8, 10, 0)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("いまのプラン"))));
     }
 }

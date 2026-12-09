@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -232,9 +233,9 @@ class LoginControllerTest {
     }
 
     @Test
-    void 有効時の管理者デモは通常認証を通して管理者画面へ進める() throws Exception {
+    void 有効時の管理者デモは_パスワードを確かめずにadministratorで管理者画面へ進める() throws Exception {
         LoginUser admin = new LoginUser(3L, "administrator@example.com", "hash", "テスト管理者", UserRole.ADMIN);
-        when(loginService.authenticate("administrator@example.com", "admin")).thenReturn(Optional.of(admin));
+        when(userDetailsService.loadUserByUsername("administrator@example.com")).thenReturn(admin);
 
         mockMvc.perform(get("/auth/login"))
                 .andExpect(status().isOk())
@@ -242,24 +243,85 @@ class LoginControllerTest {
         mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
                 .andExpect(redirectedUrl("/admin/dashboard"));
 
-        verify(loginService).authenticate("administrator@example.com", "admin");
+        verify(userDetailsService).loadUserByUsername("administrator@example.com");
+        verify(userDetailsService, never()).loadUserByUsername("admin@example.com");
+        verify(loginService, never()).authenticate(anyString(), anyString());
         verify(loginService).startSession(eq(admin), any(), any());
     }
 
     @Test
-    void 管理者デモは認証失敗や管理者以外ではログインさせない() throws Exception {
-        when(loginService.authenticate("administrator@example.com", "admin"))
-                .thenReturn(Optional.empty())
-                .thenReturn(Optional.of(new LoginUser(4L, "administrator@example.com", "hash", "顧客", UserRole.CUSTOMER)));
+    void 管理者デモは_administratorが無いときadmin_example_comで管理者画面へ進める() throws Exception {
+        LoginUser admin = new LoginUser(5L, "admin@example.com", "hash", "テスト管理者", UserRole.ADMIN);
+        when(userDetailsService.loadUserByUsername("administrator@example.com"))
+                .thenThrow(new UsernameNotFoundException("missing"));
+        when(userDetailsService.loadUserByUsername("admin@example.com")).thenReturn(admin);
+
+        mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                .andExpect(redirectedUrl("/admin/dashboard"));
+
+        verify(userDetailsService).loadUserByUsername("administrator@example.com");
+        verify(userDetailsService).loadUserByUsername("admin@example.com");
+        verify(loginService, never()).authenticate(anyString(), anyString());
+        verify(loginService).startSession(eq(admin), any(), any());
+    }
+
+    @Test
+    void 管理者デモは_両方のメールアドレスが無いときは失敗させる() throws Exception {
+        when(userDetailsService.loadUserByUsername("administrator@example.com"))
+                .thenThrow(new UsernameNotFoundException("missing"));
+        when(userDetailsService.loadUserByUsername("admin@example.com"))
+                .thenThrow(new UsernameNotFoundException("missing"));
 
         mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("auth/login"));
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
+
+        verify(loginService, never()).authenticate(anyString(), anyString());
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void 管理者デモは_ADMIN以外の利用者ではログインさせない() throws Exception {
+        when(userDetailsService.loadUserByUsername("administrator@example.com")).thenReturn(
+                new LoginUser(4L, "administrator@example.com", "hash", "顧客", UserRole.CUSTOMER));
+
         mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("auth/login"));
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
 
         verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void 管理者デモは_無効_ロック中_期限切れの管理者ではログインさせない() throws Exception {
+        LoginUser disabled = adminMock(false, true, true);
+        LoginUser locked = adminMock(true, false, true);
+        LoginUser expired = adminMock(true, true, false);
+        when(userDetailsService.loadUserByUsername("administrator@example.com"))
+                .thenReturn(disabled)
+                .thenReturn(locked)
+                .thenReturn(expired);
+
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("auth/login"))
+                    .andExpect(model().attributeHasErrors("loginForm"));
+        }
+
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    /** 役割は ADMIN で、有効・ロック・期限の状態だけを指定した利用者（確かめの分岐を試すため）。 */
+    private static LoginUser adminMock(boolean enabled, boolean nonLocked, boolean nonExpired) {
+        LoginUser admin = mock(LoginUser.class);
+        when(admin.getRole()).thenReturn(UserRole.ADMIN);
+        when(admin.isEnabled()).thenReturn(enabled);
+        when(admin.isAccountNonLocked()).thenReturn(nonLocked);
+        when(admin.isAccountNonExpired()).thenReturn(nonExpired);
+        return admin;
     }
 
     @Test
@@ -271,7 +333,55 @@ class LoginControllerTest {
         mockMvc.perform(post("/auth/login/demo-admin"))
                 .andExpect(status().isForbidden());
 
-        verify(loginService, never()).authenticate("administrator@example.com", "admin");
+        verify(userDetailsService, never()).loadUserByUsername(anyString());
+        verify(loginService, never()).authenticate(anyString(), anyString());
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void 有効時のプランナーデモは_テスト用プランナーとしてプランナー画面へ進める() throws Exception {
+        LoginUser planner = new LoginUser(2L, "planner@example.com", "hash", "テスト プランナー", UserRole.PLANNER);
+        when(userDetailsService.loadUserByUsername("planner@example.com")).thenReturn(planner);
+
+        mockMvc.perform(get("/auth/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("プランナーでログイン（デモ）")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/auth/login/demo-planner")));
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(redirectedUrl("/planner/dashboard"));
+
+        verify(userDetailsService).loadUserByUsername("planner@example.com");
+        verify(loginService).startSession(eq(planner), any(), any());
+    }
+
+    @Test
+    void プランナーデモは_利用者がいない_プランナーでない_使えない状態のときはログインさせない() throws Exception {
+        when(userDetailsService.loadUserByUsername("planner@example.com"))
+                .thenThrow(new UsernameNotFoundException("missing"))
+                .thenReturn(new LoginUser(3L, "planner@example.com", "hash", "顧客", UserRole.CUSTOMER));
+
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/login"))
+                .andExpect(model().attributeHasErrors("loginForm"));
+
+        verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void プランナーデモは_ログイン中とCSRFなしのPOSTを拒否する() throws Exception {
+        LoginUser current = new LoginUser(1L, "customer@example.com", null, "ログイン中", UserRole.CUSTOMER);
+
+        mockMvc.perform(post("/auth/login/demo-planner").with(user(current)).with(csrf()))
+                .andExpect(redirectedUrl("/"));
+        mockMvc.perform(post("/auth/login/demo-planner"))
+                .andExpect(status().isForbidden());
+
+        verify(userDetailsService, never()).loadUserByUsername(anyString());
         verify(loginService, never()).startSession(any(), any(), any());
     }
 }

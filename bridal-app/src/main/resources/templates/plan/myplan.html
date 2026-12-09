@@ -6,7 +6,7 @@
     <link rel="stylesheet" th:href="@{/css/plan.css}">
 </head>
 <body>
-    <!-- マイプラン（P-12）：AI が作ったプランの大枠（11項目）と、価値観の要点を表示する（今回は表示だけ） -->
+    <!-- マイプラン（P-12）：AI が作ったプランの大枠（11項目）と、価値観の要点を表示し、［プランナーに相談する］でお店に送る -->
     <main layout:fragment="content" class="container plan-page plan-myplan">
 
         <div class="plan-myplan__head">
@@ -19,6 +19,19 @@
         <p class="plan-lead">
             AIが作った、結婚式のたたき台です。担当プランナーと一緒に仕上げます。
         </p>
+
+        <!-- ［プランナーに相談する］の結果（1回だけ出す） -->
+        <div class="plan-notice plan-notice--changed" th:if="${flashMessage}" role="status">
+            <p class="plan-notice__text" th:text="${flashMessage}">プランナーに送りました。担当が決まるまでお待ちください。</p>
+        </div>
+        <div class="plan-notice plan-notice--error" th:if="${flashError}" role="alert">
+            <p class="plan-notice__text" th:text="${flashError}">いまはプランを送れません。画面を読み込み直してください。</p>
+        </div>
+
+        <!-- プランナーに送ったあと、担当プランナーが決まるまで（推定待ち時間は、まだ出していない） -->
+        <div class="plan-notice plan-notice--changed" th:if="${assigning and flashMessage == null}" role="status">
+            <p class="plan-notice__text">担当が決まるまで、もうしばらくお待ちください。</p>
+        </div>
 
         <!-- STEP をやり直して、プランの元になった回答より新しい回答があるとき -->
         <div class="plan-notice plan-notice--changed" th:if="${plan.answersChanged()}" role="status">
@@ -93,7 +106,20 @@
             </aside>
         </div>
 
-        <p class="plan-note">プランナーに相談する機能は、準備中です。</p>
+        <!-- 作り直しの最中は送れない（作り直しが終わると、ボタンが出る） -->
+        <div class="plan-notice plan-send" th:if="${regenerating}" role="status">
+            <p class="plan-notice__text">プランを作り直しています。終わると、プランナーに相談できます。</p>
+        </div>
+
+        <!-- プランナーに相談する（送付）。AI提案確認中で、プランを読めて、作り直しの最中でないときだけ出す -->
+        <section class="plan-notice plan-send" th:if="${canSend}" aria-labelledby="planSendTitle">
+            <h2 class="plan-section-title" id="planSendTitle">この内容で、プランナーに相談しますか？</h2>
+            <p class="plan-notice__text">プランと価値観の要点を、お店に送ります。</p>
+            <p class="plan-notice__text plan-notice__sub">送ったあとは、かんたん質問を変えられません。</p>
+            <form class="plan-send__form" th:action="@{/plan/myplan/send}" method="post">
+                <button type="submit" class="btn plan-button plan-button--primary">プランナーに相談する</button>
+            </form>
+        </section>
         <p class="plan-back"><a th:href="@{/}">トップに戻る</a></p>
     </main>
 </body>

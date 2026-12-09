@@ -69,7 +69,26 @@
             </form>
         </section>
 
-            <!-- かんたん質問の答え（読むだけ。入力欄・送信ボタンは持たない）。広い画面ではチャットの横、狭い画面では下に並ぶ -->
+            <!-- 右の列：AI が作ったプランと、かんたん質問の答え。広い画面ではチャットの横、狭い画面では下に並ぶ -->
+            <div class="deepdive-side">
+            <!-- AI が作ったプラン（読めるときだけ）。相談の内容で作り直すボタンは、AI提案確認中で作り直しの最中でないときだけ -->
+            <aside class="deepdive-answers deepdive-plan" aria-labelledby="planTitle" th:if="${planView != null}">
+                <h2 class="deepdive-answers__title" id="planTitle">いまのプラン</h2>
+                <dl class="deepdive-answers__list">
+                    <div class="deepdive-answers__item" th:each="item : ${planView.items()}">
+                        <dt class="deepdive-answers__label" th:text="${item.label()}">コンセプト</dt>
+                        <dd class="deepdive-answers__value" th:text="${item.proposal()}">提案</dd>
+                    </div>
+                </dl>
+                <form class="deepdive-plan__reflect" th:if="${canReflect}"
+                      th:action="@{/plan/generating/reflect}" method="post">
+                    <p class="deepdive-answers__note">相談した内容で、プランを作り直します。</p>
+                    <button type="submit" class="btn deepdive-plan__button">相談した内容をプランに反映する</button>
+                </form>
+                <p class="deepdive-plan__link"><a th:href="@{/plan/myplan}">マイプランでくわしく見る</a></p>
+            </aside>
+
+            <!-- かんたん質問の答え（読むだけ。入力欄・送信ボタンは持たない） -->
             <aside class="deepdive-answers" aria-labelledby="answersTitle">
                 <h2 class="deepdive-answers__title" id="answersTitle">かんたん質問の答え</h2>
                 <p class="deepdive-answers__note">ここでは変更できません。</p>
@@ -88,6 +107,7 @@
                     </div>
                 </dl>
             </aside>
+            </div>
         </div>
     </main>
 

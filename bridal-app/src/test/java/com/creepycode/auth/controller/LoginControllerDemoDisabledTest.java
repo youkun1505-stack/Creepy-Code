@@ -7,7 +7,9 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -49,8 +51,18 @@ class LoginControllerDemoDisabledTest {
                 .andExpect(model().attributeDoesNotExist("demoLoginForm"));
         mockMvc.perform(post("/auth/login/demo-admin").with(csrf()))
                 .andExpect(status().is3xxRedirection());
+        mockMvc.perform(post("/auth/login/demo-planner").with(csrf()))
+                .andExpect(redirectedUrl("/auth/login"));
 
         verify(userDetailsService, never()).loadUserByUsername(anyString());
         verify(loginService, never()).startSession(any(), any(), any());
+    }
+
+    @Test
+    void 無効時はプランナーのデモボタンを表示しない() throws Exception {
+        mockMvc.perform(get("/auth/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("プランナーでログイン（デモ）"))));
     }
 }

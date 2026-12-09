@@ -21,8 +21,16 @@
             更新日時：<span th:text="${#temporals.format(detail.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</span>
         </p>
 
+        <!-- 保存の結果（保存しました・保存できなかった理由） -->
+        <p class="plan-notice plan-notice--success" th:if="${saved}" role="status">
+            <span class="plan-notice__text">保存しました</span>
+        </p>
+        <p class="plan-notice plan-notice--error" th:if="${errorMessage != null}" role="alert">
+            <span class="plan-notice__text" th:text="${errorMessage}">保存できませんでした</span>
+        </p>
+
         <p class="plan-detail__nav">
-            <a class="btn plan-button plan-button--primary"
+            <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
         </p>
 
@@ -113,6 +121,30 @@
                 <p class="plan-values__none" th:if="${#lists.isEmpty(detail.draft().removalOrder())}">特にありません</p>
             </aside>
         </div>
+
+        <!-- 編集（担当プランが準備中のときだけ）。入力欄は JSON の文字のまま。項目ごとのフォームにするかは未決 -->
+        <section class="plan-edit" th:if="${edit != null and edit.editable()}" aria-labelledby="planEditTitle">
+            <h2 class="plan-section-title" id="planEditTitle">プランを編集する</h2>
+            <form class="plan-edit__form" method="post" th:attr="action=@{/planner/plans/{id}(id=${detail.planId()})}">
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                <label class="plan-edit__label" for="aiDraft">プランの大枠（JSON のまま編集します）</label>
+                <textarea class="plan-edit__input" id="aiDraft" name="aiDraft" rows="16"
+                          th:text="${edit.aiDraft()}"></textarea>
+
+                <label class="plan-edit__label" for="valueSummary">お客様の価値観の要点（JSON のまま編集します）</label>
+                <textarea class="plan-edit__input" id="valueSummary" name="valueSummary" rows="10"
+                          th:text="${edit.valueSummary()}"></textarea>
+
+                <label class="plan-edit__label" for="plannerPlan">詳細プラン</label>
+                <textarea class="plan-edit__input" id="plannerPlan" name="plannerPlan" rows="10"
+                          th:text="${edit.plannerPlan()}"></textarea>
+
+                <p class="plan-edit__actions">
+                    <button type="submit" class="btn plan-button plan-button--primary">保存する</button>
+                </p>
+            </form>
+        </section>
 
         <p class="plan-back"><a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>
