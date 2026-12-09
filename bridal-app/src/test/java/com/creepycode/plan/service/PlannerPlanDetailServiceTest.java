@@ -8,14 +8,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.creepycode.auth.entity.User;
@@ -24,11 +28,16 @@ import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.dto.PlanEditInput;
+import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanRevision;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.repository.PlanRevisionRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * プランナー用のプラン詳細（P-16）の Service のテスト。DB は使わず、Repository と MyPlanService は偽物にする。
@@ -46,6 +55,12 @@ class PlannerPlanDetailServiceTest {
     private PlanRepository planRepository;
 
     @Mock
+    private PlanRevisionRepository planRevisionRepository;
+
+    @Captor
+    private ArgumentCaptor<List<PlanRevision>> revisionsCaptor;
+
+    @Mock
     private UserRepository userRepository;
 
     @Mock
@@ -53,6 +68,10 @@ class PlannerPlanDetailServiceTest {
 
     @Mock
     private AiChatService aiChatService;
+
+    // 実物の JSON の読み書きを使う（保存する JSON の形を、マイプランと同じ読み方で確かめるため）
+    @Spy
+    private PlanDraftJson draftJson = new PlanDraftJson(new ObjectMapper());
 
     @InjectMocks
     private PlannerPlanDetailService service;
@@ -221,6 +240,309 @@ class PlannerPlanDetailServiceTest {
         assertThatThrownBy(() -> service.findDetail(OTHER_PLANNER_ID, PLAN_ID))
                 .isInstanceOf(PlanNotFoundException.class);
         verify(aiChatService, never()).findHistory(any());
+    }
+
+    @Test
+    void 準備中の担当プランは_3項目を保存し_更新日時を入れる() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), "  詳細プランです  "));
+
+        verify(planRepository).save(plan);
+        assertThat(plan.getPlannerPlan()).isEqualTo("詳細プランです");
+        assertThat(draftJson.readDraft(plan.getAiDraft()).items()).hasSize(11);
+        assertThat(draftJson.readValues(plan.getValueSummary()).important()).hasSize(1);
+        assertThat(plan.getUpdatedAt()).isAfter(UPDATED_AT);
+    }
+
+    @Test
+    void 詳細プランが空なら_空として保存する() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), "   "));
+
+        assertThat(plan.getPlannerPlan()).isNull();
+        verify(planRepository).save(plan);
+    }
+
+    @Test
+    void 担当外のプランは_404の例外にして_保存の処理を呼ばない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(OTHER_PLANNER_ID, PLAN_ID, validInput()))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 存在しないプランは_404の例外にして_保存の処理を呼ばない() {
+        when(planRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, 99L, validInput()))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 準備中以外のプランは_保存せず_理由の例外にする() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        for (PlanStatus status : List.of(PlanStatus.CREATING, PlanStatus.CUSTOMER_DRAFT_REVIEW,
+                PlanStatus.PLANNER_ASSIGNING, PlanStatus.CUSTOMER_REVIEWING, PlanStatus.AGREED)) {
+            plan.setStatus(status);
+
+            assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID, validInput()))
+                    .isInstanceOf(PlanEditException.class)
+                    .hasMessage("担当プランナーが準備中のプランだけ編集できます");
+        }
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 入力が上限を超えたら_保存せず_理由の例外にする() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        String tooLong = "あ".repeat(PlannerPlanDetailService.MAX_EDIT_LENGTH + 1);
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID,
+                new PlanEditInput(validDraftJson(), validValuesJson(), tooLong)))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessage("詳細プランは" + PlannerPlanDetailService.MAX_EDIT_LENGTH + "文字以内で入力してください");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 上限ちょうどの詳細プランは_保存できる() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        String exact = "あ".repeat(PlannerPlanDetailService.MAX_EDIT_LENGTH);
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), exact));
+
+        assertThat(plan.getPlannerPlan()).isEqualTo(exact);
+        verify(planRepository).save(plan);
+    }
+
+    @Test
+    void 大枠のJSONが読めないときは_保存せず_理由の例外にする() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID,
+                new PlanEditInput("{読めない", validValuesJson(), "")))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessageStartingWith("プランの大枠の形が正しくありません");
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID,
+                new PlanEditInput("{\"items\":[]}", validValuesJson(), "")))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessageStartingWith("プランの大枠の形が正しくありません");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 価値観の要点のJSONが読めないときは_保存せず_理由の例外にする() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID,
+                new PlanEditInput(validDraftJson(), "{\"important\":[]}", "")))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessageStartingWith("お客様の価値観の要点の形が正しくありません");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 大枠と価値観の要点が空のときは_保存せず_理由の例外にする() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID, new PlanEditInput("", validValuesJson(), "")))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessage("プランの大枠を入力してください");
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), null, "")))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessage("お客様の価値観の要点を入力してください");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 編集欄は_準備中のときだけ_編集できると返し_保存されている文字を出す() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft("{\"a\":1}");
+        plan.setValueSummary("{\"b\":2}");
+        plan.setPlannerPlan("詳細です");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        PlanEditView edit = service.findEdit(PLANNER_ID, PLAN_ID);
+
+        assertThat(edit).isEqualTo(new PlanEditView(PLAN_ID, true, "{\"a\":1}", "{\"b\":2}", "詳細です"));
+    }
+
+    @Test
+    void 準備中以外の編集欄は_編集できないと返す() {
+        plan.setStatus(PlanStatus.CUSTOMER_REVIEWING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThat(service.findEdit(PLANNER_ID, PLAN_ID).editable()).isFalse();
+    }
+
+    @Test
+    void 担当外のプランは_編集欄も読まない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.findEdit(OTHER_PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+    }
+
+    @Test
+    void 変わった項目だけ_修正履歴を1行記録する() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft(savedDraftJson());
+        plan.setValueSummary(savedValuesJson());
+        plan.setPlannerPlan("旧い詳細プラン");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), "新しい詳細プラン"));
+
+        List<PlanRevision> revisions = savedRevisions();
+        assertThat(revisions).hasSize(1);
+        PlanRevision revision = revisions.get(0);
+        assertThat(revision.getPlanId()).isEqualTo(PLAN_ID);
+        assertThat(revision.getEditorId()).isEqualTo(PLANNER_ID);
+        assertThat(revision.getFieldName()).isEqualTo("PLANNER_PLAN");
+        assertThat(revision.getBeforeText()).isEqualTo("旧い詳細プラン");
+        assertThat(revision.getAfterText()).isEqualTo("新しい詳細プラン");
+        assertThat(revision.getEditedAt()).isEqualTo(plan.getUpdatedAt());
+    }
+
+    @Test
+    void 何も変わらなければ_修正履歴を記録しない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft(savedDraftJson());
+        plan.setValueSummary(savedValuesJson());
+        plan.setPlannerPlan("同じ詳細プラン");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), " 同じ詳細プラン "));
+
+        verify(planRepository).save(plan);
+        verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 空の詳細プランと_NULLは同じとみなし_修正履歴を記録しない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft(savedDraftJson());
+        plan.setValueSummary(savedValuesJson());
+        plan.setPlannerPlan(null);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), "   "));
+
+        assertThat(plan.getPlannerPlan()).isNull();
+        verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 詳細プランを空にしたときは_修正後の内容をNULLで記録する() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft(savedDraftJson());
+        plan.setValueSummary(savedValuesJson());
+        plan.setPlannerPlan("消す詳細プラン");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), ""));
+
+        List<PlanRevision> revisions = savedRevisions();
+        assertThat(revisions).hasSize(1);
+        assertThat(revisions.get(0).getFieldName()).isEqualTo("PLANNER_PLAN");
+        assertThat(revisions.get(0).getBeforeText()).isEqualTo("消す詳細プラン");
+        assertThat(revisions.get(0).getAfterText()).isNull();
+    }
+
+    @Test
+    void 三つの項目とも変わったら_項目の順に三行記録する() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, validInput());
+
+        List<PlanRevision> revisions = savedRevisions();
+        assertThat(revisions).extracting(PlanRevision::getFieldName)
+                .containsExactly("AI_DRAFT", "VALUE_SUMMARY", "PLANNER_PLAN");
+        assertThat(revisions).extracting(PlanRevision::getBeforeText).containsOnlyNulls();
+        assertThat(revisions.get(0).getAfterText()).isEqualTo(savedDraftJson());
+        assertThat(revisions.get(1).getAfterText()).isEqualTo(savedValuesJson());
+        assertThat(revisions.get(2).getAfterText()).isEqualTo("詳細プラン");
+    }
+
+    @Test
+    void 担当外のプランは_修正履歴も記録しない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(OTHER_PLANNER_ID, PLAN_ID, validInput()))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 準備中以外のプランは_修正履歴も記録しない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        plan.setStatus(PlanStatus.CUSTOMER_REVIEWING);
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID, validInput()))
+                .isInstanceOf(PlanEditException.class);
+        verify(planRepository, never()).save(any());
+        verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 入力が正しくないときは_修正履歴も記録しない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(PLANNER_ID, PLAN_ID,
+                new PlanEditInput("{読めない", validValuesJson(), "詳細プラン")))
+                .isInstanceOf(PlanEditException.class);
+        verify(planRepository, never()).save(any());
+        verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    /** 保存されたときの修正履歴の一覧（1回の保存で1回だけ saveAll される）。 */
+    private List<PlanRevision> savedRevisions() {
+        verify(planRevisionRepository).saveAll(revisionsCaptor.capture());
+        return revisionsCaptor.getValue();
+    }
+
+    /** 保存後の大枠の JSON（保存のたびに読み直して書き直すため、その形）。 */
+    private String savedDraftJson() {
+        return draftJson.toDraftJson(draftJson.readDraft(validDraftJson()));
+    }
+
+    /** 保存後の価値観の要点の JSON（保存のたびに読み直して書き直すため、その形）。 */
+    private String savedValuesJson() {
+        return draftJson.toValuesJson(draftJson.readValues(validValuesJson()));
+    }
+
+    private PlanEditInput validInput() {
+        return new PlanEditInput(validDraftJson(), validValuesJson(), "詳細プラン");
+    }
+
+    /** 11項目そろった、読める大枠の JSON。 */
+    private String validDraftJson() {
+        List<PlanDraft.Item> items = Arrays.stream(PlanItem.values())
+                .map(item -> new PlanDraft.Item(item, "提案です", "理由です"))
+                .toList();
+        return draftJson.toDraftJson(new PlanDraft(items));
+    }
+
+    /** 大事にしていること1件・削ってよい順1件の、読める価値観の要点の JSON。 */
+    private String validValuesJson() {
+        return draftJson.toValuesJson(new ValueSummary(
+                List.of(new ValueSummary.Point("写真", "思い出を残したい")), List.of(), List.of("引出物")));
     }
 
     private AiChatMessage chat(String role, String content, LocalDateTime createdAt) {

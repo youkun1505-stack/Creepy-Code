@@ -3,14 +3,19 @@ package com.creepycode.plan.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -32,8 +37,11 @@ import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.dto.PlanEditInput;
+import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
+import com.creepycode.plan.service.PlanEditException;
 import com.creepycode.plan.service.PlanNotFoundException;
 import com.creepycode.plan.service.PlannerPlanDetailService;
 
@@ -235,5 +243,95 @@ class PlannerPlanDetailControllerTest {
     /** 回答の欄のテスト用。大枠は出さない（読めない形）にして、欄だけを見る。 */
     private MyPlanView unreadableView() {
         return new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(), false, UPDATED_AT);
+    }
+
+    @Test
+    void 準備中のプランは_編集の入力欄と保存ボタンを出す() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, true, "{}", "{}", "詳細プランの文字"));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"aiDraft\"")))
+                .andExpect(content().string(containsString("name=\"valueSummary\"")))
+                .andExpect(content().string(containsString("name=\"plannerPlan\"")))
+                .andExpect(content().string(containsString("詳細プランの文字")))
+                .andExpect(content().string(containsString("保存する")))
+                .andExpect(content().string(containsString("action=\"/planner/plans/10\"")));
+    }
+
+    @Test
+    void 準備中以外のプランは_入力欄も保存ボタンも出さない() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "{}", "{}", "詳細"));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("name=\"aiDraft\""))))
+                .andExpect(content().string(not(containsString("保存する"))));
+    }
+
+    @Test
+    void 担当プランナーの保存は_3項目を渡して_同じ画面に戻り_保存しましたを出す() throws Exception {
+        mockMvc.perform(post(PATH).with(csrf()).with(user(PLANNER))
+                        .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("saved", true));
+        verify(plannerPlanDetailService).save(2L, 10L, new PlanEditInput("大枠", "要点", "詳細"));
+    }
+
+    @Test
+    void 保存できなかったときは_理由と入力を画面に戻す() throws Exception {
+        PlanEditInput input = new PlanEditInput("新しい大枠", "新しい要点", "新しい詳細");
+        doThrow(new PlanEditException("担当プランナーが準備中のプランだけ編集できます"))
+                .when(plannerPlanDetailService).save(2L, 10L, input);
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "古い大枠", "古い要点", "古い詳細"));
+
+        mockMvc.perform(post(PATH).with(csrf()).with(user(PLANNER))
+                        .param("aiDraft", "新しい大枠").param("valueSummary", "新しい要点").param("plannerPlan", "新しい詳細"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "担当プランナーが準備中のプランだけ編集できます"))
+                .andExpect(flash().attribute("edit",
+                        new PlanEditView(10L, false, "新しい大枠", "新しい要点", "新しい詳細")));
+    }
+
+    @Test
+    void 担当外や存在しないプランへの保存は_404になる() throws Exception {
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService)
+                .save(eq(2L), eq(99L), any(PlanEditInput.class));
+
+        mockMvc.perform(post(OTHER_PATH).with(csrf()).with(user(PLANNER))
+                        .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void お客様と管理者の保存は_403になり_保存しない() throws Exception {
+        mockMvc.perform(post(PATH).with(csrf()).with(user(CUSTOMER)).param("aiDraft", "大枠"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(PATH).with(csrf()).with(user(ADMIN)).param("aiDraft", "大枠"))
+                .andExpect(status().isForbidden());
+        verify(plannerPlanDetailService, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void ログインしていない保存は_ログイン画面へ送り_保存しない() throws Exception {
+        mockMvc.perform(post(PATH).with(csrf()).param("aiDraft", "大枠"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(plannerPlanDetailService, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void 保存しましたと_保存できなかった理由を_画面に出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)).flashAttr("saved", true))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("保存しました")));
+        mockMvc.perform(get(PATH).with(user(PLANNER)).flashAttr("errorMessage", "理由の文です"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("理由の文です")));
     }
 }
