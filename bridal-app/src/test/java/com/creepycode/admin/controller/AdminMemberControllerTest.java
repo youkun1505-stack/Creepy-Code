@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.creepycode.admin.dto.AdminMemberDetail;
 import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
+import com.creepycode.admin.dto.AdminMemberPlanRow;
 import com.creepycode.admin.service.AdminMemberService;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
@@ -174,9 +175,22 @@ class AdminMemberControllerTest {
     }
 
     @Test
+    void 詳細のプラン一覧に_プラン番号_状態_担当_更新日時と_プラン詳細へのリンクが出る() throws Exception {
+        when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(detailWithPlan()));
+
+        mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("プランの一覧")))
+                .andExpect(content().string(containsString("<td>7</td>")))
+                .andExpect(content().string(containsString("2026/11/20 08:00")))
+                .andExpect(content().string(containsString("href=\"/admin/plans/7\"")))
+                .andExpect(content().string(containsString("プランの詳細を見る")));
+    }
+
+    @Test
     void 詳細で_プランが無いときは_プランはまだありませんと出る() throws Exception {
         when(adminMemberService.findDetail(5L)).thenReturn(Optional.of(
-                new AdminMemberDetail(5L, "山田 花子", "hanako@example.com", "2026/11/05", "-", false, "", "")));
+                new AdminMemberDetail(5L, "山田 花子", "hanako@example.com", "2026/11/05", "-", false, "", "", List.of())));
 
         mockMvc.perform(get("/admin/members/5").with(user(ADMIN)))
                 .andExpect(status().isOk())
@@ -397,6 +411,7 @@ class AdminMemberControllerTest {
 
     private AdminMemberDetail detailWithPlan() {
         return new AdminMemberDetail(5L, "山田 花子", "hanako@example.com", "2026/11/05", "2026/11/20",
-                true, "担当プランナーが準備中", "山本 太郎");
+                true, "担当プランナーが準備中", "山本 太郎",
+                List.of(new AdminMemberPlanRow(7L, "担当プランナーが準備中", "山本 太郎", "2026/11/20 08:00")));
     }
 }
