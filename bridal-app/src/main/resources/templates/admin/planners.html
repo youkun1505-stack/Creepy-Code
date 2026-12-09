@@ -11,6 +11,9 @@
         <h1 class="page-title">プランナー管理</h1>
         <p class="page-lead">プランナーごとの担当中の件数と、いまの状態ごとの件数です。</p>
 
+        <!-- 対象が見つからなかったとき（プラン詳細 F-1 から戻ってきたとき）に出す知らせ -->
+        <p class="alert alert-danger" role="alert" th:if="${flashError}" th:text="${flashError}">そのプランは見つかりませんでした。</p>
+
         <p class="alert alert-info">
             「プランナーアサイン中」のプランは
             <strong th:text="${overview.assigningCount()}">0</strong> 件です。

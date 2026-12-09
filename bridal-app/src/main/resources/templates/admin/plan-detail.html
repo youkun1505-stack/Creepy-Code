@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>プランの詳細（管理者）</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 管理者用のプラン詳細（F-1）。プランナー管理・担当割り当て・会員詳細などから開く。メールアドレスと会話の履歴は出さない -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <a th:href="@{/admin/planners}">プランナー管理</a>
+            <span aria-current="page">プランの詳細</span>
+        </nav>
+
+        <h1 class="admin-title">プランの詳細</h1>
+        <p class="admin-lead">プランの状態・お客様・担当・中身を確かめられます。読むだけで、ここからは変更しません。</p>
+
+        <!-- 基本情報 -->
+        <section class="admin-plan-detail__section" aria-labelledby="planBasicTitle">
+            <h2 class="admin-plan-detail__heading" id="planBasicTitle">基本情報</h2>
+            <dl class="admin-plan-detail__list">
+                <dt>プラン番号</dt>
+                <dd th:text="${detail.planId()}">1</dd>
+                <dt>状態</dt>
+                <dd><span class="admin-plan-detail__status" th:text="${detail.statusLabel()}">AI提案確認中</span></dd>
+                <dt>お客様</dt>
+                <dd>
+                    <a class="admin-members__link" th:if="${detail.customer().linkable()}"
+                       th:href="@{/admin/members/{id}(id=${detail.customer().id()})}"
+                       th:text="${detail.customer().name()}">テスト 顧客</a>
+                    <span th:unless="${detail.customer().linkable()}" th:text="${detail.customer().name()}">テスト 顧客</span>
+                </dd>
+                <dt>担当プランナー</dt>
+                <dd>
+                    <a class="admin-members__link" th:if="${detail.planner().linkable()}"
+                       th:href="@{/admin/planners/{id}(id=${detail.planner().id()})}"
+                       th:text="${detail.planner().name()}">テスト プランナー</a>
+                    <span th:unless="${detail.planner().linkable()}" th:text="${detail.planner().name()}">未定</span>
+                </dd>
+                <dt>作成日時</dt>
+                <dd th:text="${detail.createdAt() != null ? #temporals.format(detail.createdAt(), 'yyyy/MM/dd HH:mm') : '—'}">2026/12/01 10:00</dd>
+                <dt>更新日時</dt>
+                <dd th:text="${detail.updatedAt() != null ? #temporals.format(detail.updatedAt(), 'yyyy/MM/dd HH:mm') : '—'}">2026/12/01 10:00</dd>
+                <dt>割り当て日時</dt>
+                <dd th:text="${detail.assignedAt() != null ? #temporals.format(detail.assignedAt(), 'yyyy/MM/dd HH:mm') : 'まだ割り当てていません'}">2026/12/01 10:00</dd>
+            </dl>
+        </section>
+
+        <!-- プランの大枠（AI が作ったもの）と、お客様の価値観の要点。読めないときは「表示できません」 -->
+        <section class="admin-plan-detail__section" aria-labelledby="planDraftTitle">
+            <h2 class="admin-plan-detail__heading" id="planDraftTitle">プランの大枠（AIが作ったもの）</h2>
+            <p class="admin-plan-detail__empty" th:unless="${detail.draft().readable()}">表示できません</p>
+
+            <div th:if="${detail.draft().readable()}">
+                <ol class="admin-plan-detail__draft">
+                    <li class="admin-plan-detail__draft-item" th:each="item : ${detail.draft().items()}">
+                        <h3 class="admin-plan-detail__item-label" th:text="${item.label()}">コンセプト</h3>
+                        <p th:text="${item.proposal()}">提案</p>
+                        <p class="admin-plan-detail__reason">
+                            <span>そう考えた理由：</span>
+                            <span th:text="${item.reason()}">理由</span>
+                        </p>
+                    </li>
+                </ol>
+
+                <h3 class="admin-plan-detail__sub">お客様の価値観の要点</h3>
+
+                <p class="admin-plan-detail__sub-label">大事にしていること</p>
+                <ul class="admin-plan-detail__points" th:unless="${#lists.isEmpty(detail.draft().important())}">
+                    <li th:each="point : ${detail.draft().important()}">
+                        <span th:text="${point.item()}">写真</span>
+                        <small th:if="${!#strings.isEmpty(point.reason())}" th:text="${point.reason()}">理由</small>
+                    </li>
+                </ul>
+                <p class="admin-plan-detail__empty" th:if="${#lists.isEmpty(detail.draft().important())}">特にありません</p>
+
+                <p class="admin-plan-detail__sub-label">削ってもよい部分</p>
+                <ul class="admin-plan-detail__points" th:unless="${#lists.isEmpty(detail.draft().removable())}">
+                    <li th:each="point : ${detail.draft().removable()}">
+                        <span th:text="${point.item()}">引出物</span>
+                        <small th:if="${!#strings.isEmpty(point.reason())}" th:text="${point.reason()}">理由</small>
+                    </li>
+                </ul>
+                <p class="admin-plan-detail__empty" th:if="${#lists.isEmpty(detail.draft().removable())}">特にありません</p>
+
+                <p class="admin-plan-detail__sub-label">削ってよい順</p>
+                <ol class="admin-plan-detail__points" th:unless="${#lists.isEmpty(detail.draft().removalOrder())}">
+                    <li th:each="name : ${detail.draft().removalOrder()}" th:text="${name}">引出物</li>
+                </ol>
+                <p class="admin-plan-detail__empty" th:if="${#lists.isEmpty(detail.draft().removalOrder())}">特にありません</p>
+            </div>
+        </section>
+
+        <!-- 詳細プラン（担当プランナーが作ったもの） -->
+        <section class="admin-plan-detail__section" aria-labelledby="plannerPlanTitle">
+            <h2 class="admin-plan-detail__heading" id="plannerPlanTitle">詳細プラン</h2>
+            <p class="admin-plan-detail__empty" th:if="${#strings.isEmpty(detail.plannerPlan())}">まだありません</p>
+            <p class="admin-plan-detail__text" th:unless="${#strings.isEmpty(detail.plannerPlan())}"
+               th:text="${detail.plannerPlan()}">詳細プランの本文</p>
+        </section>
+
+        <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
+        <section class="admin-plan-detail__section" aria-labelledby="answersTitle">
+            <h2 class="admin-plan-detail__heading" id="answersTitle">かんたん質問の答え</h2>
+            <p class="admin-plan-detail__empty" th:if="${#lists.isEmpty(detail.answerItems())}">まだ答えていません</p>
+            <dl class="admin-plan-detail__list" th:unless="${#lists.isEmpty(detail.answerItems())}">
+                <div class="admin-plan-detail__answer" th:each="item : ${detail.answerItems()}">
+                    <dt th:text="${item.label()}">理想のカップル像</dt>
+                    <dd>
+                        <span th:text="${item.value()}">値</span>
+                        <ul class="admin-plan-detail__points" th:unless="${#lists.isEmpty(item.details())}">
+                            <li th:each="detailText : ${item.details()}" th:text="${detailText}">細かい好み</li>
+                        </ul>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <!-- 見積（PLAN_OPTIONS の行）と合計 -->
+        <section class="admin-plan-detail__section" aria-labelledby="estimateTitle">
+            <h2 class="admin-plan-detail__heading" id="estimateTitle">見積</h2>
+            <p class="admin-plan-detail__empty" th:if="${#lists.isEmpty(detail.options())}">まだありません</p>
+            <div class="admin-plan-detail__scroll" th:unless="${#lists.isEmpty(detail.options())}">
+                <table class="admin-plan-detail__table">
+                    <caption class="admin-plan-detail__caption">プランに入っているアイテム</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">アイテム名</th>
+                            <th scope="col">カテゴリ</th>
+                            <th scope="col">数量</th>
+                            <th scope="col">単価</th>
+                            <th scope="col">小計</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${detail.options()}">
+                            <td th:text="${row.itemName()}">写真撮影</td>
+                            <td th:text="${row.category()}">撮影</td>
+                            <td th:text="${row.quantity()}">1</td>
+                            <td th:text="${#numbers.formatInteger(row.unitPrice(), 1, 'COMMA') + '円'}">100,000円</td>
+                            <td th:text="${#numbers.formatInteger(row.subtotal(), 1, 'COMMA') + '円'}">100,000円</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" colspan="4">合計</th>
+                            <td th:text="${#numbers.formatInteger(detail.total(), 1, 'COMMA') + '円'}">100,000円</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <p class="admin-members__back"><a th:href="@{/admin/planners}">プランナー管理に戻る</a></p>
+
+    </main>
+</body>
+</html>
