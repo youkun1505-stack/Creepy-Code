@@ -69,6 +69,9 @@ class PlannerPlanDetailServiceTest {
     @Mock
     private AiChatService aiChatService;
 
+    @Mock
+    private ConversationLogService conversationLogService;
+
     // 実物の JSON の読み書きを使う（保存する JSON の形を、マイプランと同じ読み方で確かめるため）
     @Spy
     private PlanDraftJson draftJson = new PlanDraftJson(new ObjectMapper());
@@ -111,6 +114,19 @@ class PlannerPlanDetailServiceTest {
         assertThat(detail.statusLabel()).isEqualTo("AI提案確認中");
         assertThat(detail.updatedAt()).isEqualTo(UPDATED_AT);
         assertThat(detail.draft()).isEqualTo(view);
+    }
+
+    @Test
+    void 担当のプランは会話履歴mdの本文を返す() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(conversationLogService.readContent(PLAN_ID)).thenReturn("# 会話履歴（プラン 10）");
+
+        PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
+
+        assertThat(detail.conversationLog()).isEqualTo("# 会話履歴（プラン 10）");
+        verify(conversationLogService).readContent(PLAN_ID);
     }
 
     @Test

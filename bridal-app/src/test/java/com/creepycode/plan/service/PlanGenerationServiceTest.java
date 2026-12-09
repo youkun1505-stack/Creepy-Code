@@ -49,6 +49,7 @@ class PlanGenerationServiceTest {
     private final PlanDraftAiService draftAiService = mock(PlanDraftAiService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlanDraftJson draftJson = new PlanDraftJson(objectMapper);
+    private final ConversationLogService conversationLogService = mock(ConversationLogService.class);
 
     // 正しい形の返事として、プラン用のダミーを使う
     private final String validResponse = new PlanDraftAiService(new DummyAiClient(), objectMapper).dummyDraft();
@@ -61,7 +62,7 @@ class PlanGenerationServiceTest {
     @BeforeEach
     void setUp() {
         service = new PlanGenerationService(answerRepository, planRepository, materialService, draftAiService,
-                draftJson, userLock);
+                draftJson, userLock, conversationLogService);
         when(materialService.build(eq(USER_ID), any())).thenReturn(material);
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         // 保存したときの状態を記録し、新しい行には番号を振る（DB の自動採番の代わり）
@@ -123,6 +124,17 @@ class PlanGenerationServiceTest {
         assertThat(draftJson.readDraft(plan.getAiDraft()).items()).hasSize(PlanItem.values().length);
         assertThat(draftJson.readValues(plan.getValueSummary()).important()).isNotEmpty();
         verify(materialService).build(USER_ID, answer);
+    }
+
+    @Test
+    void 会話履歴の記録が失敗してもプランはできたまま返す() {
+        latestAnswer(10L, "");
+        when(draftAiService.requestDraft(material)).thenReturn(validResponse);
+        doThrow(new RuntimeException("ファイルを書けません")).when(conversationLogService)
+                .record(eq(USER_ID), eq(NEW_PLAN_ID), eq(material), any(), any());
+
+        assertThat(service.generate(USER_ID)).isEqualTo(PlanGenerationResult.GENERATED);
+        verify(conversationLogService).record(eq(USER_ID), eq(NEW_PLAN_ID), eq(material), any(), any());
     }
 
     @Test

@@ -67,6 +67,12 @@
             </ol>
         </section>
 
+        <!-- 会話履歴 md（担当プランナーだけ。文字として表示し、HTMLには組み立てない） -->
+        <section class="plan-conversation-log" aria-labelledby="planConversationLogTitle">
+            <h2 class="plan-section-title" id="planConversationLogTitle">会話履歴（md）</h2>
+            <pre class="plan-conversation-log__content" th:text="${detail.conversationLog()}"></pre>
+        </section>
+
         <!-- 保存されたプランを読めなかったとき -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
             <p class="plan-notice__text">
