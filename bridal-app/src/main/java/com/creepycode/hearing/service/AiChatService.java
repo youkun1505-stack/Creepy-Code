@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionException;
@@ -26,6 +27,8 @@ import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
+import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.service.MyPlanService;
 
 /**
  * AI相談チャット（P-10）の業務ロジック。
@@ -68,20 +71,59 @@ public class AiChatService {
             ・返事は本文の文章だけを書く（見出しや JSON は付けない）
             """;
 
+    /** 深掘りモードの AI への指示。質問の一覧は持たず、毎回の材料から1問ずつ作らせる。 */
+    private static final String DEEP_INSTRUCTIONS = """
+            あなたは結婚式場のプランナーの助手です。
+            お客様の希望を深掘りするため、お客様に1問ずつ質問してください。
+            ・1回の返事で質問は1つだけにする
+            ・決まった質問の一覧はない。下の材料をもとに、まだ決まっていないことや、お客様の答えの中で詳しく聞きたいことを1つ作る
+            ・お客様が答えたら、まずひとこと受け止めてから次の質問をする
+            ・お客様が聞き返したとき（例：「おすすめはどっちですか？」）は、短く答えてから続ける
+            ・前に聞いたことを、同じように聞き直さない
+            ・「2/5」のような質問の番号は書かない
+            ・返事は本文の文章だけを書く（見出しや JSON は付けない）
+            """;
+
+    private static final String TASK_FIRST = "お客様への1問目を作ってください。ひとこと挨拶してから、質問を1つだけしてください。";
+    private static final String TASK_NEXT = "お客様の最後の発言をひとこと受け止めてから、次の質問を1つだけ作ってください。聞き返しなら、短く答えてから続けてください。";
+    private static final String TASK_SKIP = "お客様は今の質問を飛ばしました。同じ話題は聞かず、別の話題の質問を1つだけ作ってください。";
+    private static final String TASK_SUMMARY = "ここまでで分かったお客様の希望を、短くまとめてください。新しい質問はしないでください。";
+
+    /** 深掘りの「次の質問へ」で保存する、お客様の発言の文。答え1件として数える。 */
+    public static final String SKIP_TEXT = "（この質問は飛ばす）";
+
+    /** 深掘りの1回の質問の数。お客様の答えがこの件数たまると、まとめを出す。 */
+    public static final int ROUND_SIZE = 5;
+
+    /** 深掘りモードの回の状態。 */
+    public enum DeepDiveState {
+        /** 回が無い（自動で1問目を出す） */
+        NONE,
+        /** 回の途中（答えていない質問がある） */
+        IN_PROGRESS,
+        /** 回が終わっている（まとめが最後） */
+        FINISHED
+    }
+
     private final AiClient aiClient;
     private final AiChatMessageRepository chatRepository;
     private final OnboardingAnswerRepository answerRepository;
     private final ArchetypeMasterRepository archetypeRepository;
     private final HearingVisualService visualService;
+    private final MyPlanService myPlanService;
+    private final boolean dummyMode;
 
     public AiChatService(AiClient aiClient, AiChatMessageRepository chatRepository,
             OnboardingAnswerRepository answerRepository, ArchetypeMasterRepository archetypeRepository,
-            HearingVisualService visualService) {
+            HearingVisualService visualService, MyPlanService myPlanService,
+            @Value("${app.ai.mode:dummy}") String aiMode) {
         this.aiClient = aiClient;
         this.chatRepository = chatRepository;
         this.answerRepository = answerRepository;
         this.archetypeRepository = archetypeRepository;
         this.visualService = visualService;
+        this.myPlanService = myPlanService;
+        this.dummyMode = "dummy".equals(aiMode);
     }
 
     /**
@@ -154,8 +196,8 @@ public class AiChatService {
         LocalDateTime now = LocalDateTime.now();
         try {
             chatRepository.saveAll(List.of(
-                    newMessage(userId, AiChatMessage.ROLE_USER, savedContent, now),
-                    newMessage(userId, AiChatMessage.ROLE_AI, replyText, now)));
+                    newMessage(userId, AiChatMessage.ROLE_USER, savedContent, now, AiChatMessage.MODE_QUESTION),
+                    newMessage(userId, AiChatMessage.ROLE_AI, replyText, now, AiChatMessage.MODE_QUESTION)));
         } catch (DataAccessException | TransactionException e) {
             // DB に接続できない・commit に失敗すると TransactionException（Spring のトランザクションの例外）になる。
             // 返事は作れているので捨てず、保存できなかったことだけを呼び出し元に伝える。原因は最後の引数でスタックトレースに残す
@@ -263,9 +305,208 @@ public class AiChatService {
      * 仮の回答は作らない。
      */
     private String buildInstructions(Long userId) {
-        return answerRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
-                .map(answer -> INSTRUCTIONS + "\n" + describeAnswer(answer))
-                .orElse(INSTRUCTIONS);
+        String context = buildContext(userId);
+        return context.isEmpty() ? INSTRUCTIONS : INSTRUCTIONS + "\n" + context;
+    }
+
+    /**
+     * 深掘りモードの AI への指示。今回の作り方（task）を、末尾に付ける。
+     * 事前ヒアリングの回答とプランは、質問モードと同じ材料を使う（無いものは入れない）。
+     */
+    private String buildDeepInstructions(Long userId, String task) {
+        return DEEP_INSTRUCTIONS + "\n" + buildContext(userId) + "【今回の作り方】\n" + task + "\n";
+    }
+
+    /** AI への指示に足す材料（事前ヒアリングの回答と、今のプラン）。無ければ空の文字列。 */
+    private String buildContext(Long userId) {
+        StringBuilder text = new StringBuilder();
+        answerRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+                .ifPresent(answer -> text.append(describeAnswer(answer)));
+        text.append(describePlan(userId));
+        return text.toString();
+    }
+
+    /**
+     * 今のプラン（11項目の提案と、価値観の要点）を、AI に渡す文章にする。
+     * プランが無いとき、読めないときは空の文字列を返す（仮のプランは作らない）。
+     */
+    private String describePlan(Long userId) {
+        Optional<MyPlanView> found = myPlanService.findPlan(userId)
+                .map(myPlanService::buildView)
+                .filter(MyPlanView::readable);
+        if (found.isEmpty()) {
+            return "";
+        }
+        MyPlanView plan = found.get();
+        StringBuilder text = new StringBuilder("【今のプラン（AI が作った提案）】\n");
+        for (MyPlanView.Item item : plan.items()) {
+            text.append("・").append(item.label()).append("：").append(item.proposal()).append("\n");
+        }
+        text.append("【価値観の要点】\n");
+        for (MyPlanView.Point point : plan.important()) {
+            text.append("・大事にしていること：").append(point.item()).append("（").append(point.reason()).append("）\n");
+        }
+        for (MyPlanView.Point point : plan.removable()) {
+            text.append("・削ってもよいこと：").append(point.item()).append("（").append(point.reason()).append("）\n");
+        }
+        if (!plan.removalOrder().isEmpty()) {
+            text.append("・削ってよい順：").append(String.join("、", plan.removalOrder())).append("\n");
+        }
+        return text.toString();
+    }
+
+    /**
+     * 深掘りモードの回の状態を返す（画面の出し方を決める）。
+     * 最後の質問モードの発言より後にある、続いた深掘りの発言だけを見る。
+     */
+    public DeepDiveState deepDiveState(Long userId) {
+        return stateOf(currentRound(findHistory(userId)));
+    }
+
+    /**
+     * 深掘りモードで、回を1問目から始める（回が無いとき・回が終わったあとの「もう一度深掘りする」）。
+     * 回の途中のときは IllegalStateException を投げる（AI は呼ばない）。
+     * AI の呼び出しに失敗したときは、何も保存せず AiException を投げる。
+     * 保存に失敗したときは、質問を返して saved を false にする（発言の保存と同じ扱い）。
+     */
+    public ChatReply startDeepDive(Long userId) {
+        List<AiChatMessage> all = findHistory(userId);
+        if (stateOf(currentRound(all)) == DeepDiveState.IN_PROGRESS) {
+            throw new IllegalStateException("深掘りの回の途中なので、1問目は作りません。");
+        }
+        String question = dummyMode ? DeepDiveScript.question(0)
+                : requireReply(aiClient.generate(buildDeepInstructions(userId, TASK_FIRST),
+                        "【これまでのやり取り】\n" + renderHistory(limitHistory(toTurns(all)))));
+        LocalDateTime now = LocalDateTime.now();
+        boolean saved = saveMessages(List.of(
+                newMessage(userId, AiChatMessage.ROLE_AI, question, now, AiChatMessage.MODE_DEEPDIVE)));
+        return new ChatReply(question, saved);
+    }
+
+    /**
+     * 深掘りモードで、お客様の答えを受けて、次の質問（答えが5件目ならまとめ）を作って保存する。
+     * 答えは、この回だけ AI に渡し、履歴には添付のファイル名を付けて残す（添付の確かめは sendMessage と同じ）。
+     * 回の途中でないときは IllegalStateException を投げる。AI が失敗したときは何も保存せず AiException を投げる。
+     */
+    public ChatReply answerDeepDive(Long userId, String rawContent, AiAttachment attachment) {
+        String content = validate(rawContent);
+        AiAttachment checked = attachment == null ? null : checkAttachment(attachment);
+        String savedContent = checked == null ? content
+                : content + "\n（添付：" + checked.fileName() + "）";
+        return advanceDeepDive(userId, content, savedContent, checked, false);
+    }
+
+    /**
+     * 深掘りモードで、今の質問を飛ばして、別の話題の次の質問を作る（5件目ならまとめ）。
+     * 決まった文（SKIP_TEXT）をお客様の発言として保存し、答え1件として数える。
+     */
+    public ChatReply skipDeepDiveQuestion(Long userId) {
+        return advanceDeepDive(userId, SKIP_TEXT, SKIP_TEXT, null, true);
+    }
+
+    private ChatReply advanceDeepDive(Long userId, String userText, String savedText, AiAttachment checked,
+            boolean skipped) {
+        List<AiChatMessage> all = findHistory(userId);
+        List<AiChatMessage> round = currentRound(all);
+        if (stateOf(round) != DeepDiveState.IN_PROGRESS) {
+            throw new IllegalStateException("深掘りの回の途中ではありません。");
+        }
+        // この答えを足すと、回の答えは answered 件になる
+        int answered = (int) countAnswers(round) + 1;
+        String reply;
+        if (dummyMode) {
+            reply = answered == ROUND_SIZE ? DeepDiveScript.summary() : DeepDiveScript.question(answered);
+        } else {
+            String task = answered == ROUND_SIZE ? TASK_SUMMARY : (skipped ? TASK_SKIP : TASK_NEXT);
+            List<ChatTurn> turns = new ArrayList<>(limitHistory(toTurns(all)));
+            turns.add(new ChatTurn(AiChatMessage.ROLE_USER, userText));
+            String instructions = buildDeepInstructions(userId, task);
+            String raw = checked == null ? aiClient.generateReply(instructions, turns)
+                    : aiClient.generateReply(instructions, turns, checked);
+            reply = requireReply(raw);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean saved = saveMessages(List.of(
+                newMessage(userId, AiChatMessage.ROLE_USER, savedText, now, AiChatMessage.MODE_DEEPDIVE),
+                newMessage(userId, AiChatMessage.ROLE_AI, reply, now, AiChatMessage.MODE_DEEPDIVE)));
+        return new ChatReply(reply, saved);
+    }
+
+    /** 回の状態を求める。回が無い・答えていない質問がある・まとめまで終わっている、のどれか。 */
+    static DeepDiveState stateOf(List<AiChatMessage> round) {
+        if (round.isEmpty()) {
+            return DeepDiveState.NONE;
+        }
+        long answers = countAnswers(round);
+        boolean lastIsAi = AiChatMessage.ROLE_AI.equals(round.get(round.size() - 1).getRole());
+        return lastIsAi && answers > 0 && answers % ROUND_SIZE == 0 ? DeepDiveState.FINISHED : DeepDiveState.IN_PROGRESS;
+    }
+
+    /**
+     * 今の回の発言を返す。最後の質問モードの発言より後の、続いた深掘りの発言のうち、
+     * 回の区切り（まとめのあとの AI の質問。AI の発言が2つ続いたところ）より後だけ。
+     */
+    static List<AiChatMessage> currentRound(List<AiChatMessage> all) {
+        int start = 0;
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (!AiChatMessage.MODE_DEEPDIVE.equals(all.get(i).getMode())) {
+                start = i + 1;
+                break;
+            }
+        }
+        List<AiChatMessage> run = all.subList(start, all.size());
+        int roundStart = 0;
+        for (int i = 1; i < run.size(); i++) {
+            if (AiChatMessage.ROLE_AI.equals(run.get(i).getRole())
+                    && AiChatMessage.ROLE_AI.equals(run.get(i - 1).getRole())) {
+                roundStart = i;
+            }
+        }
+        return run.subList(roundStart, run.size());
+    }
+
+    private static long countAnswers(List<AiChatMessage> round) {
+        return round.stream().filter(m -> AiChatMessage.ROLE_USER.equals(m.getRole())).count();
+    }
+
+    private static List<ChatTurn> toTurns(List<AiChatMessage> messages) {
+        List<ChatTurn> turns = new ArrayList<>();
+        for (AiChatMessage message : messages) {
+            turns.add(new ChatTurn(message.getRole(), message.getContent()));
+        }
+        return turns;
+    }
+
+    /** AI に渡す文章にする（発言を1行ずつ、お客様と AI の名前を付けて並べる）。 */
+    private static String renderHistory(List<ChatTurn> turns) {
+        if (turns.isEmpty()) {
+            return "（まだやり取りはありません）\n";
+        }
+        StringBuilder text = new StringBuilder();
+        for (ChatTurn turn : turns) {
+            text.append(AiChatMessage.ROLE_USER.equals(turn.role()) ? "お客様：" : "AI：")
+                    .append(turn.content()).append("\n");
+        }
+        return text.toString();
+    }
+
+    private static String requireReply(String reply) {
+        if (reply == null || reply.isBlank()) {
+            throw new AiException("AI の返事が空でした。");
+        }
+        return reply.strip();
+    }
+
+    /** 発言を保存する。DB の失敗は例外にせず false を返す（返事は画面に出す）。 */
+    private boolean saveMessages(List<AiChatMessage> messages) {
+        try {
+            chatRepository.saveAll(messages);
+            return true;
+        } catch (DataAccessException | TransactionException e) {
+            log.warn("AI相談の発言を保存できませんでした（返事は画面に出します）：{}：{}",
+                    e.getClass().getName(), e.getMessage(), e);
+            return false;
+        }
     }
 
     /**
@@ -324,10 +565,11 @@ public class AiChatService {
         return value == null || value.isBlank() ? "特になし" : value;
     }
 
-    private AiChatMessage newMessage(Long userId, String role, String content, LocalDateTime createdAt) {
+    private AiChatMessage newMessage(Long userId, String role, String content, LocalDateTime createdAt, String mode) {
         AiChatMessage message = new AiChatMessage();
         message.setUserId(userId);
         message.setRole(role);
+        message.setMode(mode);
         message.setContent(content);
         message.setCreatedAt(createdAt);
         return message;

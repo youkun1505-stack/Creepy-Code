@@ -42,6 +42,7 @@ import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
+import com.creepycode.plan.service.MyPlanService;
 
 /**
  * AI相談チャットの Service のテスト（DB は使わず、リポジトリと AI はテスト用の偽物にする）。
@@ -60,8 +61,10 @@ class AiChatServiceTest {
     private final ArchetypeMasterRepository archetypeRepository = mock(ArchetypeMasterRepository.class);
     private final HearingVisualService visualService = mock(HearingVisualService.class);
 
+    private final MyPlanService myPlanService = mock(MyPlanService.class);
+
     private final AiChatService service = new AiChatService(aiClient, chatRepository, answerRepository,
-            archetypeRepository, visualService);
+            archetypeRepository, visualService, myPlanService, "dummy");
 
     @BeforeEach
     void setUp() {
