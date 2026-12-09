@@ -1,4 +1,4 @@
-// AIに相談する画面（P-10）：発言（と任意で添付ファイル1件）をサーバーに送り、返事を吹き出しに足す（画面は読み込み直さない）
+// AIに相談する画面（P-10）：深掘りモードと質問モードの送信を、サーバーに送って返事を吹き出しに足す（画面は読み込み直さない）
 (function () {
     const form = document.getElementById('chatForm');
     if (!form) {
@@ -15,12 +15,25 @@
     const fileInput = document.getElementById('chatFile');
     const fileName = document.getElementById('chatFileName');
     const fileClear = document.getElementById('chatFileClear');
+    const skipButton = document.getElementById('chatSkip');
+    const restartButton = document.getElementById('chatRestart');
+    const inputArea = document.getElementById('chatInputArea');
+    const finishBox = document.getElementById('chatFinish');
     // 履歴が無いときの案内。最初の発言が入ったら取り除く
     let guide = document.getElementById('chatGuide');
     // CSRF トークンは、Spring Security が有効なときだけ画面に入っている
     const csrfToken = document.querySelector('meta[name="_csrf"]');
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]');
-    const sendUrl = form.dataset.sendUrl;
+    // 画面の状態（サーバーが画面を出したときの値）
+    const deepMode = form.dataset.mode === 'deepdive';
+    const needsFirst = form.dataset.needsFirst === 'true';
+    const skipText = form.dataset.skipText || '';
+    const urls = {
+        messages: form.dataset.messagesUrl,
+        answers: form.dataset.answersUrl,
+        skip: form.dataset.skipUrl,
+        start: form.dataset.startUrl,
+    };
     const GENERIC_ERROR = '通信がうまくいかなかったか、サーバーで問題が起きました。もう一度お試しください。';
     const GIVE_UP_ERROR = 'AI の返事を作れませんでした。お手数ですが、プランナーにプランの作成をご依頼ください。';
     // 添付の上限と種類（サーバーでも同じ確認をする。ここは送る前に案内を出すためのもの）
@@ -31,9 +44,8 @@
     const FILE_EMPTY_ERROR = '中身が空のファイルは送れません。別のファイルを選んでください。';
 
     let busy = false;
-    // やり直しのときに同じ発言・添付をもう一度送るため、直前に送った内容を覚えておく
-    let pendingContent = '';
-    let pendingFile = null;
+    // やり直しのときに同じ送信をもう一度行うため、直前の送信の中身（関数）を覚えておく
+    let retryAction = null;
 
     // 発言を1件、吹き出しとして一覧の下に足す。本文は textContent で入れる（HTML として解釈しない）
     // note を渡したときは、吹き出しの下に案内の文を添える（保存できなかった旨など）
@@ -100,6 +112,26 @@
         errorBox.classList.remove('d-none');
     }
 
+    // 送信のあいだは、送信・次の質問へ・もう一度深掘りするを押せないようにする
+    function setBusy(on) {
+        submitButton.disabled = on;
+        if (skipButton) {
+            skipButton.disabled = on;
+        }
+        if (restartButton) {
+            restartButton.disabled = on;
+        }
+    }
+
+    // 回が終わったとき（まとめのあと）は入力欄を隠し、［もう一度深掘りする］を出す。回が始まれば入力欄を出す
+    function setFinished(finished) {
+        if (!deepMode) {
+            return;
+        }
+        inputArea.classList.toggle('d-none', finished);
+        finishBox.classList.toggle('d-none', !finished);
+    }
+
     function updateCount() {
         countNow.textContent = String(input.value.length);
     }
@@ -133,10 +165,10 @@
         fileClear.classList.toggle('d-none', !file);
     }
 
-    // 添付を空にする。古い失敗の「やり直す」は消し、覚えておいた添付も外す（外したファイルが後から送られないように）
+    // 添付を空にする。古い失敗の「やり直す」は消し、覚えておいた送信も外す（外したファイルが後から送られないように）
     function clearFile() {
         fileInput.value = '';
-        pendingFile = null;
+        retryAction = null;
         hideError();
         updateFileView();
     }
@@ -161,58 +193,115 @@
         return data;
     }
 
-    async function send(content, file) {
+    // 1回の送信を行う。task は送信の中身（非同期の関数）。「やり直す」は同じ task をもう一度行う
+    function runTask(task) {
         if (busy) {
             return;
         }
         busy = true;
-        pendingContent = content;
-        pendingFile = file;
-        submitButton.disabled = true;
+        retryAction = task;
+        setBusy(true);
         hideError();
         setPending(true);
-        try {
-            const response = await fetch(sendUrl, {
-                method: 'POST',
-                headers: buildHeaders(!file),
-                body: file ? buildFormData(content, file) : JSON.stringify({ content: content }),
-            });
-            // 壊れた応答（JSON として読めない）のときは null になり、下の汎用の文を出す
-            const result = await response.json().catch(function () { return null; });
-            if (response.ok && result && result.ok === true && typeof result.reply === 'string') {
-                // 履歴と同じ形で、添付があれば「（添付：ファイル名）」を発言の後ろに付けて出す
-                const shown = file ? content + '\n（添付：' + file.name + '）' : content;
-                addBubble('USER', shown);
-                // 保存できなかったときは、返事の吹き出しに案内を添える（入力欄の扱いは成功時と同じ）
-                const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
-                const reply = addBubble('AI', result.reply, notice);
-                hideGuide();
-                // 返事を待つあいだに利用者が書き換えていたら、その文は消さない
-                if (input.value === content) {
-                    input.value = '';
-                    updateCount();
-                }
-                // 送ったファイルは空にする（返事を待つあいだに選び直されていたら、その選択は消さない）
-                if (file && selectedFile() === file) {
-                    clearFile();
-                }
-                scrollToLatest(reply);
-            } else if (response.status === 502 && result && result.giveUp === true) {
-                // 何度も失敗したときは、やり直しではなくプランナーへの依頼を案内する
-                showError(GIVE_UP_ERROR, false);
-            } else if ((response.status === 400 || response.status === 502)
-                    && result && typeof result.message === 'string' && result.message) {
-                showError(result.message, true);
-            } else {
-                showError(GENERIC_ERROR, true);
-            }
-        } catch (error) {
+        task().catch(function () {
             showError(GENERIC_ERROR, true);
-        } finally {
+        }).finally(function () {
             busy = false;
-            submitButton.disabled = false;
+            setBusy(false);
             setPending(false);
+        });
+    }
+
+    // サーバーへ送って、応答の JSON を読む。壊れた応答（JSON として読めない）のときは result が null になる
+    async function post(url, body, asJson) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: buildHeaders(asJson),
+            body: body,
+        });
+        const result = await response.json().catch(function () { return null; });
+        return { response: response, result: result };
+    }
+
+    function isSuccess(response, result) {
+        return response.ok && result && result.ok === true && typeof result.reply === 'string';
+    }
+
+    // 失敗のときの案内。409 は画面を読み直してもらう（やり直しはしない）
+    function showFailure(response, result) {
+        if (response.status === 409 && result && typeof result.message === 'string') {
+            showError(result.message, false);
+        } else if (response.status === 502 && result && result.giveUp === true) {
+            // 何度も失敗したときは、やり直しではなくプランナーへの依頼を案内する
+            showError(GIVE_UP_ERROR, false);
+        } else if ((response.status === 400 || response.status === 502)
+                && result && typeof result.message === 'string' && result.message) {
+            showError(result.message, true);
+        } else {
+            showError(GENERIC_ERROR, true);
         }
+    }
+
+    // 返事を吹き出しに足し、回が終わったかで画面を切り替える。userText があれば、先に利用者の吹き出しを足す
+    function applyReply(result, userText) {
+        if (userText) {
+            addBubble('USER', userText);
+        }
+        // 保存できなかったときは、返事の吹き出しに案内を添える
+        const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
+        const reply = addBubble('AI', result.reply, notice);
+        hideGuide();
+        setFinished(result.done === true);
+        scrollToLatest(reply);
+    }
+
+    // 発言（と任意で添付ファイル1件）を送る。深掘りモードなら答えとして、質問モードなら質問として送る
+    function sendMessage(content, file) {
+        runTask(async function () {
+            const url = deepMode ? urls.answers : urls.messages;
+            const body = file ? buildFormData(content, file) : JSON.stringify({ content: content });
+            const sent = await post(url, body, !file);
+            if (!isSuccess(sent.response, sent.result)) {
+                showFailure(sent.response, sent.result);
+                return;
+            }
+            // 履歴と同じ形で、添付があれば「（添付：ファイル名）」を発言の後ろに付けて出す
+            const shown = file ? content + '\n（添付：' + file.name + '）' : content;
+            applyReply(sent.result, shown);
+            // 返事を待つあいだに利用者が書き換えていたら、その文は消さない
+            if (input.value === content) {
+                input.value = '';
+                updateCount();
+            }
+            // 送ったファイルは空にする（返事を待つあいだに選び直されていたら、その選択は消さない）
+            if (file && selectedFile() === file) {
+                clearFile();
+            }
+        });
+    }
+
+    // 深掘りの1問目を頼む（回が無いときの自動と、［もう一度深掘りする］）
+    function startQuestion() {
+        runTask(async function () {
+            const sent = await post(urls.start, '', false);
+            if (!isSuccess(sent.response, sent.result)) {
+                showFailure(sent.response, sent.result);
+                return;
+            }
+            applyReply(sent.result, null);
+        });
+    }
+
+    // ［次の質問へ］：今の質問を飛ばして、別の話題の次の質問を出してもらう
+    function skipQuestion() {
+        runTask(async function () {
+            const sent = await post(urls.skip, '', false);
+            if (!isSuccess(sent.response, sent.result)) {
+                showFailure(sent.response, sent.result);
+                return;
+            }
+            applyReply(sent.result, skipText);
+        });
     }
 
     form.addEventListener('submit', function (event) {
@@ -229,12 +318,26 @@
             showError(problem, false);
             return;
         }
-        send(content, file);
+        sendMessage(content, file);
     });
 
     retryButton.addEventListener('click', function () {
-        send(pendingContent, pendingFile);
+        if (retryAction) {
+            runTask(retryAction);
+        }
     });
+
+    if (skipButton) {
+        skipButton.addEventListener('click', function () {
+            skipQuestion();
+        });
+    }
+
+    if (restartButton) {
+        restartButton.addEventListener('click', function () {
+            startQuestion();
+        });
+    }
 
     // ファイルを選んだとき：送れない種類・大きさなら案内を出し、欄から外す（送らせない）
     fileInput.addEventListener('change', function () {
@@ -244,8 +347,8 @@
             showError(problem, false);
             return;
         }
-        // 別のファイルを選び直したときも、古い失敗の「やり直す」は消す（覚えていた添付は外す）
-        pendingFile = null;
+        // 別のファイルを選び直したときも、古い失敗の「やり直す」は消す（覚えていた送信は外す）
+        retryAction = null;
         hideError();
         updateFileView();
     });
@@ -276,5 +379,9 @@
     input.addEventListener('input', updateCount);
     updateCount();
     updateFileView();
+    // 深掘りモードで回が無いときは、1問目を自動で頼む（画面を開いたとき・切り替えたとき）
+    if (deepMode && needsFirst) {
+        startQuestion();
+    }
     scrollToLatest();
 })();

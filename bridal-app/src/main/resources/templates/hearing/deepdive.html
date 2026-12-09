@@ -9,12 +9,12 @@
         <h1 class="page-title">AIに相談する</h1>
         <p class="page-lead">結婚式で気になることを、気軽に聞いてください。</p>
         <!-- AI の利用の説明。履歴の有無に関係なく、いつも見える場所に出す -->
-        <p class="deepdive-notice" id="aiNotice">このサービスではChatGPTを使用しています。入力した内容と事前ヒアリングの回答は、OpenAI に送られます。</p>
+        <p class="deepdive-notice" id="aiNotice">このサービスではChatGPTを使用しています。入力した内容と事前ヒアリングの回答は、OpenAI に送られます。今のプランも送られます。</p>
 
         <div class="deepdive-layout">
         <section class="deepdive-chat" aria-label="AIとの相談">
-            <!-- 履歴が無いときだけ出す、相談のしかたの案内 -->
-            <div class="deepdive-chat__guide" id="chatGuide" th:if="${#lists.isEmpty(chatMessages)}">
+            <!-- 履歴が無いときだけ出す、相談のしかたの案内（質問モードのとき） -->
+            <div class="deepdive-chat__guide" id="chatGuide" th:if="${#lists.isEmpty(chatMessages) and !deepMode}">
                 <p class="deepdive-chat__guide-title">たとえば、こんな相談ができます</p>
                 <ul class="deepdive-chat__examples">
                     <li>予算が少なくても、満足できる披露宴はできますか？</li>
@@ -35,9 +35,31 @@
                 </li>
             </ol>
 
-            <!-- 送信の入力欄。送信は JavaScript（fetch）で行い、画面を読み込み直さない -->
+            <!-- 送信の入力欄。送信は JavaScript（fetch）で行い、画面を読み込み直さない。
+                 data-mode：深掘りか質問か。送信先の URL と、深掘りの1問目を自動で頼むかを持つ -->
             <form class="deepdive-chat__form" id="chatForm" method="post"
-                  th:data-send-url="@{/hearing/deepdive/messages}">
+                  th:data-mode="${deepMode} ? 'deepdive' : 'question'"
+                  th:data-messages-url="@{/hearing/deepdive/messages}"
+                  th:data-answers-url="@{/hearing/deepdive/answers}"
+                  th:data-skip-url="@{/hearing/deepdive/skip}"
+                  th:data-start-url="@{/hearing/deepdive/start}"
+                  th:data-needs-first="${needsFirstQuestion}"
+                  th:data-skip-text="${skipText}">
+                <!-- 2つのモードの切り替え（送信ボタンの近く）。プランが無いときは深掘りを押せず、理由を出す -->
+                <div class="deepdive-chat__modes" role="group" aria-label="相談のしかた">
+                    <a class="deepdive-chat__mode" th:if="${canDeepDive}"
+                       th:classappend="${deepMode} ? 'is-active'"
+                       th:href="@{/hearing/deepdive(mode='deepdive')}"
+                       th:aria-current="${deepMode} ? 'page'">深掘りモード</a>
+                    <span class="deepdive-chat__mode is-disabled" th:unless="${canDeepDive}"
+                          aria-disabled="true" aria-describedby="planReason">深掘りモード</span>
+                    <a class="deepdive-chat__mode" th:classappend="${!deepMode} ? 'is-active'"
+                       th:href="@{/hearing/deepdive(mode='question')}"
+                       th:aria-current="${!deepMode} ? 'page'">質問モード</a>
+                    <p class="deepdive-chat__mode-note" id="planReason" th:unless="${canDeepDive}"
+                       th:text="${planReason}">プランができると使えます</p>
+                </div>
+
                 <!-- 返事を待つあいだの表示と、失敗したときの表示。
                      スマホでは入力欄が画面の下に付いてくるので、その中に置いて隠れないようにする -->
                 <p class="deepdive-chat__pending d-none" id="chatPending" role="status">考えています…</p>
@@ -46,27 +68,50 @@
                     <p class="deepdive-chat__error-message" id="chatErrorMessage"></p>
                     <button type="button" class="deepdive-chat__submit deepdive-chat__retry" id="chatRetry">やり直す</button>
                 </div>
-                <label class="form-label" for="chatInput">相談の内容</label>
-                <textarea class="form-control" id="chatInput" rows="3" th:maxlength="${maxChatLength}"></textarea>
-                <!-- 添付（任意）：画像（PNG・JPEG）か PDF を1つ。保存はせず、この1回の相談にだけ使う -->
-                <div class="deepdive-chat__attach">
-                    <input type="file" class="deepdive-chat__file-input" id="chatFile"
-                           accept="image/png,image/jpeg,application/pdf" aria-describedby="chatFileHint">
-                    <label class="deepdive-chat__attach-button" for="chatFile">ファイルを選ぶ</label>
-                    <span class="deepdive-chat__file-name" id="chatFileName" aria-live="polite">選ばれていません</span>
-                    <button type="button" class="deepdive-chat__file-clear d-none" id="chatFileClear">添付を取り消す</button>
-                    <p class="deepdive-chat__attach-hint" id="chatFileHint">PNG・JPEG・PDF を1つ、10MBまで。保存されません。</p>
-                </div>
-                <div class="deepdive-chat__form-footer">
-                    <div class="deepdive-chat__meta">
-                        <span class="deepdive-chat__shortcut">Ctrl + Enter で送信</span>
-                        <p class="deepdive-chat__count">
-                            <span id="chatCountNow">0</span> / <span th:text="${maxChatLength}">1000</span>字
-                        </p>
+
+                <!-- 入力欄のまとまり。回が終わったあと（深掘りモード）は隠し、下の［もう一度深掘りする］を出す -->
+                <div class="deepdive-chat__input" id="chatInputArea" th:classappend="${deepFinished} ? 'd-none'">
+                    <label class="form-label" for="chatInput"
+                           th:text="${deepMode} ? 'AI の質問への答え' : '相談の内容'">相談の内容</label>
+                    <textarea class="form-control" id="chatInput" rows="3" th:maxlength="${maxChatLength}"></textarea>
+                    <!-- 添付（任意）：画像（PNG・JPEG）か PDF を1つ。保存はせず、この1回の相談にだけ使う -->
+                    <div class="deepdive-chat__attach">
+                        <input type="file" class="deepdive-chat__file-input" id="chatFile"
+                               accept="image/png,image/jpeg,application/pdf" aria-describedby="chatFileHint">
+                        <label class="deepdive-chat__attach-button" for="chatFile">ファイルを選ぶ</label>
+                        <span class="deepdive-chat__file-name" id="chatFileName" aria-live="polite">選ばれていません</span>
+                        <button type="button" class="deepdive-chat__file-clear d-none" id="chatFileClear">添付を取り消す</button>
+                        <p class="deepdive-chat__attach-hint" id="chatFileHint">PNG・JPEG・PDF を1つ、10MBまで。保存されません。</p>
                     </div>
-                    <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
+                    <div class="deepdive-chat__form-footer">
+                        <div class="deepdive-chat__meta">
+                            <span class="deepdive-chat__shortcut">Ctrl + Enter で送信</span>
+                            <p class="deepdive-chat__count">
+                                <span id="chatCountNow">0</span> / <span th:text="${maxChatLength}">1000</span>字
+                            </p>
+                        </div>
+                        <div class="deepdive-chat__actions">
+                            <!-- 深掘りモードの回の途中だけ。今の質問を飛ばして、別の話題の質問を出してもらう -->
+                            <button type="button" class="deepdive-chat__skip" id="chatSkip" th:if="${deepMode}">次の質問へ</button>
+                            <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 深掘りの回が終わったあと（まとめのあと）。反映（塗り）と［もう一度深掘りする］（枠）。
+                     反映は、下の reflectForm を form 属性で送る（form は入れ子にできないため、チャットの form の外に置く） -->
+                <div class="deepdive-chat__finish" id="chatFinish" th:classappend="${deepFinished} ? '' : 'd-none'">
+                    <p class="deepdive-chat__finish-text">ここまでの相談は、いったん区切りです。</p>
+                    <div class="deepdive-chat__finish-actions">
+                        <button type="submit" form="reflectForm" class="deepdive-chat__submit" id="chatReflect"
+                                th:if="${canReflect}">相談した内容をプランに反映する</button>
+                        <button type="button" class="deepdive-chat__restart" id="chatRestart">もう一度深掘りする</button>
+                    </div>
                 </div>
             </form>
+            <!-- まとめのあとの反映の送信（中身は持たない。CSRF の印は Thymeleaf が入れる）。チャットの欄の form の外に置く -->
+            <form id="reflectForm" class="d-none" th:if="${canReflect}"
+                  th:action="@{/plan/generating/reflect}" method="post"></form>
         </section>
 
             <!-- 右の列：AI が作ったプランと、かんたん質問の答え。広い画面ではチャットの横、狭い画面では下に並ぶ -->

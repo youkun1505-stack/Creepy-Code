@@ -1,0 +1,433 @@
+package com.creepycode.hearing.controller;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.service.LoginUser;
+import com.creepycode.common.ai.AiAttachment;
+import com.creepycode.common.config.SecurityConfig;
+import com.creepycode.common.exception.AiException;
+import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.hearing.service.AiChatService.DeepDiveState;
+import com.creepycode.hearing.service.ChatReply;
+import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.plan.service.MyPlanService;
+
+/**
+ * AI相談（P-10）の深掘りモードと質問モードのテスト。
+ * 画面の出し分け（モード・回の状態）と、深掘りの各 POST（答え・次の質問へ・1問目）の応答と失敗の数え方を確かめる。
+ * DB は使わず、Service は偽物にする。ログインは顧客（USER_ID は 1）。
+ */
+@WebMvcTest(DeepDiveController.class)
+@Import(SecurityConfig.class)
+class DeepDiveModeControllerTest {
+
+    private static final String PAGE = "/hearing/deepdive";
+    private static final String ANSWERS = "/hearing/deepdive/answers";
+    private static final String SKIP = "/hearing/deepdive/skip";
+    private static final String START = "/hearing/deepdive/start";
+    private static final String NO_PLAN_REASON = "プランができると使えます";
+    // 種類の印（先頭のバイト）だけを持つ、ダミーの中身
+    private static final byte[] PNG_DATA = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 };
+    private static final LoginUser CUSTOMER =
+            new LoginUser(1L, "customer@example.com", null, "テスト 顧客", UserRole.CUSTOMER);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AiChatService aiChatService;
+
+    @MockitoBean
+    private MyPlanService myPlanService;
+
+    // SecurityConfig が使う（このテストではログインの確かめはしないので、偽物でよい）
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @BeforeEach
+    void setUp() {
+        when(aiChatService.findHistory(anyLong())).thenReturn(List.of());
+    }
+
+    // ---- 画面の出し分け ----
+
+    @Test
+    void プランがあれば_モードの指定が無いとき深掘りモードで開き_回が無いので1問目を頼む() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("deepMode", true))
+                .andExpect(model().attribute("canDeepDive", true))
+                .andExpect(model().attribute("needsFirstQuestion", true))
+                .andExpect(model().attribute("deepFinished", false))
+                .andExpect(content().string(containsString("data-mode=\"deepdive\"")))
+                .andExpect(content().string(containsString("data-needs-first=\"true\"")))
+                .andExpect(content().string(containsString("id=\"chatSkip\"")));
+    }
+
+    @Test
+    void 回の途中なら_1問目は頼まず_続きから() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("deepMode", true))
+                .andExpect(model().attribute("needsFirstQuestion", false))
+                .andExpect(model().attribute("deepFinished", false))
+                .andExpect(content().string(containsString("data-needs-first=\"false\"")));
+    }
+
+    @Test
+    void 回が終わっていれば_まとめのあとの欄を出し_入力欄は隠す() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("deepFinished", true))
+                .andExpect(model().attribute("needsFirstQuestion", false))
+                .andExpect(content().string(containsString("id=\"chatRestart\"")))
+                .andExpect(content().string(containsString("deepdive-chat__input d-none")))
+                .andExpect(content().string(containsString("id=\"chatFinish\"")));
+    }
+
+    @Test
+    void 回が終わって反映できるときは_まとめのあとの欄に反映のボタンを出し_もう一度は枠で出す() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("canReflect", true))
+                .andExpect(content().string(containsString("id=\"reflectForm\"")))
+                .andExpect(content().string(containsString("form=\"reflectForm\" class=\"deepdive-chat__submit\" id=\"chatReflect\"")))
+                .andExpect(content().string(containsString("class=\"deepdive-chat__restart\" id=\"chatRestart\"")))
+                .andExpect(content().string(containsString("id=\"chatFinish\"")));
+    }
+
+    @Test
+    void 回が終わっていても_反映できない状態なら_まとめのあとの欄に反映のボタンは出さない() throws Exception {
+        Plan plan = new Plan();
+        plan.setStatus(PlanStatus.CREATING);
+        plan.setAiDraft("{}");
+        when(myPlanService.findPlan(1L)).thenReturn(Optional.of(plan));
+        when(myPlanService.buildView(plan)).thenReturn(new MyPlanView("作成中", true,
+                List.of(new MyPlanView.Item("concept", "コンセプト", "森の中のガーデンで、ゆったりと", "理由")),
+                List.of(), List.of(), List.of(), false, LocalDateTime.of(2026, 12, 9, 10, 0)));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("canReflect", false))
+                .andExpect(content().string(not(containsString("id=\"reflectForm\""))))
+                .andExpect(content().string(not(containsString("id=\"chatReflect\""))))
+                .andExpect(content().string(containsString("id=\"chatRestart\"")));
+    }
+
+    @Test
+    void 質問モードを指定したら_プランがあっても質問モードで開き_回の状態は見ない() throws Exception {
+        givenPlanReadable();
+
+        mockMvc.perform(get(PAGE).param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(model().attribute("deepMode", false))
+                .andExpect(model().attribute("canDeepDive", true))
+                .andExpect(content().string(containsString("data-mode=\"question\"")))
+                .andExpect(content().string(not(containsString("id=\"chatSkip\""))));
+
+        verify(aiChatService, never()).deepDiveState(anyLong());
+    }
+
+    @Test
+    void プランが無ければ_深掘りモードを押せず理由を出し_質問モードで開く() throws Exception {
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("deepMode", false))
+                .andExpect(model().attribute("canDeepDive", false))
+                .andExpect(model().attribute("planReason", NO_PLAN_REASON))
+                .andExpect(content().string(containsString("aria-disabled=\"true\"")))
+                .andExpect(content().string(containsString(NO_PLAN_REASON)))
+                .andExpect(content().string(containsString("data-mode=\"question\"")));
+
+        verify(aiChatService, never()).deepDiveState(anyLong());
+    }
+
+    @Test
+    void プランが無いのに深掘りモードを指定しても_質問モードで開く() throws Exception {
+        mockMvc.perform(get(PAGE).param("mode", "deepdive").with(user(CUSTOMER)))
+                .andExpect(model().attribute("deepMode", false))
+                .andExpect(content().string(containsString(NO_PLAN_REASON)));
+    }
+
+    @Test
+    void 画面に_質問の番号の2_5は出さない() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("2/5"))))
+                .andExpect(content().string(not(containsString("2 / 5"))));
+    }
+
+    @Test
+    void プランに反映のボタンは_回の状態によらず従来の条件のまま() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("action=\"/plan/generating/reflect\"")));
+    }
+
+    // ---- 深掘りの答え（JSON と添付つき） ----
+
+    @Test
+    void 答えを受けると_次の質問を返し_回が終わったら_doneがtrue() throws Exception {
+        when(aiChatService.answerDeepDive(eq(1L), anyString(), any())).thenReturn(new ChatReply("まとめです。", true));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        sendJson(ANSWERS, "{\"content\":\"式は秋がいいです\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.reply").value("まとめです。"))
+                .andExpect(jsonPath("$.done").value(true));
+
+        verify(aiChatService).answerDeepDive(1L, "式は秋がいいです", null);
+    }
+
+    @Test
+    void 答えのあとも回の途中なら_doneはfalse() throws Exception {
+        when(aiChatService.answerDeepDive(eq(1L), anyString(), any())).thenReturn(new ChatReply("次の質問です。", true));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("次の質問です。"))
+                .andExpect(jsonPath("$.done").value(false));
+    }
+
+    @Test
+    void 答えが空なら_AIを呼ばず400と理由を返す() throws Exception {
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any()))
+                .thenThrow(new IllegalArgumentException("発言を入力してください。"));
+
+        sendJson(ANSWERS, "{\"content\":\"\"}", null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.message").value("発言を入力してください。"));
+    }
+
+    @Test
+    void 答えに添付がつくと_ファイルを受け取って深掘りの答えとして送る() throws Exception {
+        when(aiChatService.answerDeepDive(eq(1L), eq("写真です"), any(AiAttachment.class)))
+                .thenReturn(new ChatReply("写真を見ました。", true));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(multipart(ANSWERS).file(new MockMultipartFile("file", "photo.png", "image/png", PNG_DATA))
+                        .param("content", "写真です")
+                        .with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("写真を見ました。"))
+                .andExpect(jsonPath("$.done").value(false));
+
+        verify(aiChatService).answerDeepDive(eq(1L), eq("写真です"), any(AiAttachment.class));
+    }
+
+    @Test
+    void 添付が2件のときは_AIを呼ばず400を返す() throws Exception {
+        mockMvc.perform(multipart(ANSWERS)
+                        .file(new MockMultipartFile("file", "a.png", "image/png", PNG_DATA))
+                        .file(new MockMultipartFile("file", "b.png", "image/png", PNG_DATA))
+                        .param("content", "写真です")
+                        .with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.ok").value(false));
+
+        verify(aiChatService, never()).answerDeepDive(anyLong(), anyString(), any());
+    }
+
+    // ---- 状態が合わないとき（回の途中でない・回の途中で1問目を頼む） ----
+
+    @Test
+    void 回の途中でないのに答えが来たら_409と読み直しの案内を返し_失敗の回数には数えない() throws Exception {
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any()))
+                .thenThrow(new IllegalStateException("深掘りの回の途中ではありません。"));
+        MockHttpSession session = new MockHttpSession();
+
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.message").value("画面を読み込み直してください。"));
+
+        // 次に AI が失敗しても、1回目として数えられる（giveUp は false のまま）
+        doThrow(new AiException("時間切れ")).when(aiChatService).answerDeepDive(anyLong(), anyString(), any());
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    @Test
+    void 回の途中で1問目を頼んだら_409を返す() throws Exception {
+        when(aiChatService.startDeepDive(1L)).thenThrow(new IllegalStateException("深掘りの回の途中なので、1問目は作りません。"));
+
+        sendJson(START, "", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("画面を読み込み直してください。"));
+    }
+
+    // ---- 次の質問へ・1問目 ----
+
+    @Test
+    void 次の質問へは_飛ばす処理を呼び_返事を200で返す() throws Exception {
+        when(aiChatService.skipDeepDiveQuestion(1L)).thenReturn(new ChatReply("別の話題ですが、会場は？", true));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(post(SKIP).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.reply").value("別の話題ですが、会場は？"))
+                .andExpect(jsonPath("$.done").value(false));
+
+        verify(aiChatService).skipDeepDiveQuestion(1L);
+    }
+
+    @Test
+    void もう一度深掘りするは_開始の処理を呼び_新しい回の1問目を返す() throws Exception {
+        when(aiChatService.startDeepDive(1L)).thenReturn(new ChatReply("1問目です。", true));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(post(START).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("1問目です。"))
+                .andExpect(jsonPath("$.done").value(false));
+
+        verify(aiChatService).startDeepDive(1L);
+    }
+
+    @Test
+    void 保存できなかったときは_返事と案内を返し_失敗の回数は変えない() throws Exception {
+        when(aiChatService.skipDeepDiveQuestion(1L)).thenReturn(new ChatReply("次の質問です。", false));
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(post(SKIP).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("次の質問です。"))
+                .andExpect(jsonPath("$.saved").value(false))
+                .andExpect(jsonPath("$.notice").exists());
+    }
+
+    @Test
+    void 回の状態が読めなくても_返事は200で返し_doneはfalse() throws Exception {
+        when(aiChatService.startDeepDive(1L)).thenReturn(new ChatReply("1問目です。", true));
+        when(aiChatService.deepDiveState(1L)).thenThrow(new DataAccessResourceFailureException("DB 停止"));
+
+        mockMvc.perform(post(START).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("1問目です。"))
+                .andExpect(jsonPath("$.done").value(false));
+    }
+
+    // ---- 失敗の数え方（深掘りの各 POST も、質問モードと同じ） ----
+
+    @Test
+    void 深掘りのAIの失敗は_502と_giveUpを返し_3回続くとtrueになる() throws Exception {
+        when(aiChatService.startDeepDive(1L)).thenThrow(new AiException("時間切れ"));
+        MockHttpSession session = new MockHttpSession();
+
+        sendJson(START, "", session).andExpect(status().isBadGateway()).andExpect(jsonPath("$.giveUp").value(false));
+        sendJson(START, "", session).andExpect(status().isBadGateway()).andExpect(jsonPath("$.giveUp").value(false));
+        sendJson(START, "", session).andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.giveUp").value(true));
+    }
+
+    @Test
+    void 深掘りの答えが成功すると_失敗の数えどおりに数え直す() throws Exception {
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any())).thenThrow(new AiException("時間切れ"));
+        MockHttpSession session = new MockHttpSession();
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session).andExpect(status().isBadGateway());
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session).andExpect(status().isBadGateway());
+
+        doReturn(new ChatReply("次です。", true)).when(aiChatService).answerDeepDive(anyLong(), anyString(), any());
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session).andExpect(status().isOk());
+
+        doThrow(new AiException("時間切れ")).when(aiChatService).answerDeepDive(anyLong(), anyString(), any());
+        sendJson(ANSWERS, "{\"content\":\"はい\"}", session)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    @Test
+    void 深掘りの履歴の読み出しがDBの失敗なら_502と案内を返し_中の例外は出さない() throws Exception {
+        when(aiChatService.skipDeepDiveQuestion(1L)).thenThrow(new DataAccessResourceFailureException("DB 停止"));
+
+        mockMvc.perform(post(SKIP).with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.message").value(containsString("読み込めませんでした")))
+                .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    // ---- 補助 ----
+
+    /** 完了した AI 提案のプラン（読める状態）を、ログインした顧客のプランとして用意する。 */
+    private void givenPlanReadable() {
+        Plan plan = new Plan();
+        plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        plan.setAiDraft("{}");
+        when(myPlanService.findPlan(1L)).thenReturn(Optional.of(plan));
+        when(myPlanService.buildView(plan)).thenReturn(new MyPlanView("AI提案確認中", true,
+                List.of(new MyPlanView.Item("concept", "コンセプト", "森の中のガーデンで、ゆったりと", "理由")),
+                List.of(), List.of(), List.of(), false, LocalDateTime.of(2026, 12, 9, 10, 0)));
+    }
+
+    private ResultActions sendJson(String path, String json, MockHttpSession session) throws Exception {
+        MockHttpServletRequestBuilder request = post(path)
+                .with(user(CUSTOMER))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json);
+        if (session != null) {
+            request.session(session);
+        }
+        return mockMvc.perform(request);
+    }
+}
