@@ -114,20 +114,46 @@ public class LoginController {
 
         Optional<LoginUser> authenticatedUser = loginService.authenticate("administrator@example.com", "admin");
         if (authenticatedUser.isEmpty()) {
-            return adminDemoFailed(model);
+            return demoFailed(model);
         }
         LoginUser adminUser = authenticatedUser.get();
         if (adminUser.getRole() != UserRole.ADMIN || !adminUser.isEnabled()
                 || !adminUser.isAccountNonLocked() || !adminUser.isAccountNonExpired()) {
-            return adminDemoFailed(model);
+            return demoFailed(model);
         }
 
         loginService.startSession(adminUser, request, response);
         return "redirect:" + loginService.homeUrl(adminUser.getRole());
     }
 
-    /** 管理者デモ認証の失敗を共通メッセージで表示する。 */
-    private String adminDemoFailed(Model model) {
+    /** 設定で有効な場合だけ、既存のテスト用プランナー（planner@example.com）としてデモログインする。パスワードは確かめない（一般ユーザーのデモと同じ）。 */
+    @PostMapping("/demo-planner")
+    public String demoPlannerLogin(@AuthenticationPrincipal LoginUser currentUser,
+            Model model, HttpServletRequest request, HttpServletResponse response) {
+        if (currentUser != null) {
+            return "redirect:" + loginService.homeUrl(currentUser.getRole());
+        }
+        if (!demoLoginEnabled) {
+            return "redirect:/auth/login";
+        }
+
+        LoginUser plannerUser;
+        try {
+            plannerUser = (LoginUser) userDetailsService.loadUserByUsername("planner@example.com");
+        } catch (UsernameNotFoundException e) {
+            return demoFailed(model);
+        }
+        if (plannerUser == null || plannerUser.getRole() != UserRole.PLANNER || !plannerUser.isEnabled()
+                || !plannerUser.isAccountNonLocked() || !plannerUser.isAccountNonExpired()) {
+            return demoFailed(model);
+        }
+
+        loginService.startSession(plannerUser, request, response);
+        return "redirect:" + loginService.homeUrl(plannerUser.getRole());
+    }
+
+    /** デモ認証の失敗を共通メッセージで表示する（管理者・プランナーのデモで使う）。 */
+    private String demoFailed(Model model) {
         org.springframework.validation.BeanPropertyBindingResult errors =
                 new org.springframework.validation.BeanPropertyBindingResult(new LoginForm(), "loginForm");
         errors.reject("failed", FAILED_MESSAGE);
