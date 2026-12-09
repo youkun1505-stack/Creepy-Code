@@ -701,3 +701,423 @@
     font-size: 1.125rem;
     font-weight: 700;
 }
+
+/* プラン詳細（F-1・管理者用）。読むだけの画面。色は common.css の変数だけを使う */
+.admin-plan-detail__section {
+    margin: 0 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    min-width: 0;
+}
+
+.admin-plan-detail__heading {
+    margin: 0 0 0.75rem;
+    padding: 0 0 0.5rem;
+    border-bottom: 2px solid var(--color-main-dark);
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-plan-detail__list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1.5rem;
+    margin: 0;
+    font-size: var(--font-size-small);
+    min-width: 0;
+}
+
+.admin-plan-detail__list dt {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-plan-detail__list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-plan-detail__answer {
+    display: contents;
+}
+
+.admin-plan-detail__status {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-plan-detail__empty {
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-plan-detail__text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.admin-plan-detail__sub {
+    margin: 1.5rem 0 0.5rem;
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-plan-detail__sub-label {
+    margin: 0.75rem 0 0.25rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-plan-detail__draft {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.admin-plan-detail__draft-item + .admin-plan-detail__draft-item {
+    margin-top: 1rem;
+}
+
+.admin-plan-detail__item-label {
+    margin: 0 0 0.25rem;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-plan-detail__reason {
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-plan-detail__points {
+    margin: 0;
+    padding-left: 1.5rem;
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+}
+
+.admin-plan-detail__points small {
+    display: block;
+    color: var(--color-text-sub);
+}
+
+.admin-plan-detail__scroll {
+    overflow-x: auto;
+}
+
+.admin-plan-detail__caption {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: left;
+}
+
+.admin-plan-detail__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-plan-detail__table th,
+.admin-plan-detail__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-plan-detail__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-plan-detail__table tfoot th,
+.admin-plan-detail__table tfoot td {
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+/* F-2 P-23 プランナー詳細 */
+/* プランナーの詳細（F-2・管理者用）。読むだけの画面。色は common.css の変数だけを使う */
+.admin-planner-detail__section {
+    margin: 0 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    min-width: 0;
+}
+
+.admin-planner-detail__heading {
+    margin: 0 0 0.75rem;
+    padding: 0 0 0.5rem;
+    border-bottom: 2px solid var(--color-main-dark);
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.admin-planner-detail__list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1.5rem;
+    margin: 0;
+    font-size: var(--font-size-small);
+    min-width: 0;
+}
+
+.admin-planner-detail__list dt {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-planner-detail__list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 状態ごとの件数の行。dt と dd を、基本情報の2列の格子にそのまま並べる */
+.admin-planner-detail__count {
+    display: contents;
+}
+
+.admin-planner-detail__empty {
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-planner-detail__scroll {
+    overflow-x: auto;
+}
+
+.admin-planner-detail__caption {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: left;
+}
+
+.admin-planner-detail__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-planner-detail__table th,
+.admin-planner-detail__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-planner-detail__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+/* F-4 担当の割り当て */
+/* 担当の割り当て画面（F-4・管理者用）のお客様の情報・プラン詳細へのリンク・プランナーのリンク。色は common.css の変数だけを使う */
+.admin-assign__section {
+    margin: 1.5rem 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.admin-assign__list {
+    margin: 0 0 0.75rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__list dt {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-assign__list dd {
+    margin: 0 0 0.5rem;
+}
+
+.admin-assign__answer {
+    margin-bottom: 0.5rem;
+}
+
+.admin-assign__points {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+    color: var(--color-text);
+}
+
+.admin-assign__empty {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__link {
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    text-decoration: underline;
+}
+
+.admin-assign__planners {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__planners li {
+    margin-bottom: 0.35rem;
+}
+
+.admin-assign__planners .admin-assign__link {
+    margin-left: 0.75rem;
+}
+
+/* F-3 P-19 会員のプラン一覧 */
+.admin-member-plans__scroll {
+    overflow-x: auto;
+}
+
+.admin-member-plans__caption {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: left;
+    caption-side: top;
+}
+
+.admin-member-plans__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-member-plans__table th,
+.admin-member-plans__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-member-plans__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-member-plans__visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* F-5 P-24 使われているプラン */
+.admin-price__usage {
+    white-space: nowrap;
+    font-size: var(--font-size-small);
+}
+
+.admin-price__usage-link {
+    margin-left: 0.5rem;
+    color: var(--color-main-dark);
+    text-decoration: underline;
+}
+
+.admin-price-usage__base {
+    margin: 0 0 1rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__base dt {
+    display: inline;
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-price-usage__base dd {
+    display: inline;
+    margin: 0 0 0 0.5rem;
+}
+
+.admin-price-usage__note,
+.admin-price-usage__empty {
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__scroll {
+    overflow-x: auto;
+}
+
+.admin-price-usage__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__caption {
+    text-align: left;
+    color: var(--color-text-sub);
+    padding-bottom: 0.5rem;
+}
+
+.admin-price-usage__table th,
+.admin-price-usage__table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-price-usage__table th {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+/* 基本価格と違う行は、背景と「差あり」の印で分かるようにする */
+.admin-price-usage__row--changed {
+    background-color: var(--color-background-sub);
+}
+
+.admin-price-usage__diff--changed {
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.admin-price-usage__flag {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: 4px;
+    font-size: var(--font-size-small);
+}
+
+.admin-price-usage__link {
+    color: var(--color-main-dark);
+    text-decoration: underline;
+}

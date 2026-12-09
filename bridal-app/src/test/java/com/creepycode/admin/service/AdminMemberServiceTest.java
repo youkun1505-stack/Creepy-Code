@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +20,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.creepycode.admin.dto.AdminMemberDetail;
 import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
+import com.creepycode.admin.dto.AdminMemberPlanRow;
+import com.creepycode.admin.repository.AdminPlanRepository;
 import com.creepycode.admin.repository.MemberRepository;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.entity.UserRole;
@@ -34,7 +37,8 @@ class AdminMemberServiceTest {
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final PlanRepository planRepository = mock(PlanRepository.class);
-    private final AdminMemberService service = new AdminMemberService(memberRepository, planRepository);
+    private final AdminPlanRepository adminPlanRepository = mock(AdminPlanRepository.class);
+    private final AdminMemberService service = new AdminMemberService(memberRepository, planRepository, adminPlanRepository);
 
     @Test
     void 顧客で_削除されていない会員だけを_Repositoryから取り出す() {
@@ -252,6 +256,60 @@ class AdminMemberServiceTest {
         verify(memberRepository, never()).delete(any(User.class));
     }
 
+    @Test
+    void プラン一覧は_過去のプランも含め_更新日時の新しい順に_番号と状態と担当と更新日時を出す() {
+        stubDetailCustomer(1L, member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00"));
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(adminPlanRepository.findByUserIdOrderByUpdatedAtDescPlanIdDesc(1L)).thenReturn(List.of(
+                planWithId(10L, PlanStatus.AGREED, 9L, "2026-11-20T08:00"),
+                planWithId(8L, PlanStatus.PLANNER_ASSIGNING, null, "2026-10-01T10:00"),
+                planWithId(5L, PlanStatus.PLANNER_PREPARING, 7L, "2026-09-01T09:00")));
+        when(memberRepository.findAllById(any())).thenReturn(List.of(
+                member(9L, "山本 太郎", "taro@planner.jp", "2026-01-01T00:00")));
+
+        AdminMemberDetail detail = service.findDetail(1L).orElseThrow();
+
+        assertThat(detail.plans()).extracting(AdminMemberPlanRow::planId).containsExactly(10L, 8L, 5L);
+        assertThat(detail.plans()).extracting(AdminMemberPlanRow::statusLabel).containsExactly(
+                PlanStatus.AGREED.getLabel(), PlanStatus.PLANNER_ASSIGNING.getLabel(),
+                PlanStatus.PLANNER_PREPARING.getLabel());
+        assertThat(detail.plans()).extracting(AdminMemberPlanRow::plannerName)
+                .containsExactly("山本 太郎", "未定", "（不明）");
+        assertThat(detail.plans()).extracting(AdminMemberPlanRow::updatedOn)
+                .containsExactly("2026/11/20 08:00", "2026/10/01 10:00", "2026/09/01 09:00");
+    }
+
+    @Test
+    void プラン一覧の担当プランナーの名前は_プランごとに引かず_まとめて1回で引く() {
+        stubDetailCustomer(1L, member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00"));
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(adminPlanRepository.findByUserIdOrderByUpdatedAtDescPlanIdDesc(1L)).thenReturn(List.of(
+                planWithId(10L, PlanStatus.AGREED, 9L, "2026-11-20T08:00"),
+                planWithId(8L, PlanStatus.PLANNER_ASSIGNING, null, "2026-10-01T10:00"),
+                planWithId(7L, PlanStatus.PLANNER_PREPARING, 7L, "2026-09-05T10:00"),
+                planWithId(6L, PlanStatus.PLANNER_PREPARING, 9L, "2026-09-01T09:00")));
+        when(memberRepository.findAllById(any())).thenReturn(List.of(
+                member(9L, "山本 太郎", "taro@planner.jp", "2026-01-01T00:00")));
+
+        service.findDetail(1L);
+
+        // 同じプランナー（9）は1回だけ。未定（null）は問い合わせに入れない
+        verify(memberRepository, times(1)).findAllById(List.of(9L, 7L));
+        verify(memberRepository, never()).findById(any());
+    }
+
+    @Test
+    void プランが無い会員は_プラン一覧が空になる() {
+        stubDetailCustomer(1L, member(1L, "山田 花子", "hanako@example.com", "2026-11-05T10:00"));
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(adminPlanRepository.findByUserIdOrderByUpdatedAtDescPlanIdDesc(1L)).thenReturn(List.of());
+
+        AdminMemberDetail detail = service.findDetail(1L).orElseThrow();
+
+        assertThat(detail.plans()).isEmpty();
+        verify(memberRepository, never()).findAllById(any());
+    }
+
     private AdminMemberEditForm form(String name, String email) {
         AdminMemberEditForm form = new AdminMemberEditForm();
         form.setName(name);
@@ -278,6 +336,14 @@ class AdminMemberServiceTest {
         user.setRole(UserRole.CUSTOMER);
         user.setCreatedAt(LocalDateTime.parse(createdAt));
         return user;
+    }
+
+    /** 偽のプランを番号・担当・更新日時つきで作る（プラン一覧のテスト用）。planId と plannerId は setter が無いので、ReflectionTestUtils で書き込む。 */
+    private Plan planWithId(Long planId, PlanStatus status, Long plannerId, String updatedAt) {
+        Plan plan = plan(status, plannerId);
+        ReflectionTestUtils.setField(plan, "planId", planId);
+        plan.setUpdatedAt(LocalDateTime.parse(updatedAt));
+        return plan;
     }
 
     /** 偽のプランを作る。plannerId は setter が無いので、テストでは ReflectionTestUtils で書き込む。 */
