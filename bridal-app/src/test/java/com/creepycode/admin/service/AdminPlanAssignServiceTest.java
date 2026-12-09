@@ -18,11 +18,14 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.admin.dto.AssigningPlanRow;
 import com.creepycode.admin.dto.PlanAssignDetail;
 import com.creepycode.admin.service.AdminPlanAssignService.AssignStatus;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.hearing.dto.HearingAnswerItemView;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
@@ -43,8 +46,9 @@ class AdminPlanAssignServiceTest {
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final AiChatService aiChatService = mock(AiChatService.class);
     private final AdminPlanAssignService service = new AdminPlanAssignService(
-            planRepository, userRepository, new PlanDraftJson(new ObjectMapper()), CLOCK);
+            planRepository, userRepository, new PlanDraftJson(new ObjectMapper()), aiChatService, CLOCK);
 
     @Test
     void 正常_プランナーアサイン中のプランに割り当てると_担当と状態と日時が入る() {
@@ -154,6 +158,58 @@ class AdminPlanAssignServiceTest {
         assertThat(service.findDetail(PLAN_ID)).isEmpty();
     }
 
+    @Test
+    void 一覧は_お客様の名前をまとめて1回で引き_削除済みと見つからない人を印つきで出す() {
+        Plan first = plan(10L, PlanStatus.PLANNER_ASSIGNING);
+        first.setUserId(30L);
+        Plan second = plan(11L, PlanStatus.PLANNER_ASSIGNING);
+        second.setUserId(31L);
+        Plan third = plan(12L, PlanStatus.PLANNER_ASSIGNING);
+        third.setUserId(32L);
+        when(planRepository.findByStatusOrderByUpdatedAtAsc(PlanStatus.PLANNER_ASSIGNING))
+                .thenReturn(List.of(first, second, third));
+        when(userRepository.findAllById(List.of(30L, 31L, 32L))).thenReturn(List.of(
+                customer(30L, "テスト 顧客30", null),
+                customer(31L, "テスト 顧客31", LocalDateTime.of(2026, 10, 1, 0, 0))));
+
+        List<AssigningPlanRow> rows = service.findAssigningPlans();
+
+        assertThat(rows).extracting(AssigningPlanRow::customerName)
+                .containsExactly("テスト 顧客30", "テスト 顧客31（削除済み）", "（不明）");
+        verify(userRepository).findAllById(List.of(30L, 31L, 32L));
+        verify(userRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void 詳細は_お客様の名前とかんたん質問の答えを入れる() {
+        Plan plan = plan(PLAN_ID, PlanStatus.PLANNER_ASSIGNING);
+        plan.setUserId(40L);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(userRepository.findAllById(List.of(40L))).thenReturn(List.of(customer(40L, "テスト 顧客40", null)));
+        when(aiChatService.findAnswerItems(40L))
+                .thenReturn(List.of(new HearingAnswerItemView("理想のカップル像", "穏やか")));
+
+        PlanAssignDetail detail = service.findDetail(PLAN_ID).orElseThrow();
+
+        assertThat(detail.customerName()).isEqualTo("テスト 顧客40");
+        assertThat(detail.answerItems()).extracting(HearingAnswerItemView::label).containsExactly("理想のカップル像");
+        assertThat(detail.answerItems()).extracting(HearingAnswerItemView::value).containsExactly("穏やか");
+    }
+
+    @Test
+    void 詳細は_答えが無く_お客様が見つからないときは_空と不明を入れる() {
+        Plan plan = plan(PLAN_ID, PlanStatus.PLANNER_ASSIGNING);
+        plan.setUserId(41L);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(userRepository.findAllById(List.of(41L))).thenReturn(List.of());
+        when(aiChatService.findAnswerItems(41L)).thenReturn(List.of());
+
+        PlanAssignDetail detail = service.findDetail(PLAN_ID).orElseThrow();
+
+        assertThat(detail.customerName()).isEqualTo("（不明）");
+        assertThat(detail.answerItems()).isEmpty();
+    }
+
     private Plan plan(Long planId, PlanStatus status) {
         Plan plan = new Plan();
         ReflectionTestUtils.setField(plan, "planId", planId);
@@ -165,6 +221,15 @@ class AdminPlanAssignServiceTest {
         Plan plan = plan(planId, PlanStatus.PLANNER_PREPARING);
         plan.assign(plannerId, NOW);
         return plan;
+    }
+
+    private User customer(Long userId, String name, LocalDateTime deletedAt) {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "userId", userId);
+        user.setName(name);
+        user.setRole(UserRole.CUSTOMER);
+        user.setDeletedAt(deletedAt);
+        return user;
     }
 
     private User planner(Long userId) {

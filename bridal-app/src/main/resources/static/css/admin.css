@@ -931,3 +931,63 @@
     color: var(--color-text-sub);
     font-weight: 700;
 }
+
+/* F-4 担当の割り当て */
+/* 担当の割り当て画面（F-4・管理者用）のお客様の情報・プラン詳細へのリンク・プランナーのリンク。色は common.css の変数だけを使う */
+.admin-assign__section {
+    margin: 1.5rem 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.admin-assign__list {
+    margin: 0 0 0.75rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__list dt {
+    color: var(--color-text-sub);
+    font-weight: 700;
+}
+
+.admin-assign__list dd {
+    margin: 0 0 0.5rem;
+}
+
+.admin-assign__answer {
+    margin-bottom: 0.5rem;
+}
+
+.admin-assign__points {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+    color: var(--color-text);
+}
+
+.admin-assign__empty {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__link {
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    text-decoration: underline;
+}
+
+.admin-assign__planners {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    font-size: var(--font-size-small);
+}
+
+.admin-assign__planners li {
+    margin-bottom: 0.35rem;
+}
+
+.admin-assign__planners .admin-assign__link {
+    margin-left: 0.75rem;
+}

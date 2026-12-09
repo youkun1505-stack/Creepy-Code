@@ -3,6 +3,7 @@
       layout:decorate="~{common/layout}">
 <head>
     <title>担当プランナーの割り当て</title>
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
     <!-- 担当プランナーの割り当て（P-23）：プランの内容を確かめて、プランナーを選んで割り当てる -->
@@ -12,6 +13,28 @@
         <p class="page-lead">プラン番号 <strong th:text="${detail.planId()}">1</strong>（いまの状態：<span th:text="${detail.statusLabel()}">担当プランナーを決めています</span>）</p>
 
         <p class="alert alert-danger" role="alert" th:if="${assignError}" th:text="${assignError}">エラー</p>
+
+        <!-- F-4：お客様の名前・かんたん質問の答え・プラン詳細へのリンク（読むだけ）。会話の履歴とメールアドレスは出さない -->
+        <section class="admin-assign__section" aria-labelledby="customerTitle">
+            <h2 class="h4" id="customerTitle">お客様とかんたん質問の答え</h2>
+            <dl class="admin-assign__list">
+                <dt>お客様</dt>
+                <dd th:text="${detail.customerName()}">テスト 顧客</dd>
+            </dl>
+            <p class="admin-assign__empty" th:if="${#lists.isEmpty(detail.answerItems())}">まだ答えていません</p>
+            <dl class="admin-assign__list" th:unless="${#lists.isEmpty(detail.answerItems())}">
+                <div class="admin-assign__answer" th:each="item : ${detail.answerItems()}">
+                    <dt th:text="${item.label()}">理想のカップル像</dt>
+                    <dd>
+                        <span th:text="${item.value()}">値</span>
+                        <ul class="admin-assign__points" th:unless="${#lists.isEmpty(item.details())}">
+                            <li th:each="detailText : ${item.details()}" th:text="${detailText}">細かい好み</li>
+                        </ul>
+                    </dd>
+                </div>
+            </dl>
+            <p><a class="admin-assign__link" th:href="@{/admin/plans/{id}(id=${detail.planId()})}">プラン詳細を見る</a></p>
+        </section>
 
         <p class="alert alert-danger" role="alert" th:unless="${detail.readable()}">
             プランの内容を表示できませんでした。
@@ -62,6 +85,13 @@
             <p class="alert alert-warning" th:if="${#lists.isEmpty(detail.planners())}">
                 担当プランナーがまだいません。プランナーを登録してから、もう一度開いてください。
             </p>
+            <!-- F-4：プランナーを選ぶ前に、各プランナーの担当プランを見られるリンク -->
+            <ul class="admin-assign__planners" th:unless="${#lists.isEmpty(detail.planners())}">
+                <li th:each="planner : ${detail.planners()}">
+                    <span th:text="${planner.name() + '（担当 ' + planner.assignedCount() + ' 件）'}">山田 太郎（担当 2 件）</span>
+                    <a class="admin-assign__link" th:href="@{/admin/planners/{id}(id=${planner.userId()})}">担当プランを見る</a>
+                </li>
+            </ul>
             <form th:unless="${#lists.isEmpty(detail.planners())}"
                   th:action="@{/admin/plans/{id}/assign(id=${detail.planId()})}" method="post">
                 <div class="mb-3">

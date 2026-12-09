@@ -94,7 +94,7 @@ class AdminAccessControlTest {
                 new AssigningPlanRow(PLAN_ID, LocalDateTime.of(2026, 11, 30, 9, 0))));
         when(adminPlanAssignService.findDetail(PLAN_ID)).thenReturn(Optional.of(
                 new PlanAssignDetail(PLAN_ID, "担当プランナーを決めています", true, false, List.of(), null,
-                        List.of(new PlannerOption(PLANNER_ID, "テスト プランナー", 2)))));
+                        List.of(new PlannerOption(PLANNER_ID, "テスト プランナー", 2)), "テスト 顧客", List.of())));
         when(adminPlanAssignService.assign(anyLong(), anyLong())).thenReturn(AssignStatus.ASSIGNED);
     }
 
