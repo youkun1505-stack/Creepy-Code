@@ -35,6 +35,7 @@ import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.plan.service.MyPlanService;
 
 /**
  * 上限（10MB）を超えたファイルの扱いのテスト。
@@ -56,6 +57,10 @@ class DeepDiveUploadLimitTest {
 
     @MockitoBean
     private AiChatService aiChatService;
+
+    // AIに相談する（DeepDiveController）が横に出すプランを読むときに使う（2026-12-08 の流れの変更で足した）。ここではプランが無い顧客として返す
+    @MockitoBean
+    private MyPlanService myPlanService;
 
     // SecurityConfig が使う（このテストではログインの確かめはしないので、偽物でよい）
     @MockitoBean

@@ -55,12 +55,13 @@ class PlanGenerationServiceTest {
     private final PlanMaterial material = new PlanMaterial("確定情報", "会話はまだありません");
 
     private PlanGenerationService service;
+    private final PlanUserLock userLock = new PlanUserLock();
     private final List<PlanStatus> savedStatuses = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         service = new PlanGenerationService(answerRepository, planRepository, materialService, draftAiService,
-                draftJson);
+                draftJson, userLock);
         when(materialService.build(eq(USER_ID), any())).thenReturn(material);
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         // 保存したときの状態を記録し、新しい行には番号を振る（DB の自動採番の代わり）
@@ -267,6 +268,42 @@ class PlanGenerationServiceTest {
     }
 
     @Test
+    void プランナーへの送付の最中は_作っている最中として返し_AIを呼ばない() {
+        latestAnswer(10L, "");
+        assertThat(userLock.tryLock(USER_ID)).isTrue();
+
+        assertThat(service.generate(USER_ID)).isEqualTo(PlanGenerationResult.IN_PROGRESS);
+        verify(draftAiService, never()).requestDraft(any());
+        // 送付の側が付けた印は、生成の側では外さない
+        assertThat(userLock.isLocked(USER_ID)).isTrue();
+    }
+
+    @Test
+    void 作っている間は印が付き_終わったら外れる() throws Exception {
+        latestAnswer(10L, "");
+        CountDownLatch aiCalled = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(draftAiService.requestDraft(material)).thenAnswer(invocation -> {
+            aiCalled.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return validResponse;
+        });
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<PlanGenerationResult> first = executor.submit(() -> service.generate(USER_ID));
+            assertThat(aiCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(userLock.isLocked(USER_ID)).isTrue();
+
+            release.countDown();
+            assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(PlanGenerationResult.GENERATED);
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(userLock.isLocked(USER_ID)).isFalse();
+    }
+
+    @Test
     void 終わったあとは_同じ顧客でもまた作れる() {
         latestAnswer(10L, "");
         when(draftAiService.requestDraft(material)).thenThrow(new AiException("時間切れ"));
@@ -283,6 +320,69 @@ class PlanGenerationServiceTest {
 
         assertThat(service.generate(USER_ID)).isEqualTo(PlanGenerationResult.FAILED);
         verify(draftAiService, never()).requestDraft(any());
+    }
+
+    // ---- 2026-12-08 の流れの変更：AI 相談の内容を反映して作り直す・はじめて作るかの判定 ----
+
+    @Test
+    void 相談の反映なら_今の回答のプランがもうできていても_相談の内容で作り直す() {
+        latestAnswer(10L, "");
+        Plan plan = plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[\"前の中身\"]}");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(plan));
+        when(draftAiService.requestDraft(material)).thenReturn(validResponse);
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.GENERATED);
+
+        // AI への材料は、AI 相談の会話を含む材料（PlanMaterialService が作る）
+        verify(materialService).build(eq(USER_ID), any());
+        assertThat(plan.getAiDraft()).doesNotContain("前の中身");
+        assertThat(plan.getAnswerId()).isEqualTo(10L);
+        assertThat(plan.getStatus()).isEqualTo(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+    }
+
+    @Test
+    void 相談の反映でも_プランナーに送った後は作り直さない() {
+        latestAnswer(10L, "");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.PLANNER_ASSIGNING, "{\"items\":[]}")));
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.SENT_TO_PLANNER);
+        verify(draftAiService, never()).requestDraft(any());
+    }
+
+    @Test
+    void 相談の反映でも_作っている最中なら重ねて作らない() {
+        latestAnswer(10L, "");
+        assertThat(userLock.tryLock(USER_ID)).isTrue();
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.IN_PROGRESS);
+        verify(draftAiService, never()).requestDraft(any());
+    }
+
+    @Test
+    void 相談の反映で失敗したら_プランは前のまま() {
+        latestAnswer(10L, "");
+        Plan plan = plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[\"前の中身\"]}");
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(plan));
+        when(draftAiService.requestDraft(material)).thenThrow(new AiException("時間切れ"));
+
+        assertThat(service.generateReflectingChat(USER_ID)).isEqualTo(PlanGenerationResult.FAILED);
+        assertThat(plan.getAiDraft()).contains("前の中身");
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void 大枠が保存されたプランがあるときだけ_プランがあると返す() {
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
+        assertThat(service.hasDraftedPlan(USER_ID)).isFalse();
+
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.CREATING, null)));
+        assertThat(service.hasDraftedPlan(USER_ID)).isFalse();
+
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(plan(7L, 10L, PlanStatus.CUSTOMER_DRAFT_REVIEW, "{\"items\":[]}")));
+        assertThat(service.hasDraftedPlan(USER_ID)).isTrue();
     }
 
     private OnboardingAnswer latestAnswer(Long answerId, String undecidedTags) {

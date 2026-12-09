@@ -557,6 +557,47 @@ h3 {
     background-color: var(--color-background-sub);
 }
 
+/* 右の列：AI が作ったプラン（あるときだけ）と、かんたん質問の答えを縦に並べる */
+.deepdive-side {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+}
+
+/* ［相談した内容をプランに反映する］：送信ボタン（塗り）と並ぶので、枠だけのボタンにする */
+.deepdive-plan__reflect {
+    margin-top: 1rem;
+}
+
+.deepdive-plan__button {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--button-padding);
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: transparent;
+    color: var(--color-main-dark);
+    font-weight: 700;
+}
+
+.deepdive-plan__button:hover,
+.deepdive-plan__button:focus-visible {
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+}
+
+/* ［マイプランでくわしく見る］：1行だけのリンクなので、押す所の高さを 44px にする */
+.deepdive-plan__link {
+    margin: 0.5rem 0 0;
+    font-size: var(--font-size-small);
+}
+
+.deepdive-plan__link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
 .deepdive-answers__title {
     margin-bottom: 0.25rem;
     font-size: 1.1rem;
