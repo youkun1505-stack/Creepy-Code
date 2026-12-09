@@ -101,7 +101,10 @@ public class LoginController {
         return "redirect:/";
     }
 
-    /** 設定で有効な場合だけ、通常の認証処理を通してテスト管理者としてログインする。 */
+    /**
+     * 設定で有効な場合だけ、テスト管理者（administrator@example.com）としてデモログインする。パスワードは確かめない（プランナーのデモと同じ）。
+     * administrator@example.com が無いときは admin@example.com を使う（共有 DB で 07 の SQL が未実行でも入れるようにするため）。
+     */
     @PostMapping("/demo-admin")
     public String demoAdminLogin(@AuthenticationPrincipal LoginUser currentUser,
             Model model, HttpServletRequest request, HttpServletResponse response) {
@@ -112,18 +115,27 @@ public class LoginController {
             return "redirect:/auth/login";
         }
 
-        Optional<LoginUser> authenticatedUser = loginService.authenticate("administrator@example.com", "admin");
-        if (authenticatedUser.isEmpty()) {
-            return demoFailed(model);
-        }
-        LoginUser adminUser = authenticatedUser.get();
-        if (adminUser.getRole() != UserRole.ADMIN || !adminUser.isEnabled()
+        LoginUser adminUser = findDemoAdmin();
+        if (adminUser == null || adminUser.getRole() != UserRole.ADMIN || !adminUser.isEnabled()
                 || !adminUser.isAccountNonLocked() || !adminUser.isAccountNonExpired()) {
             return demoFailed(model);
         }
 
         loginService.startSession(adminUser, request, response);
         return "redirect:" + loginService.homeUrl(adminUser.getRole());
+    }
+
+    /** テスト管理者を読み込む。administrator@example.com が無ければ admin@example.com を探す。どちらも無ければ null。 */
+    private LoginUser findDemoAdmin() {
+        try {
+            return (LoginUser) userDetailsService.loadUserByUsername("administrator@example.com");
+        } catch (UsernameNotFoundException e) {
+            try {
+                return (LoginUser) userDetailsService.loadUserByUsername("admin@example.com");
+            } catch (UsernameNotFoundException e2) {
+                return null;
+            }
+        }
     }
 
     /** 設定で有効な場合だけ、既存のテスト用プランナー（planner@example.com）としてデモログインする。パスワードは確かめない（一般ユーザーのデモと同じ）。 */
