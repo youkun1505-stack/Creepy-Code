@@ -1,0 +1,58 @@
+# Issue / PR に担当者がアサインされたら Discord へメンション付きで通知する
+# 置き場所: .github/workflows/discord-assign-notify.yml
+# 前提: リポジトリの Settings > Secrets and variables > Actions に
+#   1. DISCORD_WEBHOOK_URL（Discord の通常の Webhook URL、末尾に /github を付けないもの）
+#   2. DISCORD_ID_MAPPING（GitHub ユーザー名 → Discord ユーザーID の JSON）
+#      例: {"youkun1505-stack":"123456789012345678","Sy0tak0n":"..."}
+#      このリポジトリは公開なので、対応表をワークフローに直接書かないこと。
+#      Discord ID の取得: Discord 設定 > 詳細設定 > 開発者モード ON →
+#      メンバーを右クリック > ユーザーIDをコピー
+
+name: Discord アサイン通知
+
+on:
+  issues:
+    types: [assigned]
+  pull_request:
+    types: [assigned]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Discord へ通知する
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          KIND: ${{ github.event_name == 'issues' && 'Issue' || 'PR' }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
+          ITEM_URL: ${{ github.event.issue.html_url || github.event.pull_request.html_url }}
+          ASSIGNEE: ${{ github.event.assignee.login }}
+          ACTOR: ${{ github.actor }}
+          # GitHub ユーザー名 → Discord ユーザーID の JSON（Secret 側に置く）
+          MAPPING: ${{ secrets.DISCORD_ID_MAPPING }}
+        run: |
+          if ! printf '%s' "${MAPPING:-}" | jq -e 'type == "object"' >/dev/null 2>&1; then
+            echo "::warning::DISCORD_ID_MAPPING が未登録か JSON として不正です。メンションなしで通知します。"
+          fi
+          DISCORD_ID=$(printf '%s' "${MAPPING:-{}}" | jq -r --arg u "$ASSIGNEE" '.[$u] // "" | select(type == "string" and length > 0)' 2>/dev/null || true)
+          if [ -n "$DISCORD_ID" ]; then
+            CONTENT="<@$DISCORD_ID> $KIND #$NUMBER にアサインされました"
+            ALLOWED=$(jq -n --arg id "$DISCORD_ID" '{users: [$id]}')
+          else
+            CONTENT="@$ASSIGNEE $KIND #$NUMBER にアサインされました（Discord ID 未登録）"
+            ALLOWED='{"parse": []}'
+          fi
+          jq -n \
+            --arg content "$CONTENT" \
+            --argjson allowed "$ALLOWED" \
+            --arg title "$KIND #$NUMBER" \
+            --arg desc "$TITLE" \
+            --arg url "$ITEM_URL" \
+            --arg assignee "$ASSIGNEE" \
+            --arg actor "$ACTOR" \
+            '{content: $content, allowed_mentions: $allowed,
+              embeds: [{title: $title, description: $desc, url: $url,
+                        fields: [{name: "担当者", value: $assignee, inline: true},
+                                 {name: "アサインした人", value: $actor, inline: true}]}]}' \
+            | curl -sS -f -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL"
