@@ -37,12 +37,11 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_ID_MAPPING: ${{ secrets.DISCORD_ID_MAPPING }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_PATH: ${{ github.event_path }}
         run: |
           python3 - <<'PYEOF'
           import json, os, re, urllib.request
 
-          event = json.load(open(os.environ["EVENT_PATH"]))
+          event = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
           name = os.environ["EVENT_NAME"]
           action = event.get("action", "")
           try:
