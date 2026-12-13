@@ -1,58 +1,156 @@
-# Issue / PR に担当者がアサインされたら Discord へメンション付きで通知する
-# 置き場所: .github/workflows/discord-assign-notify.yml
+# GitHub のイベントを Discord へ通知する（メンション変換付き）
 # 前提: リポジトリの Settings > Secrets and variables > Actions に
 #   1. DISCORD_WEBHOOK_URL（Discord の通常の Webhook URL、末尾に /github を付けないもの）
 #   2. DISCORD_ID_MAPPING（GitHub ユーザー名 → Discord ユーザーID の JSON）
-#      例: {"youkun1505-stack":"123456789012345678","Sy0tak0n":"..."}
-#      このリポジトリは公開なので、対応表をワークフローに直接書かないこと。
-#      Discord ID の取得: Discord 設定 > 詳細設定 > 開発者モード ON →
-#      メンバーを右クリック > ユーザーIDをコピー
+#      公開リポジトリなので対応表をここに直接書かないこと。
 
-name: Discord アサイン通知
+name: Discord 通知
 
 on:
   issues:
-    types: [assigned]
+    types: [opened, closed, reopened, assigned]
+  issue_comment:
+    types: [created]
   pull_request:
-    types: [assigned]
+    types: [opened, closed, reopened, assigned, review_requested]
+  pull_request_review:
+    types: [submitted]
+  push:
+    branches: [main, develop]
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ["*"]
+    types: [completed]
 
 jobs:
   notify:
+    # 自分自身の完了では通知しない（ループ防止）。失敗時のみ通知する
+    if: >
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.name != 'Discord 通知')
     runs-on: ubuntu-latest
     steps:
       - name: Discord へ通知する
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          KIND: ${{ github.event_name == 'issues' && 'Issue' || 'PR' }}
-          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-          TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
-          ITEM_URL: ${{ github.event.issue.html_url || github.event.pull_request.html_url }}
-          ASSIGNEE: ${{ github.event.assignee.login }}
-          ACTOR: ${{ github.actor }}
-          # GitHub ユーザー名 → Discord ユーザーID の JSON（Secret 側に置く）
-          MAPPING: ${{ secrets.DISCORD_ID_MAPPING }}
+          DISCORD_ID_MAPPING: ${{ secrets.DISCORD_ID_MAPPING }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PATH: ${{ github.event_path }}
         run: |
-          if ! printf '%s' "${MAPPING:-}" | jq -e 'type == "object"' >/dev/null 2>&1; then
-            echo "::warning::DISCORD_ID_MAPPING が未登録か JSON として不正です。メンションなしで通知します。"
-          fi
-          DISCORD_ID=$(printf '%s' "${MAPPING:-{}}" | jq -r --arg u "$ASSIGNEE" '.[$u] // "" | select(type == "string" and length > 0)' 2>/dev/null || true)
-          if [ -n "$DISCORD_ID" ]; then
-            CONTENT="<@$DISCORD_ID> $KIND #$NUMBER にアサインされました"
-            ALLOWED=$(jq -n --arg id "$DISCORD_ID" '{users: [$id]}')
-          else
-            CONTENT="@$ASSIGNEE $KIND #$NUMBER にアサインされました（Discord ID 未登録）"
-            ALLOWED='{"parse": []}'
-          fi
-          jq -n \
-            --arg content "$CONTENT" \
-            --argjson allowed "$ALLOWED" \
-            --arg title "$KIND #$NUMBER" \
-            --arg desc "$TITLE" \
-            --arg url "$ITEM_URL" \
-            --arg assignee "$ASSIGNEE" \
-            --arg actor "$ACTOR" \
-            '{content: $content, allowed_mentions: $allowed,
-              embeds: [{title: $title, description: $desc, url: $url,
-                        fields: [{name: "担当者", value: $assignee, inline: true},
-                                 {name: "アサインした人", value: $actor, inline: true}]}]}' \
-            | curl -sS -f -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL"
+          python3 - <<'PYEOF'
+          import json, os, re, urllib.request
+
+          event = json.load(open(os.environ["EVENT_PATH"]))
+          name = os.environ["EVENT_NAME"]
+          action = event.get("action", "")
+          try:
+              mapping = json.loads(os.environ.get("DISCORD_ID_MAPPING") or "{}")
+          except json.JSONDecodeError:
+              mapping = {}
+
+          mentions = []  # Discord ID のリスト
+
+          def mention(github_user):
+              """GitHub ユーザー名を Discord メンション表記に変換する"""
+              did = mapping.get(github_user or "")
+              if did:
+                  if did not in mentions:
+                      mentions.append(did)
+                  return f"<@{did}>"
+              return f"@{github_user}"
+
+          def body_mentions(text):
+              """本文中の @GitHub名 をメンションに変換する"""
+              def repl(m):
+                  return mention(m.group(1))
+              return re.sub(r"@([A-Za-z0-9][A-Za-z0-9-]*)", repl, text or "")
+
+          def clip(text, limit=300):
+              text = (text or "").strip()
+              return text if len(text) <= limit else text[:limit] + "…"
+
+          actor = event.get("sender", {}).get("login", "")
+          content = ""
+          embed = {}
+
+          if name in ("issues", "pull_request"):
+              item = event.get("issue") or event.get("pull_request") or {}
+              kind = "Issue" if name == "issues" else "PR"
+              num, title, url = item.get("number"), item.get("title", ""), item.get("html_url", "")
+              if action == "assigned":
+                  assignee = event.get("assignee", {}).get("login", "")
+                  content = f"{mention(assignee)} {kind} #{num} にアサインされました"
+              elif action == "review_requested":
+                  reviewer = event.get("requested_reviewer", {}).get("login", "")
+                  content = f"{mention(reviewer)} PR #{num} のレビュー依頼が来ています"
+              elif action == "opened":
+                  content = f"🆕 {kind} #{num} が作成されました（{actor}）"
+              elif action == "closed":
+                  if name == "pull_request" and item.get("merged"):
+                      content = f"✅ PR #{num} がマージされました（{actor}）"
+                  else:
+                      content = f"🔒 {kind} #{num} がクローズされました（{actor}）"
+              elif action == "reopened":
+                  content = f"🔓 {kind} #{num} が再オープンされました（{actor}）"
+              embed = {"title": f"{kind} #{num} {title}", "url": url,
+                       "description": clip(body_mentions(item.get("body"))) if action == "opened" else ""}
+
+          elif name == "issue_comment":
+              issue = event.get("issue", {})
+              comment = event.get("comment", {})
+              kind = "PR" if "pull_request" in issue else "Issue"
+              content = f"💬 {kind} #{issue.get('number')} にコメント（{actor}）"
+              embed = {"title": f"{kind} #{issue.get('number')} {issue.get('title','')}",
+                       "url": comment.get("html_url", ""),
+                       "description": clip(body_mentions(comment.get("body")))}
+
+          elif name == "pull_request_review":
+              pr = event.get("pull_request", {})
+              review = event.get("review", {})
+              state = {"approved": "✅ 承認", "changes_requested": "🔁 変更依頼",
+                       "commented": "💬 コメント"}.get(review.get("state"), review.get("state", ""))
+              author = pr.get("user", {}).get("login", "")
+              content = f"{mention(author)} PR #{pr.get('number')} にレビュー: {state}（{actor}）"
+              embed = {"title": f"PR #{pr.get('number')} {pr.get('title','')}",
+                       "url": review.get("html_url", ""),
+                       "description": clip(body_mentions(review.get("body")))}
+
+          elif name == "push":
+              branch = event.get("ref", "").removeprefix("refs/heads/")
+              commits = event.get("commits", [])
+              lines = [f"• [{c['id'][:7]}]({c['url']}) {c['message'].splitlines()[0]}"
+                       for c in commits[:5]]
+              if len(commits) > 5:
+                  lines.append(f"…他 {len(commits) - 5} 件")
+              content = f"⬆️ {branch} に {len(commits)} 件 push（{actor}）"
+              embed = {"title": f"{event.get('repository',{}).get('full_name','')} / {branch}",
+                       "url": event.get("compare", ""), "description": "\n".join(lines)}
+
+          elif name == "release":
+              rel = event.get("release", {})
+              content = f"🚀 リリース {rel.get('tag_name','')} が公開されました（{actor}）"
+              embed = {"title": rel.get("name") or rel.get("tag_name", ""),
+                       "url": rel.get("html_url", ""),
+                       "description": clip(rel.get("body"))}
+
+          elif name == "workflow_run":
+              run = event.get("workflow_run", {})
+              content = f"❌ ワークフロー「{run.get('name','')}」が失敗しました（{run.get('head_branch','')}）"
+              embed = {"title": run.get("display_title", ""), "url": run.get("html_url", "")}
+
+          if not content:
+              raise SystemExit(0)
+
+          payload = {"content": content,
+                     "allowed_mentions": {"users": mentions},
+                     "embeds": [embed] if embed else []}
+          req = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK_URL"],
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json",
+                       "User-Agent": "creepy-code-discord-notify"})
+          urllib.request.urlopen(req)
+          print("sent:", content)
+          PYEOF
