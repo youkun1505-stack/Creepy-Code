@@ -32,6 +32,7 @@ import org.springframework.transaction.TransactionSystemException;
 import com.creepycode.common.ai.AiAttachment;
 import com.creepycode.common.ai.AiClient;
 import com.creepycode.common.ai.ChatTurn;
+import com.creepycode.common.ai.DummyAiClient;
 import com.creepycode.common.exception.AiException;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.dto.VisualSummaryView;
@@ -521,6 +522,106 @@ class AiChatServiceTest {
 
         assertThat(service.sendMessage(USER_ID, "あ".repeat(1000), new AiAttachment("a.pdf", "application/pdf", PDF_DATA)).reply())
                 .isEqualTo("返事");
+    }
+
+    @Test
+    void 画像の頼み方は_利用者の依頼文とAIの文章を1回のsaveAllで保存し_文章を返す() {
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("  明るい光の、白い花の会場です。  ");
+
+        ChatReply result = service.createImagePrompt(USER_ID);
+
+        assertThat(result.reply()).isEqualTo("明るい光の、白い花の会場です。");
+        assertThat(result.saved()).isTrue();
+        List<AiChatMessage> saved = capturedSaves();
+        assertThat(saved).extracting(AiChatMessage::getRole)
+                .containsExactly(AiChatMessage.ROLE_USER, AiChatMessage.ROLE_AI);
+        assertThat(saved).extracting(AiChatMessage::getContent)
+                .containsExactly("（画像の頼み方を作ってください）", "明るい光の、白い花の会場です。");
+        assertThat(saved).allSatisfy(m -> assertThat(m.getUserId()).isEqualTo(USER_ID));
+    }
+
+    @Test
+    void 画像の頼み方では_それまでのやり取りに依頼文を足して古い順で渡す() {
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                message(AiChatMessage.ROLE_USER, "会場の雰囲気を知りたい"), message(AiChatMessage.ROLE_AI, "ナチュラルな雰囲気です")));
+        List<ChatTurn> sent = captureTurns();
+
+        service.createImagePrompt(USER_ID);
+
+        assertThat(sent).containsExactly(new ChatTurn(AiChatMessage.ROLE_USER, "会場の雰囲気を知りたい"),
+                new ChatTurn(AiChatMessage.ROLE_AI, "ナチュラルな雰囲気です"),
+                new ChatTurn(AiChatMessage.ROLE_USER, "（画像の頼み方を作ってください）"));
+    }
+
+    @Test
+    void 画像の頼み方の指示は_ふつうの相談とは別の文で_事前ヒアリングの回答を含む() {
+        OnboardingAnswer hearing = answer(1L, LocalDate.of(2027, 6, 1), 3_000_000, null, null);
+        when(answerRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(hearing));
+        List<String> sent = captureInstructions();
+
+        service.createImagePrompt(USER_ID);
+
+        String instructions = sent.get(0);
+        assertThat(instructions).contains("画像を作れる AI").contains("色・光・構図");
+        assertThat(instructions).doesNotContain("専門用語は使わず");
+        assertThat(instructions).contains("ナチュラル（やさしい雰囲気）").contains("2027-06-01").contains("3,000,000円");
+    }
+
+    @Test
+    void 画像の頼み方で_事前ヒアリングの回答が無ければ_指示に含めない() {
+        List<String> sent = captureInstructions();
+
+        service.createImagePrompt(USER_ID);
+
+        assertThat(sent.get(0)).doesNotContain("【事前ヒアリングの回答】");
+    }
+
+    @Test
+    void 画像の頼み方でAIが失敗したら_何も保存せず_AiExceptionを伝える() {
+        when(aiClient.generateReply(anyString(), anyList())).thenThrow(new AiException("時間切れ"));
+
+        assertThatThrownBy(() -> service.createImagePrompt(USER_ID)).isInstanceOf(AiException.class);
+        verify(chatRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void 画像の頼み方でAIの返事が空なら_何も保存せず_AiExceptionを伝える() {
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("   ");
+
+        assertThatThrownBy(() -> service.createImagePrompt(USER_ID)).isInstanceOf(AiException.class);
+        verify(chatRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void 画像の頼み方で保存がDBの失敗なら_例外にせず_文章を返して_saved_をfalseにする() {
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("画像の文章");
+        doThrow(new DataAccessResourceFailureException("DB 接続の詳細")).when(chatRepository).saveAll(anyList());
+
+        ChatReply result = service.createImagePrompt(USER_ID);
+
+        assertThat(result.reply()).isEqualTo("画像の文章");
+        assertThat(result.saved()).isFalse();
+    }
+
+    @Test
+    void 画像の頼み方で履歴の読み出しがDBの失敗なら_AIを呼ばず_DataAccessExceptionを伝える() {
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID))
+                .thenThrow(new DataAccessResourceFailureException("DB 接続の詳細"));
+
+        assertThatThrownBy(() -> service.createImagePrompt(USER_ID)).isInstanceOf(DataAccessException.class);
+        verify(aiClient, never()).generateReply(anyString(), anyList());
+        verify(chatRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void ダミーのAIでも_画像の頼み方の文章が返る() {
+        AiChatService dummyService = new AiChatService(new DummyAiClient(), chatRepository, answerRepository,
+                archetypeRepository, visualService);
+
+        ChatReply result = dummyService.createImagePrompt(USER_ID);
+
+        assertThat(result.reply()).isNotBlank();
+        assertThat(result.saved()).isTrue();
     }
 
     /** 保存された発言（2件）を取り出す。 */

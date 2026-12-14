@@ -70,6 +70,7 @@ import com.creepycode.plan.service.MyPlanService;
 class DeepDiveControllerTest {
 
     private static final String PATH = "/hearing/deepdive/messages";
+    private static final String IMAGE_PROMPT_PATH = "/hearing/deepdive/image-prompts";
     // 種類の印（先頭のバイト）だけを持つ、ダミーの中身
     private static final byte[] PNG_DATA = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 };
     private static final byte[] PDF_DATA = { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34 };
@@ -423,6 +424,65 @@ class DeepDiveControllerTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.ok").value(false))
                 .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    @Test
+    void 画像の頼み方は_文章を200とJSONで返し_ログイン中の顧客で作る() throws Exception {
+        when(aiChatService.createImagePrompt(anyLong())).thenReturn(new ChatReply("白い花の会場の文章です。", true));
+
+        sendImagePrompt(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.reply").value("白い花の会場の文章です。"));
+
+        verify(aiChatService).createImagePrompt(1L);
+    }
+
+    @Test
+    void 画像の頼み方で保存できなかったら_200で文章と案内を返し_失敗の回数は変えない() throws Exception {
+        when(aiChatService.createImagePrompt(anyLong())).thenReturn(new ChatReply("文章です。", false));
+        MockHttpSession session = new MockHttpSession();
+
+        sendImagePrompt(session)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("文章です。"))
+                .andExpect(jsonPath("$.saved").value(false))
+                .andExpect(jsonPath("$.notice").value("この返事は保存できませんでした。画面を読み込み直すと消えます。"));
+    }
+
+    @Test
+    void 画像の頼み方のAIの失敗は_502と_giveUpを返し_3回続くとtrueになる() throws Exception {
+        doThrow(new AiException("時間切れ")).when(aiChatService).createImagePrompt(anyLong());
+        MockHttpSession session = new MockHttpSession();
+
+        sendImagePrompt(session)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.message").value("AI の返事を作れませんでした。もう一度お試しください。"))
+                .andExpect(jsonPath("$.giveUp").value(false));
+        sendImagePrompt(session).andExpect(jsonPath("$.giveUp").value(false));
+        sendImagePrompt(session)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.giveUp").value(true));
+    }
+
+    @Test
+    void 画像の頼み方で履歴の読み出しがDBの失敗なら_502と案内を返し_中の例外は出さない() throws Exception {
+        doThrow(new DataAccessResourceFailureException("DB 接続の詳細")).when(aiChatService).createImagePrompt(anyLong());
+
+        sendImagePrompt(null)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.message").value("相談の履歴を読み込めませんでした。もう一度お試しください。"))
+                .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    /** 画像の頼み方を作る URL を、ログイン中の顧客として呼ぶ（文章は送らない）。 */
+    private ResultActions sendImagePrompt(MockHttpSession session) throws Exception {
+        MockHttpServletRequestBuilder request = post(IMAGE_PROMPT_PATH).with(user(CUSTOMER)).with(csrf());
+        if (session != null) {
+            request.session(session);
+        }
+        return mockMvc.perform(request);
     }
 
     /** 文章とファイル1件を multipart/form-data で送る。 */
