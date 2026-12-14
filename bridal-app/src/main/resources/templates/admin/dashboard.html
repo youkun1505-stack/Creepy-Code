@@ -10,11 +10,11 @@
     <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
-    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。P-19 は /admin/members（会員情報管理）、P-23 は /admin/planners（プランナー管理）、P-24 は /admin/prices（料金マスタの一覧）へのリンクにしている。行き先の画面がまだ無い P-20 だけ、押せない形で固定の文字にしている -->
+    <!-- 管理者ダッシュボード（P-18）。AdminDashboardController から開く。P-19 は /admin/members（会員情報管理）、P-20 は /admin/quality（プランナー品質ダッシュボード）、P-23 は /admin/planners（プランナー管理）、P-24 は /admin/prices（料金マスタの一覧）へのリンクにしている -->
     <main layout:fragment="content" class="container admin-page">
 
         <h1 class="admin-title">管理者ダッシュボード</h1>
-        <p class="admin-lead">確認したい画面を選んでください。準備中の画面（P-20）は、まだ開けません。</p>
+        <p class="admin-lead">確認したい画面を選んでください。</p>
 
         <!-- 左に縦のタブ、右に選んだ行き先の中身を並べる。data-admin-tabs は admin.js が読む目印。
              JavaScript が動かないときは、タブの一覧は出さず（CSS の既定で隠す）、4つの中身がすべて縦に並ぶ。
@@ -56,9 +56,8 @@
                     <h2 class="admin-panel__title"><span class="admin-hub__code">P-20</span>プランナー品質ダッシュボード</h2>
                     <p class="admin-hub__desc" id="adminDescP20">プランナーごとの顧客満足度スコアと、AI雛形の修正差分数を一覧表示します。</p>
                     <p class="admin-hub__count" id="adminCountP20">満足度の平均 <strong th:text="${summary.satisfactionAverage}">--</strong></p>
-                    <span class="admin-hub__link is-disabled" aria-disabled="true"
-                          aria-describedby="adminDescP20 adminCountP20 adminNoteP20">プランナー品質ダッシュボードを開く</span>
-                    <span class="admin-hub__note" id="adminNoteP20">準備中です</span>
+                    <a class="admin-hub__link admin-hub__link--open" th:href="@{/admin/quality}" href="/admin/quality"
+                       aria-describedby="adminDescP20 adminCountP20">プランナー品質ダッシュボードを開く</a>
                 </section>
 
                 <section class="admin-panel" role="tabpanel" id="adminPanelP23" aria-labelledby="adminTabP23">
