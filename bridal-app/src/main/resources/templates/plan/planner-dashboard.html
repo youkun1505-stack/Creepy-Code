@@ -6,7 +6,7 @@
     <link rel="stylesheet" th:href="@{/css/plan.css}">
 </head>
 <body>
-    <!-- プランナーダッシュボード（P-15）：担当しているプランの一覧とステータスを表示する -->
+    <!-- プランナーダッシュボード（P-15）：担当しているプランの一覧とステータスを、1プラン1枚のカードで表示する -->
     <main layout:fragment="content" class="container plan-page plan-dashboard">
 
         <h1 class="plan-title">担当プラン一覧</h1>
@@ -17,26 +17,28 @@
         <section class="plan-dashboard__list" th:unless="${#lists.isEmpty(plans)}"
                  aria-labelledby="plannerPlansTitle">
             <h2 class="plan-section-title" id="plannerPlansTitle">担当のプラン</h2>
-            <table class="plan-dashboard__table">
-                <thead>
-                    <tr>
-                        <th scope="col">お客様の名前</th>
-                        <th scope="col">ステータス</th>
-                        <th scope="col">更新日時</th>
-                        <th scope="col">プラン</th>
-                        <th scope="col">チャット</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:each="row : ${plans}">
-                        <td th:text="${row.customerName()}">テスト 顧客</td>
-                        <td th:text="${row.statusLabel()}">AI提案確認中</td>
-                        <td th:text="${#temporals.format(row.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</td>
-                        <td><a th:href="@{/planner/plans/{id}(id=${row.planId()})}">プラン詳細を見る</a></td>
-                        <td><a th:href="@{/planner/plans/{id}/chat(id=${row.planId()})}">チャットを開く</a></td>
-                    </tr>
-                </tbody>
-            </table>
+            <ul class="plan-dashboard__cards">
+                <li class="plan-dashboard__card" th:each="row : ${plans}">
+                    <dl class="plan-dashboard__info">
+                        <div class="plan-dashboard__item">
+                            <dt>お客様の名前</dt>
+                            <dd th:text="${row.customerName()}">テスト 顧客</dd>
+                        </div>
+                        <div class="plan-dashboard__item">
+                            <dt>ステータス</dt>
+                            <dd th:text="${row.statusLabel()}">AI提案確認中</dd>
+                        </div>
+                        <div class="plan-dashboard__item">
+                            <dt>更新日時</dt>
+                            <dd th:text="${#temporals.format(row.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</dd>
+                        </div>
+                    </dl>
+                    <div class="plan-dashboard__actions">
+                        <a th:href="@{/planner/plans/{id}(id=${row.planId()})}">プラン詳細を見る</a>
+                        <a th:href="@{/planner/plans/{id}/chat(id=${row.planId()})}">チャットを開く</a>
+                    </div>
+                </li>
+            </ul>
         </section>
     </main>
 </body>

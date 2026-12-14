@@ -137,4 +137,13 @@ class PlannerDashboardControllerTest {
                 .andExpect(content().string(containsString("担当のプランはまだありません")))
                 .andExpect(content().string(not(containsString("山田 花子"))));
     }
+
+    @Test
+    void 担当のプランは表ではなく_1プラン1枚のカードで出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("<table"))))
+                .andExpect(content().string(containsString("plan-dashboard__cards")))
+                .andExpect(content().string(containsString("<li class=\"plan-dashboard__card\"")));
+    }
 }
