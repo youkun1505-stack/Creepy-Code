@@ -192,7 +192,11 @@ public class PlannerPlanDetailService {
         return value == null ? "" : value;
     }
 
-    private Plan findAssignedPlan(Long plannerId, Long planId) {
+    /**
+     * 担当プランを1件返す（同じパッケージの PlannerAiChatService も使う）。
+     * 担当外・存在しない・担当未定・ID が無いときは PlanNotFoundException。
+     */
+    Plan findAssignedPlan(Long plannerId, Long planId) {
         if (plannerId == null || planId == null) {
             throw new PlanNotFoundException();
         }
