@@ -6,9 +6,10 @@
 
 name: Discord 通知
 
+# issue のクローズと issue へのコメントは通知しない（PR のコメントは通知する）
 on:
   issues:
-    types: [opened, closed, reopened, assigned]
+    types: [opened, reopened, assigned]
   issue_comment:
     types: [created]
   pull_request:
@@ -27,9 +28,10 @@ jobs:
   notify:
     # 自分自身の完了では通知しない（ループ防止）。失敗時のみ通知する
     if: >
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'failure' &&
-       github.event.workflow_run.name != 'Discord 通知')
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request != null) &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.name != 'Discord 通知'))
     runs-on: ubuntu-latest
     steps:
       - name: Discord へ通知する
