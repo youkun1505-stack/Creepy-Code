@@ -1,6 +1,7 @@
 package com.creepycode.evaluation.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,9 @@ import com.creepycode.evaluation.entity.PlannerEvaluation;
  * プランナーごとの満足度評価（T-11 PLANNER_EVALUATIONS）の DB アクセス。
  */
 public interface PlannerEvaluationRepository extends JpaRepository<PlannerEvaluation, Long> {
+
+    /** そのプランのいちばん新しい評価（EVAL_SEQ がいちばん大きい行）を返す。評価が1件も無いときは空。前回の評価を画面に出すために使う。 */
+    Optional<PlannerEvaluation> findFirstByPlanIdOrderByEvalSeqDesc(Long planId);
 
     /**
      * プランごとに、いちばん新しい評価（EVAL_SEQ がいちばん大きい行）だけを返す。

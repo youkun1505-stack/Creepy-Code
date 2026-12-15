@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.evaluation.dto.EvaluationTarget;
+import com.creepycode.evaluation.dto.LatestPlannerEvaluation;
 import com.creepycode.evaluation.entity.AppEvaluation;
 import com.creepycode.evaluation.entity.EvalComment;
 import com.creepycode.evaluation.entity.PlannerEvaluation;
@@ -70,6 +71,26 @@ public class EvaluationService {
             return EvaluationTarget.unavailable(NO_PLANNER_MESSAGE);
         }
         return EvaluationTarget.available(plan.getPlanId(), plan.getPlannerId());
+    }
+
+    /**
+     * プランのいちばん新しいプランナー評価（枝番がいちばん大きい行）の点数とコメントを返す。
+     * コメントが無いときは comment が null。評価が1件も無いときは空の Optional を返す。
+     */
+    @Transactional(readOnly = true)
+    public Optional<LatestPlannerEvaluation> findLatestPlannerEvaluation(Long planId) {
+        return plannerEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(planId)
+                .map(latest -> new LatestPlannerEvaluation(latest.getSatisfactionScore(),
+                        evalCommentRepository.findFirstByEvalIdOrderByCommentIdDesc(latest.getEvalId())
+                                .map(EvalComment::getCommentText)
+                                .orElse(null)));
+    }
+
+    /** プランのいちばん新しいアプリ評価（枝番がいちばん大きい行）の点数を返す。評価が1件も無いときは空。 */
+    @Transactional(readOnly = true)
+    public Optional<Integer> findLatestAppScore(Long planId) {
+        return appEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(planId)
+                .map(AppEvaluation::getAppScore);
     }
 
     /**

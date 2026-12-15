@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.creepycode.evaluation.dto.EvaluationTarget;
+import com.creepycode.evaluation.dto.LatestPlannerEvaluation;
 import com.creepycode.evaluation.entity.AppEvaluation;
 import com.creepycode.evaluation.entity.EvalComment;
 import com.creepycode.evaluation.entity.PlannerEvaluation;
@@ -251,6 +253,56 @@ class EvaluationServiceTest {
 
         assertThatThrownBy(() -> service.saveAppEvaluation(USER_ID, 4))
                 .isInstanceOf(EvaluationConflictException.class);
+    }
+
+    @Test
+    void 前回のプランナー評価は_枝番がいちばん大きい行の点数と_その行のコメントを返す() {
+        PlannerEvaluation latest = new PlannerEvaluation(PLANNER_ID, USER_ID, PLAN_ID, 2, 4, null, LocalDate.now());
+        ReflectionTestUtils.setField(latest, "evalId", 30L);
+        when(plannerEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(PLAN_ID)).thenReturn(Optional.of(latest));
+        when(evalCommentRepository.findFirstByEvalIdOrderByCommentIdDesc(30L))
+                .thenReturn(Optional.of(new EvalComment(30L, "前回のコメント", LocalDateTime.now())));
+
+        assertThat(service.findLatestPlannerEvaluation(PLAN_ID))
+                .contains(new LatestPlannerEvaluation(4, "前回のコメント"));
+    }
+
+    @Test
+    void 前回のプランナー評価にコメントが無いときは_コメントは空で返す() {
+        PlannerEvaluation latest = new PlannerEvaluation(PLANNER_ID, USER_ID, PLAN_ID, 1, 3, null, LocalDate.now());
+        ReflectionTestUtils.setField(latest, "evalId", 31L);
+        when(plannerEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(PLAN_ID)).thenReturn(Optional.of(latest));
+        when(evalCommentRepository.findFirstByEvalIdOrderByCommentIdDesc(31L)).thenReturn(Optional.empty());
+
+        assertThat(service.findLatestPlannerEvaluation(PLAN_ID))
+                .contains(new LatestPlannerEvaluation(3, null));
+    }
+
+    @Test
+    void 評価がまだ無いプランは_前回のプランナー評価もアプリ評価も空で返す() {
+        when(plannerEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(PLAN_ID)).thenReturn(Optional.empty());
+        when(appEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(PLAN_ID)).thenReturn(Optional.empty());
+
+        assertThat(service.findLatestPlannerEvaluation(PLAN_ID)).isEmpty();
+        assertThat(service.findLatestAppScore(PLAN_ID)).isEmpty();
+    }
+
+    @Test
+    void 前回のアプリ評価は_枝番がいちばん大きい行の点数を返す() {
+        when(appEvaluationRepository.findFirstByPlanIdOrderByEvalSeqDesc(PLAN_ID))
+                .thenReturn(Optional.of(new AppEvaluation(USER_ID, PLAN_ID, 2, 5, LocalDate.now())));
+
+        assertThat(service.findLatestAppScore(PLAN_ID)).contains(5);
+    }
+
+    @Test
+    void 評価できない理由の3つの文は_どれも40字以内() {
+        for (String reason : new String[] {
+                EvaluationService.NO_PLAN_MESSAGE,
+                EvaluationService.NOT_AGREED_MESSAGE,
+                EvaluationService.NO_PLANNER_MESSAGE}) {
+            assertThat(reason.codePointCount(0, reason.length())).isLessThanOrEqualTo(40);
+        }
     }
 
     /** 顧客の最新のプランが、合意済みで担当プランナーがいる状態にする。 */
