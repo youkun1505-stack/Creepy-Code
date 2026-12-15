@@ -383,7 +383,7 @@ main.plan-page {
     text-align: center;
 }
 
-/* 担当プランのカード一覧：スマホは1列、広い画面は2列 */
+/* 担当プランのカード一覧：幅992px未満は1列、992px以上は2列 */
 .plan-dashboard__cards {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -393,7 +393,7 @@ main.plan-page {
     list-style: none;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
     .plan-dashboard__cards {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
