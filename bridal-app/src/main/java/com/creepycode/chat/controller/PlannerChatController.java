@@ -71,6 +71,16 @@ public class PlannerChatController {
     }
 
     /**
+     * 担当プランの要点を「現在のプランを送る」として送る（種類 PLAN のメッセージ）。同じプランのチャットに戻す。
+     * 担当外・存在しないプランは ChatPlanNotFoundException（404）になる。
+     */
+    @PostMapping("/plan")
+    public String sendPlan(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId) {
+        chatService.sendPlanByPlanner(loginUser.getUserId(), planId);
+        return "redirect:/planner/plans/" + planId + "/chat";
+    }
+
+    /**
      * 担当プランの添付ファイルを返す（画像は画面に表示、PDF は保存）。
      * 担当外・存在しないプラン・別のプランの添付は 404。
      */
