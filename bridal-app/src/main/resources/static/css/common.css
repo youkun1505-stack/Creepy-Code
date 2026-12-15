@@ -9,6 +9,8 @@
     --font-size-small: 0.875rem;
     /* 白い背景の上の文字にも使える、メインカラーの濃い色（--color-main のままだと文字が薄くて読みにくい） */
     --color-main-dark: #8a5a65;
+    /* 塗りのボタンを選んだとき（マウスを乗せた・キーボードで選んだとき）の、さらに濃いメインカラー */
+    --color-main-darker: #744a54;
     --color-main-soft: #f3e8ea;
     --color-rule: #eadcdf;
     --color-surface: #ffffff;
@@ -415,8 +417,8 @@ h3 {
 }
 
 .deepdive-chat__submit:hover:not(:disabled) {
-    border-color: #744a54;
-    background-color: #744a54;
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
     color: var(--color-surface);
     box-shadow: 0 4px 8px rgba(138, 90, 101, 0.25);
     transform: translateY(-1px);

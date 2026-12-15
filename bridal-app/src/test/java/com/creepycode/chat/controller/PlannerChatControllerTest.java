@@ -1,5 +1,7 @@
 package com.creepycode.chat.controller;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -22,7 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -276,5 +283,44 @@ class PlannerChatControllerTest {
                 .andExpect(content().string(not(containsString("chat-plan__title"))))
                 .andExpect(content().string(not(containsString("chat-plan__link"))))
                 .andExpect(content().string(not(containsString("chat-item--plan"))));
+    }
+
+    // ---- 枠のボタン（chat-button と chat-button--secondary） ----
+
+    @Test
+    void 戻るリンクの2つは_枠のボタンで出し_間の区切りを出さない() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(linkClasses(html, "プラン詳細に戻る").containsAll(Set.of("chat-button", "chat-button--secondary")));
+        assertTrue(linkClasses(html, "担当プラン一覧に戻る").containsAll(Set.of("chat-button", "chat-button--secondary")));
+
+        // 戻るのブロックの中には「／」を入れない（レイアウトの別の場所には使われているので、ブロックの中だけを見る）
+        Matcher block = Pattern.compile("<p class=\"chat-back[^\"]*\">(.*?)</p>", Pattern.DOTALL).matcher(html);
+        assertTrue(block.find(), "戻るのブロックが見つからない");
+        assertFalse(block.group(1).contains("／"));
+    }
+
+    @Test
+    void 会話の中のプランの画面を見るリンクは_枠のボタンで出す() throws Exception {
+        when(chatService.findScreenForPlanner(2L, 10L)).thenReturn(new PlannerChatScreen("山田 花子", List.of(
+                new ChatMessageRow(10L, true, "テスト プランナー", "現在のプランの状態：検討中", SENT_AT,
+                        null, null, false, MessageType.PLAN))));
+
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(linkClasses(html, "プランの画面を見る").containsAll(Set.of("chat-button", "chat-button--secondary")));
+    }
+
+    /** 本文の中で、指定した文言の &lt;a&gt; を取り出し、その class を集合で返す（class の並び順には頼らない） */
+    private static Set<String> linkClasses(String html, String text) {
+        Matcher link = Pattern.compile("<a\\s([^>]*)>" + Pattern.quote(text) + "</a>").matcher(html);
+        assertTrue(link.find(), "「" + text + "」のリンクが見つからない");
+        Matcher cls = Pattern.compile("class=\"([^\"]*)\"").matcher(link.group(1));
+        assertTrue(cls.find(), "「" + text + "」のリンクに class が無い");
+        return new HashSet<>(Arrays.asList(cls.group(1).trim().split("\\s+")));
     }
 }

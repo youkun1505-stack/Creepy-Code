@@ -41,7 +41,7 @@
                        th:text="${row.content()}">本文</p>
                     <!-- プランのメッセージには、プランナーの見る「プラン詳細」の画面へのリンクを付ける -->
                     <p class="chat-plan__link" th:if="${row.isPlan()}">
-                        <a th:href="@{/planner/plans/{id}(id=${planId})}">プランの画面を見る</a>
+                        <a class="chat-button chat-button--secondary" th:href="@{/planner/plans/{id}(id=${planId})}">プランの画面を見る</a>
                     </p>
                     <!-- 添付ファイル（あれば）：名前のリンク。画像は画面にも表示する -->
                     <p class="chat-item__file" th:if="${row.hasFile()}">
@@ -79,8 +79,8 @@
             <button type="submit" class="chat-button chat-button--secondary">現在のプランを送る</button>
         </form>
 
-        <p class="chat-back"><a th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a>
-            ／ <a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+        <p class="chat-back chat-back--buttons"><a class="chat-button chat-button--secondary" th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a>
+            <a class="chat-button chat-button--secondary" th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>
 </body>
 </html>
