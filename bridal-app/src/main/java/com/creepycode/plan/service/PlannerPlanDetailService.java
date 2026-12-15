@@ -51,16 +51,18 @@ public class PlannerPlanDetailService {
     private final UserRepository userRepository;
     private final MyPlanService myPlanService;
     private final AiChatService aiChatService;
+    private final ConversationLogService conversationLogService;
     private final PlanDraftJson draftJson;
 
     public PlannerPlanDetailService(PlanRepository planRepository, PlanRevisionRepository planRevisionRepository,
             UserRepository userRepository, MyPlanService myPlanService, AiChatService aiChatService,
-            PlanDraftJson draftJson) {
+            ConversationLogService conversationLogService, PlanDraftJson draftJson) {
         this.planRepository = planRepository;
         this.planRevisionRepository = planRevisionRepository;
         this.userRepository = userRepository;
         this.myPlanService = myPlanService;
         this.aiChatService = aiChatService;
+        this.conversationLogService = conversationLogService;
         this.draftJson = draftJson;
     }
 
@@ -72,9 +74,9 @@ public class PlannerPlanDetailService {
     @Transactional(readOnly = true)
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
-        return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(),
+        return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
                 plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
-                chatMessages(plan.getUserId()));
+                chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()));
     }
 
     /**
@@ -202,7 +204,11 @@ public class PlannerPlanDetailService {
         return value == null ? "" : value;
     }
 
-    private Plan findAssignedPlan(Long plannerId, Long planId) {
+    /**
+     * 担当プランを1件返す（同じパッケージの PlannerAiChatService も使う）。
+     * 担当外・存在しない・担当未定・ID が無いときは PlanNotFoundException。
+     */
+    Plan findAssignedPlan(Long plannerId, Long planId) {
         if (plannerId == null || planId == null) {
             throw new PlanNotFoundException();
         }

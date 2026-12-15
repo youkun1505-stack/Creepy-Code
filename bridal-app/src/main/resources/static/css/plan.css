@@ -165,6 +165,13 @@ main.plan-page {
     color: var(--plan-color-accent-hover);
 }
 
+/* P-16 の「担当プラン一覧に戻る」を枠のボタンのまま出す。.plan-back a の文字色の指定に負けないよう、.plan-back の中の枠のボタンだけに効く書き方にする */
+.plan-back .plan-button--secondary,
+.plan-back .plan-button--secondary:hover,
+.plan-back .plan-button--secondary:focus-visible {
+    color: var(--plan-color-accent);
+}
+
 /* ---- P-12 マイプラン ---- */
 
 .plan-myplan__head {
@@ -383,23 +390,65 @@ main.plan-page {
     text-align: center;
 }
 
-.plan-dashboard__table {
-    width: 100%;
-    border-collapse: collapse;
+/* 担当プランのカード一覧：幅992px未満は1列、992px以上は2列 */
+.plan-dashboard__cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.plan-dashboard__table th,
-.plan-dashboard__table td {
-    padding: 0.75rem 0.5rem;
-    border-bottom: 1px solid var(--plan-color-rule);
-    text-align: left;
-    vertical-align: middle;
+@media (min-width: 992px) {
+    .plan-dashboard__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-.plan-dashboard__table th {
+.plan-dashboard__card {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-surface);
+    overflow-wrap: anywhere;
+}
+
+.plan-dashboard__info {
+    margin: 0;
+}
+
+.plan-dashboard__item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.35rem 0;
+}
+
+.plan-dashboard__item dt {
+    margin: 0;
     color: var(--plan-color-accent);
     font-size: var(--font-size-small);
     font-weight: 700;
+}
+
+.plan-dashboard__item dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.plan-dashboard__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 0.75rem;
+}
+
+.plan-dashboard__actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
 }
 
 /* スマホ：「トップに戻る」「目次に戻る」を指で押しやすい高さにする */
@@ -511,6 +560,22 @@ main.plan-page {
     overflow-wrap: anywhere;
 }
 
+/* 会話履歴 md は HTML に組み立てず、文字と改行だけをそのまま読む */
+.plan-conversation-log {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: 0.5rem;
+}
+
+.plan-conversation-log__content {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-body);
+    font-size: 1rem;
+}
+
 /* 保存できたときの案内（プランナーのプラン詳細 P-16） */
 .plan-notice--success {
     border-color: var(--plan-color-accent);
@@ -540,4 +605,117 @@ main.plan-page {
 .plan-edit__actions {
     margin: 1.5rem 0 0;
     text-align: center;
+}
+
+/* プランナー向けの AI チャット（P-17）：担当プランについて AI と話す。会話は画面を開いているあいだだけ */
+.plan-ai__name,
+.plan-ai__status {
+    font-weight: 700;
+}
+
+.plan-ai__notice {
+    margin: 1rem 0 0;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--plan-color-accent);
+    background-color: var(--color-background-sub);
+    font-size: var(--font-size-small);
+}
+
+.plan-ai__chat {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+    background-color: var(--color-surface);
+}
+
+/* 会話の一覧。広い画面でも読みやすいように、中で縦にスクロールする */
+.plan-ai__log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 28rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.plan-ai__message {
+    display: flex;
+    flex-direction: column;
+    max-width: 85%;
+}
+
+.plan-ai__message--user {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.plan-ai__message--ai {
+    align-self: flex-start;
+}
+
+.plan-ai__speaker {
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-sub);
+}
+
+.plan-ai__text {
+    margin: 0.25rem 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-accent-soft);
+    font-size: 16px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.plan-ai__message--user .plan-ai__text {
+    background-color: var(--color-background-sub);
+}
+
+.plan-ai__label {
+    display: block;
+    margin: 0 0 0.5rem;
+    font-weight: bold;
+}
+
+.plan-ai__input {
+    width: 100%;
+    padding: 0.75rem;
+    font-size: 16px;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+}
+
+.plan-ai__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0;
+}
+
+.plan-ai__count {
+    font-size: var(--font-size-small);
+    color: var(--color-text-sub);
+}
+
+/* 押すところは高さ 44px 以上（画面の決まり 3） */
+.plan-ai__submit {
+    min-height: 44px;
+}
+
+.plan-ai__pending {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+}
+
+@media (max-width: 575.98px) {
+    .plan-ai__message {
+        max-width: 100%;
+    }
 }

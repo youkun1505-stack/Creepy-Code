@@ -31,19 +31,21 @@ public class PlanGenerationService {
     private final PlanMaterialService materialService;
     private final PlanDraftAiService draftAiService;
     private final PlanDraftJson draftJson;
+    private final ConversationLogService conversationLogService;
 
     // いまプランを触っている顧客の印。アプリ1つの中で、同じ顧客の生成どうし・生成と送付（P-12）が重ならないようにする
     private final PlanUserLock userLock;
 
     public PlanGenerationService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository,
             PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson,
-            PlanUserLock userLock) {
+            PlanUserLock userLock, ConversationLogService conversationLogService) {
         this.answerRepository = answerRepository;
         this.planRepository = planRepository;
         this.materialService = materialService;
         this.draftAiService = draftAiService;
         this.draftJson = draftJson;
         this.userLock = userLock;
+        this.conversationLogService = conversationLogService;
     }
 
     /** プランを作れる（STEP4 まで答えている＝いちばん新しい回答の UNDECIDED_TAGS が NULL でない）かを返す。 */
@@ -149,6 +151,12 @@ public class PlanGenerationService {
         plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         plan.setUpdatedAt(LocalDateTime.now());
         planRepository.save(plan);
+        try {
+            conversationLogService.record(userId, plan.getPlanId(), material, parsed.draft(), parsed.values());
+        } catch (RuntimeException e) {
+            LOGGER.error("プランは保存できましたが、会話履歴の md を記録できませんでした（userId={}, planId={}）：{}",
+                    userId, plan.getPlanId(), e.getMessage(), e);
+        }
         return PlanGenerationResult.GENERATED;
     }
 

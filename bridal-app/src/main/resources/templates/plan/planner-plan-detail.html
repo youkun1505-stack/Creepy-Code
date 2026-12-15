@@ -13,7 +13,7 @@
             <h1 class="plan-title">プラン詳細</h1>
             <p class="plan-status">
                 <span class="plan-status__label">いまの状態</span>
-                <span class="plan-status__value" th:text="${detail.statusLabel()}">AI提案確認中</span>
+                <span class="plan-status__value" th:text="${detail.statusLabel()}">お客様がAI提案を確認中</span>
             </p>
         </div>
         <p class="plan-lead">
@@ -32,6 +32,8 @@
         <p class="plan-detail__nav">
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
+            <a class="btn plan-button plan-button--secondary"
+               th:href="@{/planner/plans/{id}/ai(id=${detail.planId()})}">AIと相談する</a>
         </p>
 
         <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
@@ -67,6 +69,12 @@
                     <p class="plan-history__content" th:text="${message.content()}">本文</p>
                 </li>
             </ol>
+        </section>
+
+        <!-- 会話履歴 md（担当プランナーだけ。文字として表示し、HTMLには組み立てない） -->
+        <section class="plan-conversation-log" aria-labelledby="planConversationLogTitle">
+            <h2 class="plan-section-title" id="planConversationLogTitle">会話履歴（md）</h2>
+            <pre class="plan-conversation-log__content" th:text="${detail.conversationLog()}"></pre>
         </section>
 
         <!-- 保存されたプランを読めなかったとき -->
@@ -148,7 +156,7 @@
             </form>
         </section>
 
-        <p class="plan-back"><a th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+        <p class="plan-back"><a class="btn plan-button plan-button--secondary" th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>
 </body>
 </html>

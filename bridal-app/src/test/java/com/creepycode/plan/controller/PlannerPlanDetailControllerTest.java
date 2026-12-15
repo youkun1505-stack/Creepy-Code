@@ -2,6 +2,8 @@ package com.creepycode.plan.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -21,7 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +66,9 @@ class PlannerPlanDetailControllerTest {
     private static final LoginUser ADMIN =
             new LoginUser(3L, "admin@example.com", null, "テスト 管理者", UserRole.ADMIN);
     private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 10, 30, 10, 0);
+    /** a 要素の（開始タグの属性部分, 文言）を取り出す。文言は要素の中身が文字だけのものに使う。 */
+    private static final Pattern ANCHOR = Pattern.compile("<a\\b([^>]*)>([^<]*)</a>");
+    private static final Pattern CLASS_ATTRIBUTE = Pattern.compile("class=\"([^\"]*)\"");
 
     @Autowired
     private MockMvc mockMvc;
@@ -128,6 +136,34 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/planner/plans/10/chat\"")))
                 .andExpect(content().string(containsString("href=\"/planner/dashboard\"")));
+    }
+
+    @Test
+    void 担当プラン一覧へ戻るリンクは_枠のボタンで出す() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        枠のボタンの文言を確かめる(html, "担当プラン一覧に戻る", 1);
+    }
+
+    /** 文言が一致する a 要素を全部取り出し、件数と、どれも枠のボタンの class を持つことを確かめる（属性の順番には頼らない）。 */
+    private static void 枠のボタンの文言を確かめる(String html, String 文言, int 件数) {
+        Matcher anchor = ANCHOR.matcher(html);
+        List<String> attributes = new ArrayList<>();
+        while (anchor.find()) {
+            if (anchor.group(2).equals(文言)) {
+                attributes.add(anchor.group(1));
+            }
+        }
+        assertEquals(件数, attributes.size(), "「" + 文言 + "」のリンクの件数");
+        for (String attribute : attributes) {
+            Matcher classAttribute = CLASS_ATTRIBUTE.matcher(attribute);
+            assertTrue(classAttribute.find(), "class が無い: " + attribute);
+            List<String> classes = List.of(classAttribute.group(1).trim().split("\\s+"));
+            assertTrue(classes.containsAll(List.of("btn", "plan-button", "plan-button--secondary")),
+                    "「" + 文言 + "」が枠のボタンではない: " + attribute);
+        }
     }
 
     @Test
@@ -252,6 +288,19 @@ class PlannerPlanDetailControllerTest {
         mockMvc.perform(get(PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;こんにちは")))
+                .andExpect(content().string(not(containsString("<script>alert"))));
+    }
+
+    @Test
+    void 会話履歴mdは文字としてエスケープし改行を残して出す() throws Exception {
+        String markdown = "# 履歴\n<script>alert('x')</script>\n2行目";
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(), markdown));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<pre class=\"plan-conversation-log__content\"># 履歴\n&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;\n2行目</pre>")))
                 .andExpect(content().string(not(containsString("<script>alert"))));
     }
 

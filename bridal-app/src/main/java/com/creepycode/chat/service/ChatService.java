@@ -21,6 +21,7 @@ import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.ChatFile;
 import com.creepycode.chat.entity.Message;
+import com.creepycode.chat.entity.MessageType;
 import com.creepycode.chat.repository.ChatFileRepository;
 import com.creepycode.chat.repository.MessageRepository;
 import com.creepycode.common.storage.FileStorageService;
@@ -28,6 +29,9 @@ import com.creepycode.common.storage.StoredFile;
 import com.creepycode.common.storage.StoredFileType;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanDraft;
+import com.creepycode.plan.service.PlanDraftFormatException;
+import com.creepycode.plan.service.PlanDraftJson;
 
 /**
  * チャット（P-14 顧客・P-17 プランナー）のメッセージと添付ファイルの一覧・送信・ダウンロード。権限の確認もここで行う。
@@ -37,6 +41,8 @@ import com.creepycode.plan.repository.PlanRepository;
  * - プランナーは、担当プラン（PLANS.PLANNER_ID が自分）だけ。担当外・存在しないプランは同じ例外（404）にする。
  * - 担当未定のプランへの送信は拒む（一覧は見られる）。
  * - 添付のダウンロードも、同じ権限の確認を行う。プランに属さない・担当外・存在しない添付は 404。
+ * - 「現在のプランを送る」は、そのチャットのプランだけを使う（プランの番号は画面から受け取らない）。
+ *   送るのは、送ったときの状態の名前と大枠の要点を文字にしたもの（種類は PLAN）。リンクは保存しない。
  *
  * 送信の順番：メッセージを保存 → 添付ファイルを保存先に書く → FILES に書く。
  * 途中で失敗して取り消されたら（@Transactional の巻き戻し）、書いたファイルも消す。
@@ -51,22 +57,29 @@ public class ChatService {
     private static final int MAX_FILE_NAME_LENGTH = 255;
 
     private static final String UNKNOWN_SENDER_NAME = "（不明）";
+    private static final String UNKNOWN_STATUS_LABEL = "（不明）";
     private static final String EMPTY_CONTENT_MESSAGE = "メッセージを入力してください";
+    private static final String NO_DRAFT_MESSAGE = "大枠はまだありません";
+
+    /** プランの送信で、大枠の提案を切る文字数（この文字数までを送る）。 */
+    private static final int MAX_PROPOSAL_LENGTH = 40;
 
     private final PlanRepository planRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final ChatFileRepository chatFileRepository;
     private final FileStorageService fileStorageService;
+    private final PlanDraftJson planDraftJson;
 
     public ChatService(PlanRepository planRepository, MessageRepository messageRepository,
             UserRepository userRepository, ChatFileRepository chatFileRepository,
-            FileStorageService fileStorageService) {
+            FileStorageService fileStorageService, PlanDraftJson planDraftJson) {
         this.planRepository = planRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.chatFileRepository = chatFileRepository;
         this.fileStorageService = fileStorageService;
+        this.planDraftJson = planDraftJson;
     }
 
     /**
@@ -99,6 +112,29 @@ public class ChatService {
             throw new ChatPlannerNotAssignedException();
         }
         save(plan, userId, content, attachment);
+    }
+
+    /**
+     * 顧客が、自分の一番新しいプランの要点を、種類 PLAN のメッセージとして送る。
+     * 担当プランナーが未定なら ChatPlannerNotAssignedException（今の本文の送信と同じ）。
+     */
+    @Transactional
+    public void sendPlanByCustomer(Long userId) {
+        Plan plan = findCustomerPlan(userId);
+        if (plan.getPlannerId() == null) {
+            throw new ChatPlannerNotAssignedException();
+        }
+        savePlanSummary(plan, userId);
+    }
+
+    /**
+     * 担当プランナーが、担当プランの要点を、種類 PLAN のメッセージとして送る。
+     * 担当外・存在しないプランは ChatPlanNotFoundException。
+     */
+    @Transactional
+    public void sendPlanByPlanner(Long plannerId, Long planId) {
+        Plan plan = findAssignedPlan(plannerId, planId);
+        savePlanSummary(plan, plannerId);
     }
 
     /**
@@ -180,6 +216,56 @@ public class ChatService {
         if (attachment != null) {
             saveAttachment(message, attachment);
         }
+    }
+
+    /**
+     * プランの要点を本文にして、種類 PLAN のメッセージとして保存する。添付は付けない。
+     */
+    private void savePlanSummary(Plan plan, Long senderId) {
+        String text = buildPlanSummary(plan);
+        messageRepository.save(new Message(plan.getPlanId(), senderId, text, LocalDateTime.now(), MessageType.PLAN));
+    }
+
+    /**
+     * プランの要点の本文を作る。1行目は状態の名前、そのあとは大枠の「項目名：提案」（提案は40字まで）。
+     * 大枠が無い・読めないときは「大枠はまだありません」。
+     */
+    private String buildPlanSummary(Plan plan) {
+        String status = plan.getStatus() == null ? UNKNOWN_STATUS_LABEL : plan.getStatus().getLabel();
+        StringBuilder text = new StringBuilder();
+        text.append("現在のプランの状態：").append(status).append('\n');
+        PlanDraft draft = readDraftOrNull(plan);
+        if (draft == null) {
+            text.append(NO_DRAFT_MESSAGE);
+        } else {
+            text.append("大枠の提案：\n");
+            for (PlanDraft.Item item : draft.items()) {
+                text.append("・").append(item.item().getLabel()).append("：")
+                        .append(cutProposal(item.proposal())).append('\n');
+            }
+        }
+        return text.toString().strip();
+    }
+
+    /** 大枠（AI_DRAFT）を読む。無い・読めないときは null。 */
+    private PlanDraft readDraftOrNull(Plan plan) {
+        if (plan.getAiDraft() == null) {
+            return null;
+        }
+        try {
+            return planDraftJson.readDraft(plan.getAiDraft());
+        } catch (PlanDraftFormatException e) {
+            return null;
+        }
+    }
+
+    /** 提案を MAX_PROPOSAL_LENGTH 文字（文字の単位）で切る。 */
+    private static String cutProposal(String proposal) {
+        String text = proposal == null ? "" : proposal.strip();
+        if (text.codePointCount(0, text.length()) <= MAX_PROPOSAL_LENGTH) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, MAX_PROPOSAL_LENGTH));
     }
 
     /**
@@ -273,7 +359,8 @@ public class ChatService {
                             message.getSentAt(),
                             file == null ? null : file.getFileId(),
                             file == null ? null : file.getFileName(),
-                            file != null && StoredFileType.fromCode(file.getFileType()).isImage());
+                            file != null && StoredFileType.fromCode(file.getFileType()).isImage(),
+                            message.getMessageType());
                 })
                 .toList();
     }
