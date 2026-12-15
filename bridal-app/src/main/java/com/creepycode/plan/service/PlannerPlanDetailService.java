@@ -79,13 +79,23 @@ public class PlannerPlanDetailService {
                 chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()));
     }
 
-    /** お客様と AI の会話を、古い順・全件で返す。発言者の表示名は「お客様」「AI」。 */
+    /**
+     * お客様と AI の会話を、古い順・全件で返す。発言者の表示名は「お客様」「AI」。
+     * 深掘りか相談かは deepDive で返す（mode が無い古い行は相談）。飛ばした質問は「飛ばした」とわかる文にする。
+     */
     private List<PlannerChatMessageView> chatMessages(Long customerId) {
         return aiChatService.findHistory(customerId).stream()
                 .map(message -> new PlannerChatMessageView(
                         AiChatMessage.ROLE_USER.equals(message.getRole()) ? "お客様" : "AI",
-                        message.getCreatedAt(), message.getContent()))
+                        message.getCreatedAt(), chatText(message),
+                        AiChatMessage.MODE_DEEPDIVE.equals(message.getMode())))
                 .toList();
+    }
+
+    /** 発言の本文。飛ばした質問（決まった文）は、飛ばしたとわかる文にする。 */
+    private static String chatText(AiChatMessage message) {
+        return AiChatService.SKIP_TEXT.equals(message.getContent()) ? PlanMaterialService.SKIPPED_TEXT
+                : message.getContent();
     }
 
     /**

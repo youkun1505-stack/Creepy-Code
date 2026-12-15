@@ -235,6 +235,21 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
+    void 会話の欄に_深掘りと相談の印を出す() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(
+                        new PlannerChatMessageView("AI", LocalDateTime.of(2026, 10, 1, 9, 0), "挙式の雰囲気は？", true),
+                        new PlannerChatMessageView("お客様", LocalDateTime.of(2026, 10, 1, 9, 1), "（この質問は飛ばした）", true),
+                        new PlannerChatMessageView("お客様", LocalDateTime.of(2026, 10, 1, 9, 2), "式場を探しています"))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("plan-history__mode--deepdive\">深掘り</span>")))
+                .andExpect(content().string(containsString("plan-history__mode--question\">相談</span>")))
+                .andExpect(content().string(containsString("（この質問は飛ばした）")));
+    }
+
+    @Test
     void 会話の欄に_発言を古い順にお客様とAIの表示名で出す() throws Exception {
         when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
                 "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(

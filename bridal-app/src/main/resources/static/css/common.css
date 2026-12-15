@@ -335,7 +335,7 @@ h3 {
     font-size: var(--font-size-small);
 }
 
-/* 送信ボタンと画像の頼み方のボタンを、右側にまとめて並べる */
+/* 入力欄の下の操作（次の質問へ・送信）を、右側にまとめて並べる（画像の頼み方は入力欄の箱の外に置く） */
 .deepdive-chat__actions {
     display: flex;
     align-items: center;
@@ -349,6 +349,7 @@ h3 {
     flex-direction: column;
     align-items: flex-end;
     gap: 0.25rem;
+    margin-top: 0.75rem;
 }
 
 /* 画像の頼み方のボタン：送信（塗り）とは別の「枠」の見た目にする（塗りは送信だけ） */
@@ -514,136 +515,121 @@ h3 {
     font-size: var(--font-size-small);
 }
 
-/* スマホ：ページ全体を1本でスクロールし、入力欄は画面の下に付いてくる */
-@media (max-width: 575.98px) {
-    /* 一覧は中でスクロールさせない（入れ子のスクロールは、指で動かしにくいため） */
-    .deepdive-chat__log {
-        max-height: none;
-        overflow: visible;
-    }
+/* AIに相談する（P-10）：深掘りモードと質問モードの切り替え（送信ボタンの近く） */
+.deepdive-chat__modes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    margin-bottom: 1rem;
+}
 
-    /* 返事に移ったとき、吹き出しの上に少し余白を残す（deepdive.js の scrollToLatest） */
-    .deepdive-message {
-        scroll-margin-top: 1rem;
-    }
+/* 切り替えは枠のボタンの見た目（塗りは送信だけに使う） */
+.deepdive-chat__mode {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    text-decoration: none;
+}
 
-    /* 入力欄：会話の欄にいるあいだは画面の下に付いてくる。かんたん質問の答えまで進むと、一緒に上に流れる。
-       入力・添付・送信を3行にまとめて、画面を広く使う */
-    .deepdive-chat__form {
-        position: sticky;
-        bottom: 0;
-        z-index: 5;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "pending pending"
-            "status status"
-            "input input"
-            "image image"
-            "attach submit"
-            "name clear"
-            "hint count";
-        align-items: center;
-        gap: 0.5rem;
-        margin: 1rem -0.75rem 0;
-        padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-        border-top: 1px solid var(--color-border);
-        background-color: var(--color-background-sub);
-    }
+.deepdive-chat__mode:hover {
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+}
 
-    /* 考えています…・エラー：入力欄の上に出す（同時に出ても重ならないよう、行を分ける） */
-    .deepdive-chat__pending {
-        grid-area: pending;
-        margin: 0;
-    }
+.deepdive-chat__mode.is-active {
+    background-color: var(--color-main-soft);
+}
 
-    .deepdive-chat__error {
-        grid-area: status;
-        margin: 0;
-    }
+.deepdive-chat__mode.is-disabled {
+    border-color: var(--color-rule);
+    color: var(--color-text-sub);
+    opacity: 0.6;
+}
 
-    /* 包んでいる箱を消して、中身を上のグリッドに並べる */
-    .deepdive-chat__attach,
-    .deepdive-chat__form-footer,
-    .deepdive-chat__meta,
-    .deepdive-chat__actions {
-        display: contents;
-    }
+.deepdive-chat__mode:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
 
-    /* 画像の頼み方：入力欄の下の行に、横いっぱいで置く（説明の行は左そろえ） */
-    .deepdive-chat__image {
-        grid-area: image;
-        align-items: stretch;
-    }
+.deepdive-chat__mode-note {
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
 
-    .deepdive-chat__image-button {
-        width: 100%;
-        min-height: 44px;
-    }
+/* 入力欄の下の操作（次の質問へ・送信）をそろえて並べる */
+.deepdive-chat__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
 
-    .deepdive-chat__image-hint {
-        text-align: left;
-        max-width: none;
-    }
+/* 次の質問へ・もう一度深掘りする：枠のボタン（塗りは送信と反映の1つだけ） */
+.deepdive-chat__skip,
+.deepdive-chat__restart {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+}
 
-    /* 見出し「相談の内容」は、読み上げにだけ残す（入力欄が何かは、置き場所で分かるため） */
-    .deepdive-chat__form .form-label {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
+.deepdive-chat__skip:hover:not(:disabled),
+.deepdive-chat__restart:hover:not(:disabled) {
+    background-color: var(--color-main-soft);
+}
 
-    .deepdive-chat__form .form-control {
-        grid-area: input;
-        height: 4.25rem;
-    }
+.deepdive-chat__skip:focus-visible,
+.deepdive-chat__restart:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
 
-    .deepdive-chat__attach-button {
-        grid-area: attach;
-        justify-self: start;
-        min-height: 44px;
-    }
+.deepdive-chat__skip:disabled,
+.deepdive-chat__restart:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
 
-    .deepdive-chat__file-name {
-        grid-area: name;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
+/* 回が終わったあとの欄（まとめのあと）。入力欄の代わりに出す */
+.deepdive-chat__finish {
+    margin-top: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background-color: var(--color-background-sub);
+}
 
-    .deepdive-chat__file-clear {
-        grid-area: clear;
-        min-height: 44px;
-    }
+.deepdive-chat__finish-text {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
 
-    .deepdive-chat__form-footer .deepdive-chat__submit {
-        grid-area: submit;
-        min-height: 44px;
-        padding: 0.5rem 1.25rem;
-    }
-
-    .deepdive-chat__attach-hint {
-        grid-area: hint;
-    }
-
-    .deepdive-chat__count {
-        grid-area: count;
-        text-align: right;
-    }
-
-    /* スマホのソフトウェアキーボードには通常 Ctrl キーが無いため非表示にする */
-    .deepdive-chat__shortcut {
-        display: none;
-    }
-
-    /* 「やり直す」は横いっぱいにして押しやすくする */
-    .deepdive-chat__retry {
-        width: 100%;
-        padding: 0.75rem 1.5rem;
-    }
+/* 反映（塗り）と［もう一度深掘りする］（枠）を横に並べる。狭いときは折り返す */
+.deepdive-chat__finish-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 /* AIに相談する（P-10）：チャットの横に「かんたん質問の答え」を出す（狭い画面では下に並ぶ） */
@@ -768,4 +754,197 @@ h3 {
     padding-left: 1.25rem;
 }
 
+/* スマホ：ページ全体を1本でスクロールし、入力欄は画面の下に付いてくる。
+   この指定は、P-10 の部品の指定（display・margin など）より後ろに置く（同じ部品を上書きするため） */
+@media (max-width: 575.98px) {
+    /* 一覧は中でスクロールさせない（入れ子のスクロールは、指で動かしにくいため） */
+    .deepdive-chat__log {
+        max-height: none;
+        overflow: visible;
+    }
 
+    /* 返事に移ったとき、吹き出しの上に少し余白を残す（deepdive.js の scrollToLatest） */
+    .deepdive-message {
+        scroll-margin-top: 1rem;
+    }
+
+    /* 入力欄：会話の欄にいるあいだは画面の下に付いてくる。かんたん質問の答えまで進むと、一緒に上に流れる。
+       モードの切り替え・入力・添付・送信・次の質問へ・終わった欄を、上から順に1列の並びに置く。
+       行の間の余白は、各項目の下の余白で取る（行の間隔は 0。回が終わって入力欄が無い行が、空いた隙間にならないように） */
+    .deepdive-chat__form {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pending pending pending"
+            "status status status"
+            "modes modes modes"
+            "input input input"
+            "attach name clear"
+            "hint hint count"
+            "skip submit submit"
+            "finish finish finish";
+        align-items: center;
+        column-gap: 0.5rem;
+        row-gap: 0;
+        margin: 1rem -0.75rem 0;
+        padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--color-border);
+        background-color: var(--color-background-sub);
+    }
+
+    /* 考えています…・エラー：入力欄の上に出す（同時に出ても重ならないよう、行を分ける） */
+    .deepdive-chat__pending {
+        grid-area: pending;
+        margin: 0;
+    }
+
+    .deepdive-chat__error {
+        grid-area: status;
+        margin: 0;
+    }
+
+    /* 包んでいる箱を消して、中身を上のグリッドに並べる（入力欄の箱・次の質問へと送信の箱も含む） */
+    .deepdive-chat__input,
+    .deepdive-chat__attach,
+    .deepdive-chat__form-footer,
+    .deepdive-chat__meta,
+    .deepdive-chat__actions {
+        display: contents;
+    }
+
+    /* 切り替えの行：押すところを 44px 以上にする（箱の上の余白は、箱の上の padding で取る）。
+       理由の文（プランが無いときだけ）は、切り替えと同じ行の右に小さく出す。行を増やすと箱が高くなるため（375px で 280px 以下に収める） */
+    .deepdive-chat__modes {
+        grid-area: modes;
+        flex-wrap: nowrap;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+    }
+
+    .deepdive-chat__mode {
+        min-height: 44px;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .deepdive-chat__mode-note {
+        flex: 1 1 0;
+        min-width: 0;
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+
+    /* 次の質問へ：入力欄の下で、送信ボタンと同じ行の左に、押しやすい高さで置く */
+    .deepdive-chat__skip {
+        grid-area: skip;
+        justify-self: start;
+        min-height: 44px;
+    }
+
+    /* 画像の頼み方（質問モードだけ）：入力欄の箱の外で、会話の欄の下に横いっぱいで置く（説明の行は左そろえ） */
+    .deepdive-chat__image {
+        align-items: stretch;
+        margin-top: 0.5rem;
+    }
+
+    .deepdive-chat__image-button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .deepdive-chat__image-hint {
+        text-align: left;
+        max-width: none;
+    }
+
+    /* 頼んだ文章の「文章をコピー」：押すところを 44px 以上にする */
+    .deepdive-message__copy-button {
+        min-height: 44px;
+        padding: 0.5rem 1rem;
+    }
+
+    /* 回が終わった欄：横いっぱいにして、反映と［もう一度深掘りする］を縦に並べる */
+    .deepdive-chat__finish {
+        grid-area: finish;
+        margin-top: 0.5rem;
+    }
+
+    .deepdive-chat__finish-actions .deepdive-chat__submit,
+    .deepdive-chat__restart {
+        width: 100%;
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    /* 見出し「相談の内容」は、読み上げにだけ残す（入力欄が何かは、置き場所で分かるため） */
+    .deepdive-chat__form .form-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .deepdive-chat__form .form-control {
+        grid-area: input;
+        height: 3.5rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .deepdive-chat__attach-button {
+        grid-area: attach;
+        justify-self: start;
+        min-height: 44px;
+        margin-bottom: 0.5rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .deepdive-chat__file-name {
+        grid-area: name;
+        margin-bottom: 0.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .deepdive-chat__file-clear {
+        grid-area: clear;
+        min-height: 44px;
+        margin-bottom: 0.5rem;
+    }
+
+    .deepdive-chat__form-footer .deepdive-chat__submit {
+        grid-area: submit;
+        justify-self: end;
+        min-height: 44px;
+        padding: 0.5rem 1.25rem;
+    }
+
+    .deepdive-chat__attach-hint {
+        grid-area: hint;
+        margin-bottom: 0.5rem;
+    }
+
+    .deepdive-chat__count {
+        grid-area: count;
+        margin-bottom: 0.5rem;
+        text-align: right;
+    }
+
+    /* スマホのソフトウェアキーボードには通常 Ctrl キーが無いため非表示にする */
+    .deepdive-chat__shortcut {
+        display: none;
+    }
+
+    /* 「やり直す」は横いっぱいにして押しやすくする */
+    .deepdive-chat__retry {
+        width: 100%;
+        min-height: 44px;
+        padding: 0.75rem 1.5rem;
+    }
+}

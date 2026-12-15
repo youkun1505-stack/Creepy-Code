@@ -26,6 +26,8 @@ public class DeepDiveUploadResolver implements HandlerExceptionResolver, Ordered
 
     /** 受け止める送信の URL（コンテキストパスを除いたもの）。 */
     static final String MESSAGES_PATH = "/hearing/deepdive/messages";
+    /** 深掘りの答えの送信の URL（同じく、上限を超えたときの案内を返す）。 */
+    static final String ANSWERS_PATH = "/hearing/deepdive/answers";
 
     // 今の失敗の JSON と同じ形（ok・message）。400 と案内の文言だけを返す
     private static final String TOO_LARGE_BODY = "{\"ok\":false,\"message\":\"ファイルは10MB以下にしてください。\"}";
@@ -33,7 +35,8 @@ public class DeepDiveUploadResolver implements HandlerExceptionResolver, Ordered
     @Override
     public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response,
             Object handler, Exception ex) {
-        if (!(ex instanceof MaxUploadSizeExceededException) || !MESSAGES_PATH.equals(pathOf(request))) {
+        String path = pathOf(request);
+        if (!(ex instanceof MaxUploadSizeExceededException) || !(MESSAGES_PATH.equals(path) || ANSWERS_PATH.equals(path))) {
             return null;
         }
         try {

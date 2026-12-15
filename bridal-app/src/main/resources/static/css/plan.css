@@ -535,6 +535,24 @@ main.plan-page {
     margin-right: 0.5rem;
 }
 
+/* 深掘りと相談の見分け（会話の発言の種類） */
+.plan-history__mode {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.4rem;
+    border-radius: 0.25rem;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
+.plan-history__mode--deepdive {
+    background: var(--plan-color-rule);
+}
+
+.plan-history__mode--question {
+    border: 1px solid var(--plan-color-rule);
+}
+
 /* 発言の改行を、そのまま反映する */
 .plan-history__content {
     margin: 0.25rem 0 0;

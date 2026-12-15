@@ -187,6 +187,29 @@ class PlannerPlanDetailServiceTest {
     }
 
     @Test
+    void 会話は_深掘りかどうかを持ち_飛ばした質問は飛ばしたと書く() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        LocalDateTime ask = LocalDateTime.of(2026, 10, 1, 9, 0);
+        LocalDateTime skipped = LocalDateTime.of(2026, 10, 1, 9, 1);
+        LocalDateTime question = LocalDateTime.of(2026, 10, 1, 9, 2);
+        AiChatMessage deepDiveSkip = chat(AiChatMessage.ROLE_USER, AiChatService.SKIP_TEXT, skipped);
+        deepDiveSkip.setMode(AiChatMessage.MODE_DEEPDIVE);
+        AiChatMessage deepDiveAsk = chat(AiChatMessage.ROLE_AI, "挙式の雰囲気は？", ask);
+        deepDiveAsk.setMode(AiChatMessage.MODE_DEEPDIVE);
+        when(aiChatService.findHistory(CUSTOMER_ID)).thenReturn(List.of(
+                deepDiveAsk, deepDiveSkip, chat(AiChatMessage.ROLE_USER, "式場の雰囲気を知りたいです", question)));
+
+        PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
+
+        assertThat(detail.messages()).containsExactly(
+                new PlannerChatMessageView("AI", ask, "挙式の雰囲気は？", true),
+                new PlannerChatMessageView("お客様", skipped, "（この質問は飛ばした）", true),
+                new PlannerChatMessageView("お客様", question, "式場の雰囲気を知りたいです", false));
+    }
+
+    @Test
     void 担当のプランは_そのお客様のかんたん質問の答えを読んで返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);

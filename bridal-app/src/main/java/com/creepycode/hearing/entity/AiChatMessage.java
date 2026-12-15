@@ -21,6 +21,12 @@ public class AiChatMessage {
     /** 発言者：AI の返事 */
     public static final String ROLE_AI = "AI";
 
+    /** 会話モード：自由な質問 */
+    public static final String MODE_QUESTION = "QUESTION";
+
+    /** 会話モード：希望の深掘り */
+    public static final String MODE_DEEPDIVE = "DEEPDIVE";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long messageId;
@@ -30,6 +36,9 @@ public class AiChatMessage {
 
     // 発言者（USER / AI）
     private String role;
+
+    // 会話モード（QUESTION / DEEPDIVE）
+    private String mode = MODE_QUESTION;
 
     // 発言の本文
     private String content;
@@ -54,6 +63,14 @@ public class AiChatMessage {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getMode() {
+        return mode;
+    }
+
+    public void setMode(String mode) {
+        this.mode = mode;
     }
 
     public String getContent() {

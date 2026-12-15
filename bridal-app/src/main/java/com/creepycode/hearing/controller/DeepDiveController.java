@@ -1,9 +1,11 @@
 package com.creepycode.hearing.controller;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +31,7 @@ import com.creepycode.common.exception.AiException;
 import com.creepycode.hearing.dto.AiChatMessageRequest;
 import com.creepycode.hearing.dto.AiChatMessageView;
 import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.hearing.service.AiChatService.DeepDiveState;
 import com.creepycode.hearing.service.ChatReply;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.entity.Plan;
@@ -38,7 +41,9 @@ import com.creepycode.plan.service.MyPlanService;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * AIに相談する画面（P-10）。チャット形式で、利用者の発言に AI が答える。
+ * AIに相談する画面（P-10）。2つのモードがある。
+ * ・深掘りモード（プランがある人の既定）：AI が1問ずつ質問し、利用者が答える（/answers・/skip・/start）。
+ * ・質問モード：利用者の質問に AI が答える（/messages）。
  * AI が作ったプランがあれば、その要点を横に出し、［相談した内容をプランに反映する］で作り直せるようにする
  * （2026-12-08 に流れを変更：STEP4 → 生成 → この画面 → 反映して作り直す → マイプラン）。
  */
@@ -56,6 +61,12 @@ public class DeepDiveController {
     // AI の返事の失敗・履歴の読み出しの失敗のときに利用者へ出す文（例外の中身は出さない）
     private static final String AI_FAILURE_MESSAGE = "AI の返事を作れませんでした。もう一度お試しください。";
     private static final String READ_FAILURE_MESSAGE = "相談の履歴を読み込めませんでした。もう一度お試しください。";
+    // 深掘りの回の状態が合わない（別の画面で先に進んだ など）ときの案内
+    private static final String STATE_MESSAGE = "画面を読み込み直してください。";
+    // 質問モードの名前（画面の URL の mode に使う）。それ以外・無いときは、プランがあれば深掘りモード
+    private static final String MODE_QUESTION = "question";
+    // プランが無いときに、深掘りモードのボタンの横に出す理由
+    private static final String PLAN_REASON = "プランができると使えます";
     // 返事は出せたが保存できなかったときに、返事に添える案内
     private static final String SAVE_NOTICE = "この返事は保存できませんでした。画面を読み込み直すと消えます。";
 
@@ -68,25 +79,43 @@ public class DeepDiveController {
     }
 
     /**
-     * 画面を表示する。ログイン中の顧客の、それまでの相談の履歴を古い順に渡す（chatMessages）。
+     * 画面を表示する。mode が question なら質問モード。それ以外は、プランがあれば深掘りモード、無ければ質問モード。
+     * 深掘りモードでは回の状態を渡す（deepFinished：回が終わっている。needsFirstQuestion：回が無く、1問目を頼む）。
+     * ログイン中の顧客の、それまでの相談の履歴を古い順に渡す（chatMessages）。
      * かんたん質問の答えの欄の項目も渡す（answerItems。答えが無ければ空）。欄は読むだけ。
      * AI が作ったプランを読めるときは、その中身も渡す（planView。無いときは null）。
      * ［相談した内容をプランに反映する］は、プランが AI提案確認中で、作り直しの最中でないときだけ出す（canReflect）。
      */
     @GetMapping
-    public String show(@AuthenticationPrincipal LoginUser loginUser, Model model) {
-        addPlan(loginUser.getUserId(), model);
-        List<AiChatMessageView> chatMessages = aiChatService.findHistory(loginUser.getUserId()).stream()
+    public String show(@AuthenticationPrincipal LoginUser loginUser,
+            @RequestParam(name = "mode", required = false) String mode, Model model) {
+        Long userId = loginUser.getUserId();
+        boolean canDeepDive = addPlan(userId, model);
+        // 深掘りモードは、プランがある人だけ。プランが無い人は、押せない理由を出して質問モードで開く
+        boolean deepMode = canDeepDive && !MODE_QUESTION.equals(mode);
+        model.addAttribute("canDeepDive", canDeepDive);
+        model.addAttribute("deepMode", deepMode);
+        model.addAttribute("planReason", PLAN_REASON);
+        model.addAttribute("skipText", AiChatService.SKIP_TEXT);
+        // 回の状態は深掘りモードのときだけ見る（質問モードでは使わない）
+        DeepDiveState state = deepMode ? aiChatService.deepDiveState(userId) : null;
+        model.addAttribute("needsFirstQuestion", state == DeepDiveState.NONE);
+        model.addAttribute("deepFinished", state == DeepDiveState.FINISHED);
+
+        List<AiChatMessageView> chatMessages = aiChatService.findHistory(userId).stream()
                 .map(message -> new AiChatMessageView(message.getRole(), message.getContent(), message.getCreatedAt()))
                 .toList();
         model.addAttribute("chatMessages", chatMessages);
-        model.addAttribute("answerItems", aiChatService.findAnswerItems(loginUser.getUserId()));
+        model.addAttribute("answerItems", aiChatService.findAnswerItems(userId));
         model.addAttribute("maxChatLength", AiChatService.MAX_LENGTH);
         return VIEW;
     }
 
-    /** 横に出すプランと、反映のボタンを出すかを Model に入れる。 */
-    private void addPlan(Long userId, Model model) {
+    /**
+     * 横に出すプランと、反映のボタンを出すかを Model に入れる。
+     * プランを読めたときは true を返す（深掘りモードが使える）。
+     */
+    private boolean addPlan(Long userId, Model model) {
         MyPlanView planView = null;
         boolean canReflect = false;
         Optional<Plan> plan = myPlanService.findPlan(userId);
@@ -100,10 +129,11 @@ public class DeepDiveController {
         }
         model.addAttribute("planView", planView);
         model.addAttribute("canReflect", canReflect);
+        return planView != null;
     }
 
     /**
-     * 利用者の発言を受けて、AI の返事を JSON で返す。
+     * 利用者の発言を受けて、AI の返事を JSON で返す（質問モード）。
      * 成功：200 と {ok: true, reply: 返事}。
      * 返事は作れたが保存できなかった：200 と {ok: true, reply: 返事, saved: false, notice: 案内}。
      * この場合は失敗の回数を増やさず、数え直しもしない。
@@ -116,12 +146,13 @@ public class DeepDiveController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> sendMessage(@AuthenticationPrincipal LoginUser loginUser,
             @RequestBody AiChatMessageRequest request, HttpSession session) {
+        Long userId = loginUser.getUserId();
         String content = request == null ? null : request.content();
-        return reply(session, () -> aiChatService.sendMessage(loginUser.getUserId(), content));
+        return reply(userId, session, () -> aiChatService.sendMessage(userId, content), false);
     }
 
     /**
-     * それまでの相談と事前ヒアリングの答えをもとに、画像を作れる AI に頼むための文章を作り、返事として JSON で返す。
+     * それまでの相談と事前ヒアリングの答え、今のプランをもとに、画像を作れる AI に頼むための文章を作り、返事として JSON で返す。
      * 形・失敗の回数の数え方・保存できなかったときの扱いは /messages（JSON の送信）と同じ。
      * 利用者の発言として「（画像の頼み方を作ってください）」が会話に残る。
      */
@@ -129,11 +160,12 @@ public class DeepDiveController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> createImagePrompt(@AuthenticationPrincipal LoginUser loginUser,
             HttpSession session) {
-        return reply(session, () -> aiChatService.createImagePrompt(loginUser.getUserId()));
+        Long userId = loginUser.getUserId();
+        return reply(userId, session, () -> aiChatService.createImagePrompt(userId), false);
     }
 
     /**
-     * 利用者の発言と、添付ファイル1件（任意）を、multipart/form-data で受けて、AI の返事を JSON で返す。
+     * 利用者の発言と、添付ファイル1件（任意）を、multipart/form-data で受けて、AI の返事を JSON で返す（質問モード）。
      * 形式は JSON の送信と同じ。添付は PNG・JPEG・PDF のみ、1件まで、10MB まで。
      * 添付の誤り（2件以上・空・種類違い・10MB 超え）は、AI を呼ばず 400 と理由を返す。
      */
@@ -142,39 +174,102 @@ public class DeepDiveController {
     public ResponseEntity<Map<String, Object>> sendMessageWithFile(@AuthenticationPrincipal LoginUser loginUser,
             @RequestParam(name = "content", required = false) String content,
             @RequestParam(name = "file", required = false) List<MultipartFile> files, HttpSession session) {
+        Long userId = loginUser.getUserId();
         AiAttachment attachment;
         try {
             attachment = toAttachment(files);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
-        return reply(session, () -> attachment == null
-                ? aiChatService.sendMessage(loginUser.getUserId(), content)
-                : aiChatService.sendMessage(loginUser.getUserId(), content, attachment));
-    }
-
-    /** 返事を作って保存する処理。/messages・添付つきの送信・画像の頼み方で、reply に渡す。 */
-    @FunctionalInterface
-    private interface ReplyAction {
-        ChatReply run();
+        // 添付が無いときは、今までと同じ2引数の呼び出しにする
+        return reply(userId, session, () -> attachment == null ? aiChatService.sendMessage(userId, content)
+                : aiChatService.sendMessage(userId, content, attachment), false);
     }
 
     /**
-     * AI の返事を作らせて、JSON で返す（JSON の送信・添付つきの送信・画像の頼み方で共通）。
-     * 処理（action）の中で投げられた例外を、ここで 200・400・502 の応答にする。
+     * 深掘りモードで、利用者の答えを JSON で受けて、次の質問（5件目ならまとめ）を返す。
+     * 応答の形は /messages と同じで、回が終わったかを done（true なら まとめの後）で返す。
+     * 回の途中でないとき（まとめのあと など）は 409 と {ok: false, message} を返し、AI は呼ばない。
      */
-    private ResponseEntity<Map<String, Object>> reply(HttpSession session, ReplyAction action) {
+    @PostMapping("/answers")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> answerDeepDive(@AuthenticationPrincipal LoginUser loginUser,
+            @RequestBody AiChatMessageRequest request, HttpSession session) {
+        Long userId = loginUser.getUserId();
+        String content = request == null ? null : request.content();
+        return reply(userId, session, () -> aiChatService.answerDeepDive(userId, content, null), true);
+    }
+
+    /**
+     * 深掘りモードで、答えを添付つき（multipart/form-data）で受ける。添付の扱いは /messages と同じ。
+     */
+    @PostMapping(value = "/answers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> answerDeepDiveWithFile(@AuthenticationPrincipal LoginUser loginUser,
+            @RequestParam(name = "content", required = false) String content,
+            @RequestParam(name = "file", required = false) List<MultipartFile> files, HttpSession session) {
+        Long userId = loginUser.getUserId();
+        AiAttachment attachment;
         try {
-            ChatReply result = action.run();
-            if (result.saved()) {
-                session.removeAttribute(FAILURE_COUNT);
-                return ResponseEntity.ok(Map.of("ok", true, "reply", result.reply()));
-            }
-            // 返事は出すが、保存できなかったので、失敗の回数は変えない
-            return ResponseEntity.ok(Map.of("ok", true, "reply", result.reply(),
-                    "saved", false, "notice", SAVE_NOTICE));
+            attachment = toAttachment(files);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
+        }
+        return reply(userId, session, () -> aiChatService.answerDeepDive(userId, content, attachment), true);
+    }
+
+    /**
+     * 深掘りモードで［次の質問へ］。今の質問を飛ばし、決まった文を答えとして数えて、別の話題の次の質問を返す。
+     * 応答の形は /answers と同じ。回の途中でないときは 409。
+     */
+    @PostMapping("/skip")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> skipDeepDiveQuestion(@AuthenticationPrincipal LoginUser loginUser,
+            HttpSession session) {
+        Long userId = loginUser.getUserId();
+        return reply(userId, session, () -> aiChatService.skipDeepDiveQuestion(userId), true);
+    }
+
+    /**
+     * 深掘りモードで、回を1問目から始める（回が無いときの自動の1問目と、［もう一度深掘りする］）。
+     * 応答の形は /answers と同じ。回の途中のときは 409（今の質問に答えてもらう）。
+     */
+    @PostMapping("/start")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> startDeepDive(@AuthenticationPrincipal LoginUser loginUser,
+            HttpSession session) {
+        Long userId = loginUser.getUserId();
+        return reply(userId, session, () -> aiChatService.startDeepDive(userId), true);
+    }
+
+    /**
+     * AI に発言を渡して、返事を JSON で返す（質問モード・深掘りモードで共通）。
+     * 失敗の数え方と応答の形は、どの送信でも同じ。withDone が true のときは、回が終わったかを done で返す。
+     */
+    private ResponseEntity<Map<String, Object>> reply(Long userId, HttpSession session,
+            Supplier<ChatReply> send, boolean withDone) {
+        try {
+            ChatReply result = send.get();
+            Map<String, Object> body = new HashMap<>();
+            body.put("ok", true);
+            body.put("reply", result.reply());
+            if (result.saved()) {
+                session.removeAttribute(FAILURE_COUNT);
+            } else {
+                // 返事は出すが、保存できなかったので、失敗の回数は変えない
+                body.put("saved", false);
+                body.put("notice", SAVE_NOTICE);
+            }
+            if (withDone) {
+                body.put("done", isRoundFinished(userId));
+            }
+            return ResponseEntity.ok(body);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            // 深掘りの回の状態が合わない。AI は呼んでおらず、失敗ではないので回数には数えない
+            log.info("深掘りの回の状態が合わないため、送信を受け付けませんでした：{}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("ok", false, "message", STATE_MESSAGE));
         } catch (AiException e) {
             int failures = countFailure(session);
             log.warn("AI相談の返事の作成に失敗しました（{}回目）：{}", failures, e.getMessage());
@@ -186,6 +281,20 @@ public class DeepDiveController {
             log.warn("AI相談の履歴の読み出しに失敗しました（{}回目）：{}：{}",
                     failures, e.getClass().getName(), e.getMessage(), e);
             return failureResponse(READ_FAILURE_MESSAGE, failures);
+        }
+    }
+
+    /**
+     * 回が終わったか（まとめのあと）を求める。読めないときは false（回の途中として画面に出す）。
+     * 返事はもう保存されているので、ここで読めなくても送信は失敗にしない。
+     */
+    private boolean isRoundFinished(Long userId) {
+        try {
+            return aiChatService.deepDiveState(userId) == DeepDiveState.FINISHED;
+        } catch (DataAccessException | TransactionException e) {
+            log.warn("深掘りの回の状態を読めませんでした（回の途中として出します）：{}：{}",
+                    e.getClass().getName(), e.getMessage(), e);
+            return false;
         }
     }
 

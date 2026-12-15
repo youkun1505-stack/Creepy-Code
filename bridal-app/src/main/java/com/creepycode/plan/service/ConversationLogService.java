@@ -118,24 +118,45 @@ public class ConversationLogService {
                         dialog + "\n\n### AI が作ったプランの大枠\n" + describeDraft(draft));
     }
 
+    /**
+     * 会話を「深掘り」と「相談」の2つの節に分けて書く（F-4 の材料と同じ見出し）。
+     * どちらかの発言が無い節は、見出しも書かない。mode が無い古い行は相談として扱う。
+     */
     private String formatDialog(List<AiChatMessage> messages) {
         if (messages.isEmpty()) {
             return "（会話はまだありません）";
         }
         StringBuilder text = new StringBuilder();
+        appendSection(text, PlanMaterialService.DEEPDIVE_HEADING, messages, true);
+        appendSection(text, PlanMaterialService.QUESTION_HEADING, messages, false);
+        return text.toString().strip();
+    }
+
+    /** 節の見出しと、その節の発言（古い順）を書く。その節の発言が無いときは何も書かない。 */
+    private void appendSection(StringBuilder text, String heading, List<AiChatMessage> messages, boolean deepDive) {
+        boolean wroteAny = false;
         for (AiChatMessage message : messages) {
+            if (PlanMaterialService.isDeepDive(message) != deepDive) {
+                continue;
+            }
+            if (!wroteAny) {
+                text.append(heading).append("\n");
+                wroteAny = true;
+            }
             String speaker = AiChatMessage.ROLE_USER.equals(message.getRole()) ? "お客様" : "AI";
             LocalDateTime createdAt = message.getCreatedAt();
             text.append("- ");
             if (createdAt != null) {
                 text.append(createdAt.format(TIME)).append(" ");
             }
-            String content = message.getContent() == null ? "" : message.getContent();
+            String content = PlanMaterialService.dialogText(message);
             String fence = "`".repeat(Math.max(3, longestBacktickRun(content) + 1));
             text.append(speaker).append("：\n").append(fence).append("\n")
                     .append(content).append("\n").append(fence).append("\n");
         }
-        return text.toString().strip();
+        if (wroteAny) {
+            text.append("\n");
+        }
     }
 
     private int longestBacktickRun(String text) {

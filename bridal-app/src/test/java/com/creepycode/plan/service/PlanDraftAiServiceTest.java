@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.creepycode.common.ai.AiClient;
 import com.creepycode.common.ai.DummyAiClient;
@@ -51,6 +52,20 @@ class PlanDraftAiServiceTest {
         assertThat(values.path("important").size()).isPositive();
         assertThat(values.path("removable").size()).isPositive();
         assertThat(values.path("removalOrder").size()).isPositive();
+    }
+
+    @Test
+    void AIへの指示に_深掘りの答えは大事な材料で_飛ばした質問は希望にしない_と書く() {
+        AiClient client = mock(AiClient.class);
+        when(client.generate(anyString(), anyString(), any(Duration.class))).thenReturn("{}");
+
+        new PlanDraftAiService(client, objectMapper).requestDraft(material);
+
+        ArgumentCaptor<String> instructions = ArgumentCaptor.forClass(String.class);
+        verify(client).generate(instructions.capture(), anyString(), any(Duration.class));
+        assertThat(instructions.getValue())
+                .contains("深掘りの記録にあるお客様の答えは、お客様の希望を表す大事な材料として扱う")
+                .contains("「（この質問は飛ばした）」は、その質問には答えなかったという意味");
     }
 
     @Test
