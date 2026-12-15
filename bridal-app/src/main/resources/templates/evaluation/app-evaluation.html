@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>アプリの評価</title>
+    <link rel="stylesheet" th:href="@{/css/evaluation.css}">
+</head>
+<body>
+    <!-- アプリの満足度（P-22）：1〜5 の点数（必須）。保存できたら感謝の文とマイプランへの戻るリンクを出す -->
+    <main layout:fragment="content" class="container evaluation-page">
+
+        <!-- 保存できたとき -->
+        <div th:if="${saved}">
+            <h1 class="evaluation-title">評価ありがとうございました</h1>
+            <p class="evaluation-hint">いただいた評価は、これからのサービスの改善に使わせていただきます。</p>
+            <p class="evaluation-back"><a class="evaluation-button evaluation-button--primary" th:href="@{/plan/myplan}">マイプランへ戻る</a></p>
+        </div>
+
+        <div th:unless="${saved}">
+            <h1 class="evaluation-title">アプリはいかがでしたか？</h1>
+
+            <!-- 保存できなかったときの理由（点数が無い・範囲外・同時の保存など） -->
+            <div class="evaluation-notice evaluation-notice--error" th:if="${errorMessage}" role="alert">
+                <p class="evaluation-notice__text" th:text="${errorMessage}">満足度の点数を選んでください</p>
+            </div>
+
+            <!-- 評価できないとき：フォームは出さず、理由だけ出す -->
+            <div th:unless="${target.isEvaluable()}" class="evaluation-box">
+                <p class="evaluation-notice__text">まだ評価できません</p>
+                <p class="evaluation-hint" th:text="${target.unavailableReason()}">プランが合意されると評価できます</p>
+            </div>
+
+            <!-- 評価できるとき：点数（必須）の選択肢 -->
+            <form class="evaluation-form" th:if="${target.isEvaluable()}" th:action="@{/evaluation/app}" method="post">
+                <fieldset class="evaluation-fieldset">
+                    <legend class="evaluation-legend">満足度（必須）</legend>
+                    <p class="evaluation-hint">1 が不満、5 が満足です。</p>
+                    <div class="evaluation-scores">
+                        <label class="evaluation-score" th:each="n : ${#numbers.sequence(1, 5)}">
+                            <input class="evaluation-score__input" type="radio" name="score" th:value="${n}" required>
+                            <span class="evaluation-score__label" th:text="${n}">1</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <button type="submit" class="evaluation-button evaluation-button--primary">評価を送る</button>
+            </form>
+
+            <p class="evaluation-back"><a th:href="@{/evaluation/planner}">担当プランナーの評価に戻る</a></p>
+        </div>
+    </main>
+</body>
+</html>

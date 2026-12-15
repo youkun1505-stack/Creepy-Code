@@ -48,6 +48,8 @@ public class SecurityConfig {
                         .requestMatchers("/hearing/**").hasRole("CUSTOMER")
                         // プランナーとのチャット（P-14）は顧客だけ。プランナー側の画面は /planner/** の下に置く
                         .requestMatchers("/chat", "/chat/**").hasRole("CUSTOMER")
+                        // 満足度評価（P-21・P-22）も顧客だけ（評価は顧客本人のプランについてだけ保存する）
+                        .requestMatchers("/evaluation", "/evaluation/**").hasRole("CUSTOMER")
                         .requestMatchers("/planner/**").hasRole("PLANNER")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         // ほかのページは、ログインしていれば見られる
