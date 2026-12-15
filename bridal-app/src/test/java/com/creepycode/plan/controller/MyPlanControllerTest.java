@@ -335,6 +335,40 @@ class MyPlanControllerTest {
         verify(myPlanService, never()).sendToPlanner(any());
     }
 
+    private static final String EVALUATE_LINK = "<a href=\"/evaluation/planner\">満足度を評価する</a>";
+
+    @Test
+    void 合意済みならプランナーの満足度評価へのリンクを出す() throws Exception {
+        plan.setStatus(PlanStatus.AGREED);
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(EVALUATE_LINK)));
+    }
+
+    @Test
+    void 合意済みの印だけ付いていても_満足度評価へのリンクを出す() throws Exception {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAgreedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(EVALUATE_LINK)));
+    }
+
+    @Test
+    void 合意前のプランには_満足度評価へのリンクを出さない() throws Exception {
+        for (PlanStatus status : List.of(PlanStatus.CUSTOMER_DRAFT_REVIEW, PlanStatus.PLANNER_ASSIGNING,
+                PlanStatus.PLANNER_PREPARING, PlanStatus.CUSTOMER_REVIEWING)) {
+            plan.setStatus(status);
+            plan.setAgreedAt(null);
+
+            mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("/evaluation/planner"))));
+        }
+    }
+
     private MyPlanView planView(boolean answersChanged, boolean readable) {
         if (!readable) {
             return new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(), answersChanged,

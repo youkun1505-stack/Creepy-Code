@@ -120,6 +120,8 @@
                 <button type="submit" class="btn plan-button plan-button--primary">プランナーに相談する</button>
             </form>
         </section>
+        <!-- 合意済みのときだけ、満足度の評価（P-21）への入り口を出す（合意前は出さない） -->
+        <p class="plan-back" th:if="${canEvaluate}"><a th:href="@{/evaluation/planner}">満足度を評価する</a></p>
         <p class="plan-back"><a th:href="@{/}">トップに戻る</a></p>
     </main>
 </body>

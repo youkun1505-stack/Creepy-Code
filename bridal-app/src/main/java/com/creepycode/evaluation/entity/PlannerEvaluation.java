@@ -41,6 +41,22 @@ public class PlannerEvaluation {
 
     private LocalDate evalDate;
 
+    /** JPA と、既存のテスト用に残す引数なしの作成。値は下の引数付きの作成を使う。 */
+    public PlannerEvaluation() {
+    }
+
+    /** 新しい評価の行を作る（EVAL_ID は保存時に決まる）。 */
+    public PlannerEvaluation(Long plannerId, Long userId, Long planId, Integer evalSeq, Integer satisfactionScore,
+            Integer aiDiffCount, LocalDate evalDate) {
+        this.plannerId = plannerId;
+        this.userId = userId;
+        this.planId = planId;
+        this.evalSeq = evalSeq;
+        this.satisfactionScore = satisfactionScore;
+        this.aiDiffCount = aiDiffCount;
+        this.evalDate = evalDate;
+    }
+
     public Long getEvalId() {
         return evalId;
     }

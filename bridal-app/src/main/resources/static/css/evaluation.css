@@ -1,0 +1,136 @@
+/* 満足度評価の画面（P-21・P-22）用。色・文字の大きさ・角の丸さは common.css の変数を使う */
+
+.evaluation-page {
+    max-width: 720px;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+.evaluation-title {
+    margin: 0 0 1.5rem;
+    color: var(--color-page-title);
+    font-family: var(--font-heading);
+    font-size: var(--font-size-page-title);
+}
+
+.evaluation-box {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-background-sub);
+}
+
+.evaluation-notice {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-background-sub);
+}
+
+.evaluation-notice--error {
+    border-color: var(--color-main-dark);
+}
+
+.evaluation-notice__text {
+    margin: 0;
+    font-weight: 700;
+}
+
+.evaluation-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.evaluation-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.evaluation-legend {
+    margin-bottom: 0.25rem;
+    padding: 0;
+    font-weight: 700;
+}
+
+.evaluation-hint {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+/* 1〜5 の点数。スマホでも押しやすいように、1つの高さを 44px 以上にする */
+.evaluation-scores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.evaluation-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    cursor: pointer;
+}
+
+.evaluation-score:has(.evaluation-score__input:checked) {
+    background-color: var(--color-main-soft);
+}
+
+.evaluation-score__input {
+    margin: 0 0.375rem 0 0;
+}
+
+.evaluation-score__input:focus-visible {
+    outline: 3px solid var(--color-main);
+}
+
+.evaluation-form__label {
+    font-weight: 700;
+}
+
+.evaluation-form__input {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    font-family: var(--font-body);
+    font-size: 1rem;
+}
+
+.evaluation-form__input:focus {
+    outline: 3px solid var(--color-main);
+}
+
+.evaluation-button {
+    display: inline-block;
+    align-self: flex-start;
+    min-height: 44px;
+    padding: var(--button-padding);
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    font-family: var(--font-body);
+    font-size: var(--font-size-small);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.evaluation-button--primary {
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+}
+
+.evaluation-back {
+    margin: 1.5rem 0 0;
+    font-size: var(--font-size-small);
+}

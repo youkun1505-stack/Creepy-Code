@@ -38,6 +38,9 @@ import com.creepycode.chat.controller.ChatController;
 import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.service.ChatService;
 import com.creepycode.common.controller.TopController;
+import com.creepycode.evaluation.controller.EvaluationController;
+import com.creepycode.evaluation.dto.EvaluationTarget;
+import com.creepycode.evaluation.service.EvaluationService;
 import com.creepycode.hearing.controller.DeepDiveController;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.controller.PlannerDashboardController;
@@ -51,7 +54,7 @@ import com.creepycode.plan.service.MyPlanService;
  * ログインしていない人・顧客・プランナーが、それぞれのページを開けるか（開けないか）を確かめる。DB は使わない。
  */
 @WebMvcTest({ TopController.class, LoginController.class, RegisterController.class, DeepDiveController.class,
-        PlannerDashboardController.class, ChatController.class })
+        PlannerDashboardController.class, ChatController.class, EvaluationController.class })
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
@@ -93,8 +96,14 @@ class SecurityConfigTest {
     @MockitoBean
     private MyPlanService myPlanService;
 
+    // 満足度評価の画面（EvaluationController）が使う。ここでは「評価できない（プランが無い）」顧客として返す
+    @MockitoBean
+    private EvaluationService evaluationService;
+
     @BeforeEach
     void setUp() {
+        when(evaluationService.findEvaluationTarget(anyLong()))
+                .thenReturn(EvaluationTarget.unavailable("まだプランがありません"));
         when(loginService.homeUrl(UserRole.CUSTOMER)).thenReturn("/");
         when(loginService.homeUrl(UserRole.PLANNER)).thenReturn("/planner/dashboard");
         when(loginService.homeUrl(UserRole.ADMIN)).thenReturn("/admin/dashboard");
@@ -129,6 +138,36 @@ class SecurityConfigTest {
         mockMvc.perform(post("/chat/messages").with(user(PLANNER)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/chat/messages").with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void ログインしていない人が_満足度評価を開くと_ログイン画面へ送られ_保存もできない() throws Exception {
+        mockMvc.perform(get("/evaluation/planner"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        mockMvc.perform(post("/evaluation/app").with(csrf()).param("score", "5"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 顧客は満足度評価を開ける() throws Exception {
+        mockMvc.perform(get("/evaluation/planner").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("evaluation/planner-evaluation"));
+        mockMvc.perform(get("/evaluation/app").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("evaluation/app-evaluation"));
+    }
+
+    @Test
+    void プランナーと管理者は満足度評価を開けず_保存もできない() throws Exception {
+        mockMvc.perform(get("/evaluation/planner").with(user(PLANNER))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/evaluation/app").with(user(ADMIN))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/evaluation/planner").with(user(PLANNER)).with(csrf()).param("score", "5"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/evaluation/app").with(user(ADMIN)).with(csrf()).param("score", "5"))
                 .andExpect(status().isForbidden());
     }
 
