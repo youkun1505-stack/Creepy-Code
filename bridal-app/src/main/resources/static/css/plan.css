@@ -165,6 +165,13 @@ main.plan-page {
     color: var(--plan-color-accent-hover);
 }
 
+/* P-16 の「担当プラン一覧に戻る」を枠のボタンのまま出す。.plan-back a の文字色の指定に負けないよう、.plan-back の中の枠のボタンだけに効く書き方にする */
+.plan-back .plan-button--secondary,
+.plan-back .plan-button--secondary:hover,
+.plan-back .plan-button--secondary:focus-visible {
+    color: var(--plan-color-accent);
+}
+
 /* ---- P-12 マイプラン ---- */
 
 .plan-myplan__head {

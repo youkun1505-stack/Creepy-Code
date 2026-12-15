@@ -2,6 +2,8 @@ package com.creepycode.plan.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,7 +17,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +45,9 @@ import com.creepycode.plan.service.PlannerDashboardService;
 class PlannerDashboardControllerTest {
 
     private static final String PATH = "/planner/dashboard";
+    /** a 要素の（開始タグの属性部分, 文言）を取り出す。文言は要素の中身が文字だけのものに使う。 */
+    private static final Pattern ANCHOR = Pattern.compile("<a\\b([^>]*)>([^<]*)</a>");
+    private static final Pattern CLASS_ATTRIBUTE = Pattern.compile("class=\"([^\"]*)\"");
     private static final LoginUser CUSTOMER =
             new LoginUser(1L, "customer@example.com", null, "テスト 顧客", UserRole.CUSTOMER);
     private static final LoginUser PLANNER =
@@ -125,6 +133,35 @@ class PlannerDashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/planner/plans/10\"")))
                 .andExpect(content().string(containsString("href=\"/planner/plans/11\"")));
+    }
+
+    @Test
+    void 一覧の2つのリンクは_どちらも枠のボタンで出す() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        枠のボタンの文言を確かめる(html, "プラン詳細を見る", 2);
+        枠のボタンの文言を確かめる(html, "チャットを開く", 2);
+    }
+
+    /** 文言が一致する a 要素を全部取り出し、件数と、どれも枠のボタンの class を持つことを確かめる（属性の順番には頼らない）。 */
+    private static void 枠のボタンの文言を確かめる(String html, String 文言, int 件数) {
+        Matcher anchor = ANCHOR.matcher(html);
+        List<String> attributes = new ArrayList<>();
+        while (anchor.find()) {
+            if (anchor.group(2).equals(文言)) {
+                attributes.add(anchor.group(1));
+            }
+        }
+        assertEquals(件数, attributes.size(), "「" + 文言 + "」のリンクの件数");
+        for (String attribute : attributes) {
+            Matcher classAttribute = CLASS_ATTRIBUTE.matcher(attribute);
+            assertTrue(classAttribute.find(), "class が無い: " + attribute);
+            List<String> classes = List.of(classAttribute.group(1).trim().split("\\s+"));
+            assertTrue(classes.containsAll(List.of("btn", "plan-button", "plan-button--secondary")),
+                    "「" + 文言 + "」が枠のボタンではない: " + attribute);
+        }
     }
 
     @Test
