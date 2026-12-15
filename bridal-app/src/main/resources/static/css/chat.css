@@ -187,3 +187,27 @@
     margin-top: 0.25rem;
     border: 1px solid var(--color-rule);
 }
+
+/* 現在のプランを送る（F-2）：プランのメッセージの枠・見出し・リンク、送るボタンの置き場 */
+.chat-plan-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.chat-plan__title {
+    margin: 0 0 0.25rem;
+    color: var(--color-main-dark);
+    font-weight: 700;
+    font-size: var(--font-size-small);
+}
+
+.chat-item--plan .chat-item__bubble {
+    border: 2px solid var(--color-main-dark);
+}
+
+.chat-plan__link {
+    margin: 0.25rem 0 0;
+    font-size: var(--font-size-small);
+}

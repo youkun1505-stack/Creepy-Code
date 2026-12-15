@@ -28,15 +28,21 @@
             <p class="chat-empty" th:if="${#lists.isEmpty(screen.messages())}">まだ、やり取りはありません。</p>
             <ul class="chat-list" th:unless="${#lists.isEmpty(screen.messages())}">
                 <li class="chat-item" th:each="row : ${screen.messages()}"
-                    th:classappend="${row.mine()} ? 'chat-item--mine' : 'chat-item--other'">
+                    th:classappend="(${row.mine()} ? 'chat-item--mine' : 'chat-item--other') + (${row.isPlan()} ? ' chat-item--plan' : '')">
                     <p class="chat-item__meta">
                         <span class="chat-item__name" th:text="${row.senderName()}">担当 太郎</span>
                         <span class="chat-item__time"
                               th:text="${#temporals.format(row.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/11/20 09:00</span>
                     </p>
+                    <!-- 現在のプランを送ったメッセージには「プラン」の見出しを付ける -->
+                    <p class="chat-plan__title" th:if="${row.isPlan()}">プラン</p>
                     <!-- 本文があるときだけ吹き出しを出す（添付だけのメッセージで空の吹き出しを出さない） -->
                     <p class="chat-item__bubble" th:if="${row.content() != null and !#strings.isEmpty(row.content())}"
                        th:text="${row.content()}">本文</p>
+                    <!-- プランのメッセージには、プランナーの見る「プラン詳細」の画面へのリンクを付ける -->
+                    <p class="chat-plan__link" th:if="${row.isPlan()}">
+                        <a th:href="@{/planner/plans/{id}(id=${planId})}">プランの画面を見る</a>
+                    </p>
                     <!-- 添付ファイル（あれば）：名前のリンク。画像は画面にも表示する -->
                     <p class="chat-item__file" th:if="${row.hasFile()}">
                         <a th:href="@{/planner/plans/{p}/chat/files/{f}(p=${planId},f=${row.fileId()})}"
@@ -65,6 +71,12 @@
                 <span th:text="${maxLength}">2000</span>文字以内で入力してください。
             </p>
             <button type="submit" class="chat-button chat-button--primary">送る</button>
+        </form>
+
+        <!-- 現在のプランの要点を送るボタン（入力欄の近く。塗りは「送る」だけにして、こちらは枠のボタン） -->
+        <form class="chat-plan-form" th:action="@{/planner/plans/{id}/chat/plan(id=${planId})}" method="post">
+            <p class="chat-form__hint">今のプランの要点を、チャットに送ります。</p>
+            <button type="submit" class="chat-button chat-button--secondary">現在のプランを送る</button>
         </form>
 
         <p class="chat-back"><a th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a>
