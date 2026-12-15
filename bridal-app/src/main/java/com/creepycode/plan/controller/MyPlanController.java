@@ -53,6 +53,7 @@ public class MyPlanController {
      * ［プランナーに相談する］は、AI提案確認中でプランを読めて、作り直しの最中でないときだけ出す（canSend）。
      * 作り直しの最中は、その旨を出す（regenerating）。
      * 送ったあと担当が決まるまでは、その旨を出す（assigning）。
+     * プランが合意済み（Plan.isAgreed()）のときだけ、満足度の評価（P-21）への入り口を出す（canEvaluate）。
      */
     @GetMapping
     public String show(@AuthenticationPrincipal LoginUser loginUser, Model model) {
@@ -73,6 +74,7 @@ public class MyPlanController {
         model.addAttribute("canSend", draftReview && view.readable() && !regenerating);
         model.addAttribute("regenerating", regenerating);
         model.addAttribute("assigning", plan.get().getStatus() == PlanStatus.PLANNER_ASSIGNING);
+        model.addAttribute("canEvaluate", plan.get().isAgreed());
         return VIEW;
     }
 
