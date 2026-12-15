@@ -1,5 +1,6 @@
 package com.creepycode.plan.service;
 
+import java.util.Comparator;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -11,6 +12,7 @@ import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.plan.dto.PlannerPlanRow;
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
 
 /**
@@ -32,18 +34,20 @@ public class PlannerDashboardService {
     }
 
     /**
-     * そのプランナーが担当するプランを、更新日時の新しい順に一覧にする。担当が無いときは空の一覧。
+     * そのプランナーが担当するプランを一覧にする。担当が無いときは空の一覧。
+     * 詳細プランの作成待ち（PLANNER_PREPARING）のプランを上に、それ以外は更新日時の新しい順のまま並べる。
      * お客様が見つからない（削除済みなど）ときは、名前を「（不明）」にして一覧には残す。
      */
     @Transactional(readOnly = true)
     public List<PlannerPlanRow> findPlans(Long plannerId) {
         return planRepository.findByPlannerIdOrderByUpdatedAtDesc(plannerId).stream()
+                .sorted(Comparator.comparing((Plan plan) -> plan.getStatus() != PlanStatus.PLANNER_PREPARING))
                 .map(this::toRow)
                 .toList();
     }
 
     private PlannerPlanRow toRow(Plan plan) {
-        return new PlannerPlanRow(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(), plan.getUpdatedAt());
+        return new PlannerPlanRow(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(), plan.getUpdatedAt());
     }
 
     private String customerName(Plan plan) {
