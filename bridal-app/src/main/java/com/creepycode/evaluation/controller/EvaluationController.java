@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.creepycode.auth.service.LoginUser;
+import com.creepycode.evaluation.dto.EvaluationTarget;
 import com.creepycode.evaluation.service.EvaluationConflictException;
 import com.creepycode.evaluation.service.EvaluationInputException;
 import com.creepycode.evaluation.service.EvaluationNotAvailableException;
@@ -28,6 +29,8 @@ public class EvaluationController {
     private static final String VIEW_APP = "evaluation/app-evaluation";
     private static final String URL_PLANNER = "/evaluation/planner";
     private static final String URL_APP = "/evaluation/app";
+    /** 入力の誤りで戻ったことを表す flash の名前（true のとき、前回の評価ではなく入力した内容を出す）。 */
+    private static final String FLASH_RETURNED = "draftReturned";
 
     private final EvaluationService evaluationService;
 
@@ -41,8 +44,16 @@ public class EvaluationController {
      */
     @GetMapping("/planner")
     public String showPlanner(@AuthenticationPrincipal LoginUser loginUser, Model model) {
-        model.addAttribute("target", evaluationService.findEvaluationTarget(loginUser.getUserId()));
+        EvaluationTarget target = evaluationService.findEvaluationTarget(loginUser.getUserId());
+        model.addAttribute("target", target);
         model.addAttribute("maxLength", EvaluationService.MAX_COMMENT_LENGTH);
+        // 入力の誤りで戻ったとき以外は、前回の評価（点数とコメント）を選んだ状態で出す
+        if (target.isEvaluable() && !Boolean.TRUE.equals(model.getAttribute(FLASH_RETURNED))) {
+            evaluationService.findLatestPlannerEvaluation(target.planId()).ifPresent(latest -> {
+                model.addAttribute("selectedScore", latest.score());
+                model.addAttribute("draft", latest.comment());
+            });
+        }
         return VIEW_PLANNER;
     }
 
@@ -60,6 +71,8 @@ public class EvaluationController {
         } catch (EvaluationInputException | EvaluationNotAvailableException | EvaluationConflictException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
             redirectAttributes.addFlashAttribute("draft", comment);
+            redirectAttributes.addFlashAttribute("selectedScore", score);
+            redirectAttributes.addFlashAttribute(FLASH_RETURNED, true);
             return "redirect:" + URL_PLANNER;
         }
         return "redirect:" + URL_APP;
@@ -71,7 +84,13 @@ public class EvaluationController {
      */
     @GetMapping("/app")
     public String showApp(@AuthenticationPrincipal LoginUser loginUser, Model model) {
-        model.addAttribute("target", evaluationService.findEvaluationTarget(loginUser.getUserId()));
+        EvaluationTarget target = evaluationService.findEvaluationTarget(loginUser.getUserId());
+        model.addAttribute("target", target);
+        // 入力の誤りで送った点数（flash の selectedScore）があればそれを出し、無ければ前回の点数を選んだ状態で出す
+        if (target.isEvaluable() && model.getAttribute("selectedScore") == null) {
+            evaluationService.findLatestAppScore(target.planId())
+                    .ifPresent(score -> model.addAttribute("selectedScore", score));
+        }
         return VIEW_APP;
     }
 
@@ -87,6 +106,9 @@ public class EvaluationController {
             evaluationService.saveAppEvaluation(loginUser.getUserId(), score);
         } catch (EvaluationInputException | EvaluationNotAvailableException | EvaluationConflictException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            if (score != null) {
+                redirectAttributes.addFlashAttribute("selectedScore", score);
+            }
             return "redirect:" + URL_APP;
         }
         redirectAttributes.addFlashAttribute("saved", true);

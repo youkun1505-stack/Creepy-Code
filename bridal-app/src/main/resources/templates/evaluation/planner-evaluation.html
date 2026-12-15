@@ -29,7 +29,8 @@
                 <p class="evaluation-hint">1 が不満、5 が満足です。</p>
                 <div class="evaluation-scores">
                     <label class="evaluation-score" th:each="n : ${#numbers.sequence(1, 5)}">
-                        <input class="evaluation-score__input" type="radio" name="score" th:value="${n}" required>
+                        <input class="evaluation-score__input" type="radio" name="score" th:value="${n}"
+                                   th:checked="${selectedScore != null and selectedScore == n}" required>
                         <span class="evaluation-score__label" th:text="${n}">1</span>
                     </label>
                 </div>

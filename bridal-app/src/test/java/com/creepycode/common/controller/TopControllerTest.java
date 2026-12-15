@@ -3,6 +3,8 @@ package com.creepycode.common.controller;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -17,6 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginService;
@@ -24,12 +30,15 @@ import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.common.controller.TopController.HubMenuItem;
 import com.creepycode.common.controller.TopController.ProgressStep;
+import com.creepycode.evaluation.dto.EvaluationTarget;
+import com.creepycode.evaluation.service.EvaluationService;
 import com.creepycode.plan.dto.HubState;
 import com.creepycode.plan.dto.HubState.Stage;
 import com.creepycode.plan.service.HubStateService;
 
 /**
  * トップページ（P-01）のハブの Controller のテスト。進み具合は HubStateService の偽物で切り替える。
+ * 満足度評価を押せるかは EvaluationService の偽物で切り替える（既定は「合意していない」）。
  */
 @WebMvcTest(TopController.class)
 @Import(SecurityConfig.class)
@@ -37,6 +46,9 @@ class TopControllerTest {
 
     private static final LoginUser CUSTOMER =
             new LoginUser(1L, "customer@example.com", null, "テスト 顧客", UserRole.CUSTOMER);
+
+    /** 満足度評価の押せない理由（合意していないとき）。 */
+    private static final String NOT_AGREED_REASON = "プランが合意されると評価できます";
 
     @Autowired
     private MockMvc mockMvc;
@@ -48,10 +60,22 @@ class TopControllerTest {
     private HubStateService hubStateService;
 
     @MockitoBean
+    private EvaluationService evaluationService;
+
+    @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @BeforeEach
+    void setUp() {
+        evaluation(EvaluationTarget.unavailable(NOT_AGREED_REASON));
+    }
 
     private void state(Stage stage, String nextStepUrl, boolean answersChanged) {
         when(hubStateService.findState(1L)).thenReturn(new HubState(stage, nextStepUrl, answersChanged));
+    }
+
+    private void evaluation(EvaluationTarget target) {
+        when(evaluationService.findEvaluationTarget(1L)).thenReturn(target);
     }
 
     @Test
@@ -118,7 +142,8 @@ class TopControllerTest {
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
-                                "マイプランで「プランナーに相談する」を選ぶと使えます"))));
+                                "マイプランで「プランナーに相談する」を選ぶと使えます"),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", false, NOT_AGREED_REASON))));
     }
 
     @Test
@@ -144,7 +169,8 @@ class TopControllerTest {
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
-                                "担当プランナーを決めています。決まるとここから相談できます"))));
+                                "担当プランナーを決めています。決まるとここから相談できます"),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", false, NOT_AGREED_REASON))));
     }
 
     @Test
@@ -158,12 +184,14 @@ class TopControllerTest {
                         new HubMenuItem("マイプラン", "/plan/myplan", false, "AIがプランを作ると見られます"),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
-                                "マイプランで「プランナーに相談する」を選ぶと使えます"))));
+                                "マイプランで「プランナーに相談する」を選ぶと使えます"),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", false, NOT_AGREED_REASON))));
     }
 
     @Test
     void 担当が決まった後は_チャットを押せて_進み具合は合意の手前() throws Exception {
         state(Stage.ASSIGNED, null, false);
+        evaluation(EvaluationTarget.available(10L, 20L));
 
         mockMvc.perform(get("/").with(user(CUSTOMER)))
                 .andExpect(content().string(containsString("担当プランナーが決まりました")))
@@ -177,7 +205,66 @@ class TopControllerTest {
                         new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
-                        new HubMenuItem("プランナーとのチャット", "/chat", true, null))));
+                        new HubMenuItem("プランナーとのチャット", "/chat", true, null),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", true, null))));
+    }
+
+    @Test
+    void プランが合意されて評価できれば_満足度評価を押せる() throws Exception {
+        state(Stage.ASSIGNED, null, false);
+        evaluation(EvaluationTarget.available(10L, 20L));
+
+        mockMvc.perform(get("/").with(user(CUSTOMER)))
+                .andExpect(model().attribute("menuItems", contains(
+                        new HubMenuItem("かんたん質問を見直す", "/hearing/step1", false,
+                                "プランナーに送った後の変更は、担当プランナーにお伝えください"),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("マイプラン", "/plan/myplan", true, null),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
+                        new HubMenuItem("プランナーとのチャット", "/chat", true, null),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", true, null))));
+    }
+
+    @Test
+    void プランが合意されていなければ_満足度評価は押せず_理由を出す() throws Exception {
+        state(Stage.DRAFT_REVIEW, null, false);
+        evaluation(EvaluationTarget.unavailable(NOT_AGREED_REASON));
+
+        mockMvc.perform(get("/").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString(NOT_AGREED_REASON)))
+                .andExpect(content().string(not(containsString("href=\"/evaluation/planner\""))))
+                .andExpect(model().attribute("menuItems", contains(
+                        new HubMenuItem("かんたん質問を見直す", "/hearing/step1", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("マイプラン", "/plan/myplan", true, null),
+                        new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
+                        new HubMenuItem("プランナーとのチャット", "/chat", false,
+                                "マイプランで「プランナーに相談する」を選ぶと使えます"),
+                        new HubMenuItem("満足度評価", "/evaluation/planner", false, NOT_AGREED_REASON))));
+    }
+
+    @Test
+    void 満足度評価の押せない理由は_どれも40字以内に収まる() throws Exception {
+        String[] reasons = {
+                "まだプランがありません",
+                NOT_AGREED_REASON,
+                "担当プランナーが決まると評価できます"
+        };
+        state(Stage.DRAFT_REVIEW, null, false);
+
+        for (String reason : reasons) {
+            evaluation(EvaluationTarget.unavailable(reason));
+            MvcResult result = mockMvc.perform(get("/").with(user(CUSTOMER)))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            @SuppressWarnings("unchecked")
+            List<HubMenuItem> items = (List<HubMenuItem>) result.getModelAndView().getModel().get("menuItems");
+            HubMenuItem evaluationItem = items.get(items.size() - 1);
+            assertEquals("満足度評価", evaluationItem.label());
+            assertEquals(reason, evaluationItem.note());
+            int length = evaluationItem.note().codePointCount(0, evaluationItem.note().length());
+            assertTrue(length <= 40, "理由が40字を超えています: " + evaluationItem.note());
+        }
     }
 
     @Test
