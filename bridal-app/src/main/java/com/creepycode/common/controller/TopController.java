@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginService;
 import com.creepycode.auth.service.LoginUser;
+import com.creepycode.evaluation.dto.EvaluationTarget;
+import com.creepycode.evaluation.service.EvaluationService;
 import com.creepycode.plan.dto.HubState;
 import com.creepycode.plan.dto.HubState.Stage;
 import com.creepycode.plan.service.HubStateService;
@@ -33,13 +35,18 @@ public class TopController {
     private static final String URL_SIMULATION = "/plan/simulation";
     // チャット（P-14）は /chat で作った。本当の URL になっている（ChatController）
     private static final String URL_CHAT = "/chat";
+    // 満足度評価（P-21 プランナー評価）。評価できるかどうかは EvaluationService で決める
+    private static final String URL_EVALUATION = "/evaluation/planner";
 
     private final LoginService loginService;
     private final HubStateService hubStateService;
+    private final EvaluationService evaluationService;
 
-    public TopController(LoginService loginService, HubStateService hubStateService) {
+    public TopController(LoginService loginService, HubStateService hubStateService,
+            EvaluationService evaluationService) {
         this.loginService = loginService;
         this.hubStateService = hubStateService;
+        this.evaluationService = evaluationService;
     }
 
     /**
@@ -79,11 +86,12 @@ public class TopController {
         }
 
         HubState state = hubStateService.findState(loginUser.getUserId());
+        EvaluationTarget evaluationTarget = evaluationService.findEvaluationTarget(loginUser.getUserId());
         model.addAttribute("loggedIn", true);
         model.addAttribute("greeting", state.stage() == Stage.NEW ? "ようこそ" : "おかえりなさい");
         model.addAttribute("nextAction", buildNextAction(state));
         model.addAttribute("progressSteps", buildProgressSteps(state.stage()));
-        model.addAttribute("menuItems", buildMenuItems(state));
+        model.addAttribute("menuItems", buildMenuItems(state, evaluationTarget));
         return VIEW;
     }
 
@@ -139,8 +147,11 @@ public class TopController {
         return steps;
     }
 
-    /** 状態に合わせて、右メニューの各項目を押せる／押せない（と、その理由）に組み立てる。 */
-    private List<HubMenuItem> buildMenuItems(HubState state) {
+    /**
+     * 状態に合わせて、右メニューの各項目を押せる／押せない（と、その理由）に組み立てる。
+     * 満足度評価は、EvaluationService の評価できるかの判定（evaluationTarget）で決める。押せないときの理由は、その判定の文をそのまま出す（どれも40字以内）。
+     */
+    private List<HubMenuItem> buildMenuItems(HubState state, EvaluationTarget evaluationTarget) {
         Stage stage = state.stage();
         boolean planReady = stage == Stage.DRAFT_REVIEW || stage == Stage.SENT || stage == Stage.ASSIGNED;
         boolean sent = stage == Stage.SENT || stage == Stage.ASSIGNED;
@@ -170,6 +181,8 @@ public class TopController {
         items.add(new HubMenuItem("マイプラン", URL_MY_PLAN, planReady, planNote));
         items.add(new HubMenuItem("料金シミュレーション", URL_SIMULATION, true, null));
         items.add(new HubMenuItem("プランナーとのチャット", URL_CHAT, stage == Stage.ASSIGNED, chatNote));
+        items.add(new HubMenuItem("満足度評価", URL_EVALUATION, evaluationTarget.isEvaluable(),
+                evaluationTarget.isEvaluable() ? null : evaluationTarget.unavailableReason()));
         return items;
     }
 }
