@@ -157,8 +157,8 @@
 
 .chat-button--primary:hover,
 .chat-button--primary:focus-visible {
-    border-color: #744a54;
-    background-color: #744a54;
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
     color: var(--color-surface);
 }
 
