@@ -383,23 +383,65 @@ main.plan-page {
     text-align: center;
 }
 
-.plan-dashboard__table {
-    width: 100%;
-    border-collapse: collapse;
+/* 担当プランのカード一覧：幅992px未満は1列、992px以上は2列 */
+.plan-dashboard__cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.plan-dashboard__table th,
-.plan-dashboard__table td {
-    padding: 0.75rem 0.5rem;
-    border-bottom: 1px solid var(--plan-color-rule);
-    text-align: left;
-    vertical-align: middle;
+@media (min-width: 992px) {
+    .plan-dashboard__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-.plan-dashboard__table th {
+.plan-dashboard__card {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-surface);
+    overflow-wrap: anywhere;
+}
+
+.plan-dashboard__info {
+    margin: 0;
+}
+
+.plan-dashboard__item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.35rem 0;
+}
+
+.plan-dashboard__item dt {
+    margin: 0;
     color: var(--plan-color-accent);
     font-size: var(--font-size-small);
     font-weight: 700;
+}
+
+.plan-dashboard__item dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.plan-dashboard__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 0.75rem;
+}
+
+.plan-dashboard__actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
 }
 
 /* スマホ：「トップに戻る」「目次に戻る」を指で押しやすい高さにする */

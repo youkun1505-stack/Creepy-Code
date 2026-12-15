@@ -1,6 +1,7 @@
 package com.creepycode.chat.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,6 +38,7 @@ import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.PlannerChatScreen;
+import com.creepycode.chat.entity.MessageType;
 import com.creepycode.chat.service.ChatInputException;
 import com.creepycode.chat.service.ChatPlanNotFoundException;
 import com.creepycode.chat.service.ChatService;
@@ -206,5 +208,73 @@ class PlannerChatControllerTest {
         mockMvc.perform(post(SEND_PATH).with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
         verify(chatService, never()).sendByPlanner(any(), any(), any(), any());
+    }
+
+    // ---- 現在のプランを送る ----
+
+    @Test
+    void 担当プランナーの現在のプラン送信は_担当プランの要点を送って_同じプランのチャットへ戻す() throws Exception {
+        mockMvc.perform(post("/planner/plans/10/chat/plan").with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH));
+        verify(chatService).sendPlanByPlanner(2L, 10L);
+    }
+
+    @Test
+    void 担当外のプランへの現在のプラン送信は_404になり_保存しない() throws Exception {
+        doThrow(new ChatPlanNotFoundException()).when(chatService).sendPlanByPlanner(2L, 99L);
+
+        mockMvc.perform(post("/planner/plans/99/chat/plan").with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFの値が無い現在のプラン送信は断り_保存しない() throws Exception {
+        mockMvc.perform(post("/planner/plans/10/chat/plan").with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+        verify(chatService, never()).sendPlanByPlanner(any(), any());
+    }
+
+    @Test
+    void お客様と管理者の現在のプラン送信は_403になり_保存しない() throws Exception {
+        mockMvc.perform(post("/planner/plans/10/chat/plan").with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/planner/plans/10/chat/plan").with(user(ADMIN)).with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(chatService, never()).sendPlanByPlanner(any(), any());
+    }
+
+    @Test
+    void 現在のプランを送るボタンを_入力欄の近くに出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("現在のプランを送る")))
+                // CSRF の値はアドレスに付けず、同じフォームの中の隠し項目で送る
+                .andExpect(content().string(not(containsString("action=\"/planner/plans/10/chat/plan?_csrf="))))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*action=\"/planner/plans/10/chat/plan\"[^>]*>(?:(?!</form>).)*name=\"_csrf\".*")));
+    }
+
+    @Test
+    void 送ったプランのメッセージは_プランの見出しと_プランの画面へのリンクを出す() throws Exception {
+        when(chatService.findScreenForPlanner(2L, 10L)).thenReturn(new PlannerChatScreen("山田 花子", List.of(
+                new ChatMessageRow(10L, true, "テスト プランナー", "現在のプランの状態：検討中", SENT_AT,
+                        null, null, false, MessageType.PLAN))));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("chat-item--plan")))
+                .andExpect(content().string(containsString("<p class=\"chat-plan__title\">プラン</p>")))
+                .andExpect(content().string(containsString("現在のプランの状態：検討中")))
+                .andExpect(content().string(containsString("href=\"/planner/plans/10\">プランの画面を見る</a>")));
+    }
+
+    @Test
+    void 普通の文章には_プランの見出しもリンクも出さない() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("chat-plan__title"))))
+                .andExpect(content().string(not(containsString("chat-plan__link"))))
+                .andExpect(content().string(not(containsString("chat-item--plan"))));
     }
 }

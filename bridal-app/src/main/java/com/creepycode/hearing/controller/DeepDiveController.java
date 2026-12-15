@@ -117,7 +117,19 @@ public class DeepDiveController {
     public ResponseEntity<Map<String, Object>> sendMessage(@AuthenticationPrincipal LoginUser loginUser,
             @RequestBody AiChatMessageRequest request, HttpSession session) {
         String content = request == null ? null : request.content();
-        return reply(loginUser.getUserId(), content, null, session);
+        return reply(session, () -> aiChatService.sendMessage(loginUser.getUserId(), content));
+    }
+
+    /**
+     * それまでの相談と事前ヒアリングの答えをもとに、画像を作れる AI に頼むための文章を作り、返事として JSON で返す。
+     * 形・失敗の回数の数え方・保存できなかったときの扱いは /messages（JSON の送信）と同じ。
+     * 利用者の発言として「（画像の頼み方を作ってください）」が会話に残る。
+     */
+    @PostMapping("/image-prompts")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> createImagePrompt(@AuthenticationPrincipal LoginUser loginUser,
+            HttpSession session) {
+        return reply(session, () -> aiChatService.createImagePrompt(loginUser.getUserId()));
     }
 
     /**
@@ -136,16 +148,24 @@ public class DeepDiveController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
-        return reply(loginUser.getUserId(), content, attachment, session);
+        return reply(session, () -> attachment == null
+                ? aiChatService.sendMessage(loginUser.getUserId(), content)
+                : aiChatService.sendMessage(loginUser.getUserId(), content, attachment));
     }
 
-    /** AI に発言を渡して、返事を JSON で返す（JSON の送信と添付つきの送信で共通）。 */
-    private ResponseEntity<Map<String, Object>> reply(Long userId, String content, AiAttachment attachment,
-            HttpSession session) {
+    /** 返事を作って保存する処理。/messages・添付つきの送信・画像の頼み方で、reply に渡す。 */
+    @FunctionalInterface
+    private interface ReplyAction {
+        ChatReply run();
+    }
+
+    /**
+     * AI の返事を作らせて、JSON で返す（JSON の送信・添付つきの送信・画像の頼み方で共通）。
+     * 処理（action）の中で投げられた例外を、ここで 200・400・502 の応答にする。
+     */
+    private ResponseEntity<Map<String, Object>> reply(HttpSession session, ReplyAction action) {
         try {
-            // 添付が無いときは、今までと同じ2引数の呼び出しにする
-            ChatReply result = attachment == null ? aiChatService.sendMessage(userId, content)
-                    : aiChatService.sendMessage(userId, content, attachment);
+            ChatReply result = action.run();
             if (result.saved()) {
                 session.removeAttribute(FAILURE_COUNT);
                 return ResponseEntity.ok(Map.of("ok", true, "reply", result.reply()));

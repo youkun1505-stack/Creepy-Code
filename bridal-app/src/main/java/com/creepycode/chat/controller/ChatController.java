@@ -79,6 +79,22 @@ public class ChatController {
     }
 
     /**
+     * 自分のプランの要点を「現在のプランを送る」として送る（種類 PLAN のメッセージ）。成功・失敗のどちらも /chat に戻す。
+     * 担当未定のときは、本文の送信と同じ説明を errorMessage に入れる。プランが無いときは NO_PLAN_MESSAGE を入れる。
+     */
+    @PostMapping("/plan")
+    public String sendPlan(@AuthenticationPrincipal LoginUser loginUser, RedirectAttributes redirectAttributes) {
+        try {
+            chatService.sendPlanByCustomer(loginUser.getUserId());
+        } catch (ChatPlannerNotAssignedException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        } catch (ChatPlanNotFoundException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", NO_PLAN_MESSAGE);
+        }
+        return "redirect:/chat";
+    }
+
+    /**
      * 自分のプランの添付ファイルを返す（画像は画面に表示、PDF は保存）。
      * 別のプラン・存在しない添付は 404。
      */

@@ -110,6 +110,16 @@ class AdminDashboardControllerTest {
     }
 
     @Test
+    void プランナー品質_P20_は_準備中ではなく_quality_へのリンクになる() throws Exception {
+        mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/quality\"")))
+                .andExpect(content().string(containsString("プランナー品質ダッシュボードを開く</a>")))
+                .andExpect(content().string(not(containsString("adminNoteP20"))))
+                .andExpect(content().string(not(containsString("準備中です"))));
+    }
+
+    @Test
     void 料金ダッシュボードの行から_料金の一覧へ移れる() throws Exception {
         mockMvc.perform(get("/admin/dashboard").with(user(ADMIN)))
                 .andExpect(status().isOk())

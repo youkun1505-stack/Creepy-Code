@@ -39,7 +39,74 @@ class PlannerDashboardServiceTest {
         List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
 
         assertThat(rows).containsExactly(
-                new PlannerPlanRow(10L, "山田 花子", "担当プランナーが準備中", LocalDateTime.of(2026, 11, 20, 9, 0)));
+                new PlannerPlanRow(10L, "山田 花子", "詳細プランの作成待ち", LocalDateTime.of(2026, 11, 20, 9, 0)));
+    }
+
+    @Test
+    void 詳細プランの作成待ちのプランは_一覧の上に出て_ほかは更新日時の新しい順のまま() {
+        Plan reviewing = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        Plan preparingOlder = plan(11L, 2L, PlanStatus.PLANNER_PREPARING, LocalDateTime.of(2026, 11, 10, 8, 0));
+        Plan agreed = plan(12L, 3L, PlanStatus.AGREED, LocalDateTime.of(2026, 11, 20, 8, 0));
+        Plan preparingNewer = plan(13L, 4L, PlanStatus.PLANNER_PREPARING, LocalDateTime.of(2026, 11, 5, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID))
+                .thenReturn(List.of(reviewing, preparingOlder, agreed, preparingNewer));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(customer(2L, "鈴木", null)));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(customer(3L, "高橋", null)));
+        when(userRepository.findById(4L)).thenReturn(Optional.of(customer(4L, "田中", null)));
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::planId).containsExactly(11L, 13L, 10L, 12L);
+        assertThat(rows).extracting(PlannerPlanRow::statusLabel).containsExactly(
+                "詳細プランの作成待ち", "詳細プランの作成待ち", "お客様が確認中", "合意済み");
+    }
+
+    @Test
+    void 全部の担当プランが作成待ちのときは_一覧の上に並べ替えず_更新日時の新しい順のまま() {
+        Plan newer = plan(10L, 1L, PlanStatus.PLANNER_PREPARING, LocalDateTime.of(2026, 11, 20, 8, 0));
+        Plan older = plan(11L, 2L, PlanStatus.PLANNER_PREPARING, LocalDateTime.of(2026, 11, 10, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(newer, older));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(customer(2L, "鈴木", null)));
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::planId).containsExactly(10L, 11L);
+        assertThat(rows).extracting(PlannerPlanRow::statusLabel)
+                .containsExactly("詳細プランの作成待ち", "詳細プランの作成待ち");
+    }
+
+    @Test
+    void 作成待ちのプランが_1件もないときは_更新日時の新しい順のまま() {
+        Plan reviewing = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        Plan agreed = plan(11L, 2L, PlanStatus.AGREED, LocalDateTime.of(2026, 11, 20, 8, 0));
+        Plan draftReview = plan(12L, 3L, PlanStatus.CUSTOMER_DRAFT_REVIEW, LocalDateTime.of(2026, 11, 1, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID))
+                .thenReturn(List.of(reviewing, agreed, draftReview));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(customer(2L, "鈴木", null)));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(customer(3L, "高橋", null)));
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::planId).containsExactly(10L, 11L, 12L);
+    }
+
+    @Test
+    void 状態の言葉は_プランナー向けの言葉になる() {
+        assertThat(PlanStatus.CREATING.getPlannerLabel()).isEqualTo("お客様がAI提案を作成中");
+        assertThat(PlanStatus.CUSTOMER_DRAFT_REVIEW.getPlannerLabel()).isEqualTo("お客様がAI提案を確認中");
+        assertThat(PlanStatus.PLANNER_ASSIGNING.getPlannerLabel()).isEqualTo("担当の割り当て待ち");
+        assertThat(PlanStatus.PLANNER_PREPARING.getPlannerLabel()).isEqualTo("詳細プランの作成待ち");
+        assertThat(PlanStatus.CUSTOMER_REVIEWING.getPlannerLabel()).isEqualTo("お客様が確認中");
+        assertThat(PlanStatus.AGREED.getPlannerLabel()).isEqualTo("合意済み");
+    }
+
+    @Test
+    void 顧客向けの_getLabelの言葉は変わらない() {
+        assertThat(PlanStatus.PLANNER_PREPARING.getLabel()).isEqualTo("担当プランナーが準備中");
+        assertThat(PlanStatus.CUSTOMER_REVIEWING.getLabel()).isEqualTo("プランナーの提案を確認中");
     }
 
     @Test
@@ -75,7 +142,7 @@ class PlannerDashboardServiceTest {
         List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
 
         assertThat(rows).extracting(PlannerPlanRow::customerName).containsExactly("（不明）", "（不明）");
-        assertThat(rows).extracting(PlannerPlanRow::statusLabel).containsExactly("担当プランナーが準備中", "合意済み");
+        assertThat(rows).extracting(PlannerPlanRow::statusLabel).containsExactly("詳細プランの作成待ち", "合意済み");
     }
 
     @Test

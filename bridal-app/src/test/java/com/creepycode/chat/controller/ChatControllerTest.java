@@ -1,6 +1,7 @@
 package com.creepycode.chat.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -38,6 +39,7 @@ import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.ChatScreen;
+import com.creepycode.chat.entity.MessageType;
 import com.creepycode.chat.service.ChatInputException;
 import com.creepycode.chat.service.ChatPlanNotFoundException;
 import com.creepycode.chat.service.ChatPlannerNotAssignedException;
@@ -197,5 +199,84 @@ class ChatControllerTest {
         mockMvc.perform(post(SEND_PATH).with(user(ADMIN)).with(csrf()).param("content", "こんにちは"))
                 .andExpect(status().isForbidden());
         verify(chatService, never()).sendByCustomer(any(), any(), any());
+    }
+
+    // ---- 現在のプランを送る ----
+
+    @Test
+    void 顧客の現在のプラン送信は_自分のプランの要点を送って_チャットへ戻す() throws Exception {
+        mockMvc.perform(post("/chat/plan").with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH));
+        verify(chatService).sendPlanByCustomer(1L);
+    }
+
+    @Test
+    void 担当未定の現在のプラン送信は_本文の送信と同じ説明を返して_500にしない() throws Exception {
+        doThrow(new ChatPlannerNotAssignedException()).when(chatService).sendPlanByCustomer(1L);
+
+        mockMvc.perform(post("/chat/plan").with(user(CUSTOMER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "担当プランナーが決まるとチャットを使えます"));
+    }
+
+    @Test
+    void プランが無い顧客の現在のプラン送信は_説明を返して_500にしない() throws Exception {
+        doThrow(new ChatPlanNotFoundException()).when(chatService).sendPlanByCustomer(1L);
+
+        mockMvc.perform(post("/chat/plan").with(user(CUSTOMER)).with(csrf()))
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "チャットは、プランができるとご利用いただけます。"));
+    }
+
+    @Test
+    void CSRFの値が無い現在のプラン送信は断り_保存しない() throws Exception {
+        mockMvc.perform(post("/chat/plan").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        verify(chatService, never()).sendPlanByCustomer(anyLong());
+    }
+
+    @Test
+    void プランナーと管理者の現在のプラン送信は_403になり_保存しない() throws Exception {
+        mockMvc.perform(post("/chat/plan").with(user(PLANNER)).with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/chat/plan").with(user(ADMIN)).with(csrf())).andExpect(status().isForbidden());
+        verify(chatService, never()).sendPlanByCustomer(anyLong());
+    }
+
+    @Test
+    void 現在のプランを送るボタンは_担当が未定でも出す() throws Exception {
+        when(chatService.findScreenForCustomer(1L)).thenReturn(new ChatScreen(false, List.of()));
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("現在のプランを送る")))
+                // CSRF の値はアドレスに付けず、同じフォームの中の隠し項目で送る
+                .andExpect(content().string(not(containsString("action=\"/chat/plan?_csrf="))))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*action=\"/chat/plan\"[^>]*>(?:(?!</form>).)*name=\"_csrf\".*")));
+    }
+
+    @Test
+    void 送ったプランのメッセージは_プランの見出しと_お客様のプランの画面へのリンクを出す() throws Exception {
+        when(chatService.findScreenForCustomer(1L)).thenReturn(new ChatScreen(true, List.of(
+                new ChatMessageRow(10L, true, "テスト 顧客", "現在のプランの状態：検討中", SENT_AT,
+                        null, null, false, MessageType.PLAN))));
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("chat-item--plan")))
+                .andExpect(content().string(containsString("<p class=\"chat-plan__title\">プラン</p>")))
+                .andExpect(content().string(containsString("現在のプランの状態：検討中")))
+                .andExpect(content().string(containsString("href=\"/plan/myplan\">プランの画面を見る</a>")));
+    }
+
+    @Test
+    void 普通の文章には_プランの見出しもリンクも出さない() throws Exception {
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("chat-plan__title"))))
+                .andExpect(content().string(not(containsString("chat-plan__link"))))
+                .andExpect(content().string(not(containsString("chat-item--plan"))));
     }
 }

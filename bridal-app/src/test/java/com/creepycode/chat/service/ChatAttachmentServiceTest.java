@@ -25,6 +25,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatAttachment;
 import com.creepycode.chat.dto.ChatFileDownload;
@@ -38,6 +40,7 @@ import com.creepycode.common.storage.StoredFileType;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanDraftJson;
 
 /**
  * 添付ファイル（F-4）の送信とダウンロードの Service のテスト。
@@ -72,7 +75,7 @@ class ChatAttachmentServiceTest {
 
     private ChatService service() throws IOException {
         return new ChatService(planRepository, messageRepository, userRepository, chatFileRepository,
-                new FileStorageService(storageRoot().toString()));
+                new FileStorageService(storageRoot().toString()), new PlanDraftJson(new ObjectMapper()));
     }
 
     // ---- 送信 ----

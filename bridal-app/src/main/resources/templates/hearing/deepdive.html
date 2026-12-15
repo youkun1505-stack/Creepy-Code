@@ -37,7 +37,8 @@
 
             <!-- 送信の入力欄。送信は JavaScript（fetch）で行い、画面を読み込み直さない -->
             <form class="deepdive-chat__form" id="chatForm" method="post"
-                  th:data-send-url="@{/hearing/deepdive/messages}">
+                  th:data-send-url="@{/hearing/deepdive/messages}"
+                  th:data-image-prompt-url="@{/hearing/deepdive/image-prompts}">
                 <!-- 返事を待つあいだの表示と、失敗したときの表示。
                      スマホでは入力欄が画面の下に付いてくるので、その中に置いて隠れないようにする -->
                 <p class="deepdive-chat__pending d-none" id="chatPending" role="status">考えています…</p>
@@ -64,7 +65,15 @@
                             <span id="chatCountNow">0</span> / <span th:text="${maxChatLength}">1000</span>字
                         </p>
                     </div>
-                    <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
+                    <div class="deepdive-chat__actions">
+                        <!-- 画像の頼み方を作る：AI に文章を作らせて、会話に出す（画像そのものは作らない） -->
+                        <div class="deepdive-chat__image">
+                            <button type="button" class="deepdive-chat__image-button" id="chatImagePrompt"
+                                    aria-describedby="chatImageHint">画像の頼み方を作る</button>
+                            <p class="deepdive-chat__image-hint" id="chatImageHint">画像そのものは作れないので、この文章を画像を作れる AI（ChatGPT など）に貼ってください。</p>
+                        </div>
+                        <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
+                    </div>
                 </div>
             </form>
         </section>

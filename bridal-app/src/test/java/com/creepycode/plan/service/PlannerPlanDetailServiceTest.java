@@ -111,7 +111,7 @@ class PlannerPlanDetailServiceTest {
 
         assertThat(detail.planId()).isEqualTo(PLAN_ID);
         assertThat(detail.customerName()).isEqualTo("山田 花子");
-        assertThat(detail.statusLabel()).isEqualTo("AI提案確認中");
+        assertThat(detail.statusLabel()).isEqualTo("お客様がAI提案を確認中");
         assertThat(detail.updatedAt()).isEqualTo(UPDATED_AT);
         assertThat(detail.draft()).isEqualTo(view);
     }
