@@ -3,6 +3,8 @@
       layout:decorate="~{common/layout}">
 <head>
     <title>プランナー管理</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
 </head>
 <body>
     <!-- プランナー管理（P-23）：プランナーごとの担当件数と状態ごとの件数を表示する -->
@@ -10,6 +12,9 @@
 
         <h1 class="page-title">プランナー管理</h1>
         <p class="page-lead">プランナーごとの担当中の件数と、いまの状態ごとの件数です。</p>
+
+        <!-- 対象が見つからなかったとき（プラン詳細 F-1 から戻ってきたとき）に出す知らせ -->
+        <p class="alert alert-danger" role="alert" th:if="${flashError}" th:text="${flashError}">そのプランは見つかりませんでした。</p>
 
         <p class="alert alert-info">
             「プランナーアサイン中」のプランは
@@ -31,7 +36,11 @@
             </thead>
             <tbody>
                 <tr th:each="row : ${overview.rows()}">
-                    <td th:text="${row.name()}">テスト プランナー</td>
+                    <td>
+                        <!-- プランナー名から、担当プランの一覧（F-2 の詳細）へ移れる -->
+                        <a class="admin-members__link" th:href="@{/admin/planners/{id}(id=${row.plannerId()})}"
+                           th:text="${row.name()}">テスト プランナー</a>
+                    </td>
                     <td th:text="${row.activeCount()}">0</td>
                     <td th:each="status : ${overview.statusColumns()}" th:text="${row.countOf(status)}">0</td>
                 </tr>

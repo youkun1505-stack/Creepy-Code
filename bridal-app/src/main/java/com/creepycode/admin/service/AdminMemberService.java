@@ -2,8 +2,11 @@ package com.creepycode.admin.service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -12,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.creepycode.admin.dto.AdminMemberDetail;
 import com.creepycode.admin.dto.AdminMemberEditForm;
 import com.creepycode.admin.dto.AdminMemberListItem;
+import com.creepycode.admin.dto.AdminMemberPlanRow;
+import com.creepycode.admin.repository.AdminPlanRepository;
 import com.creepycode.admin.repository.MemberRepository;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.entity.UserRole;
@@ -29,13 +34,17 @@ public class AdminMemberService {
     private static final String UNASSIGNED_PLANNER = "未定";
     private static final String UNKNOWN_PLANNER = "（不明）";
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd");
+    private static final DateTimeFormatter DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
 
     private final MemberRepository memberRepository;
     private final PlanRepository planRepository;
+    private final AdminPlanRepository adminPlanRepository;
 
-    public AdminMemberService(MemberRepository memberRepository, PlanRepository planRepository) {
+    public AdminMemberService(MemberRepository memberRepository, PlanRepository planRepository,
+            AdminPlanRepository adminPlanRepository) {
         this.memberRepository = memberRepository;
         this.planRepository = planRepository;
+        this.adminPlanRepository = adminPlanRepository;
     }
 
     /**
@@ -153,7 +162,52 @@ public class AdminMemberService {
                 formatDate(user.getUpdatedAt()),
                 hasPlan,
                 statusLabel,
-                plannerName);
+                plannerName,
+                planRows(user.getUserId()));
+    }
+
+    /**
+     * その会員の全プラン（過去のものも）を、更新日時の新しい順の行にする。プランが無ければ空の一覧。
+     * 担当プランナーの名前は、プランごとに引かず、まとめて1回で引く（plannerNamesById）。
+     */
+    private List<AdminMemberPlanRow> planRows(Long userId) {
+        List<Plan> plans = adminPlanRepository.findByUserIdOrderByUpdatedAtDescPlanIdDesc(userId);
+        if (plans.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> namesById = plannerNamesById(plans.stream()
+                .map(Plan::getPlannerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        return plans.stream()
+                .map(plan -> new AdminMemberPlanRow(
+                        plan.getPlanId(),
+                        plan.getStatus() == null ? "" : plan.getStatus().getLabel(),
+                        plannerNameOf(plan.getPlannerId(), namesById),
+                        formatDateTime(plan.getUpdatedAt())))
+                .toList();
+    }
+
+    /** 担当プランナーの id の一覧から、まとめて名前を引く（id → 名前）。1回の問い合わせで済ませる。 */
+    private Map<Long, String> plannerNamesById(List<Long> plannerIds) {
+        Map<Long, String> namesById = new HashMap<>();
+        if (plannerIds.isEmpty()) {
+            return namesById;
+        }
+        for (User planner : memberRepository.findAllById(plannerIds)) {
+            namesById.put(planner.getUserId(), planner.getName());
+        }
+        return namesById;
+    }
+
+    /** まとめて引いた名前から担当プランナーの名前を返す。担当が未定なら「未定」、見つからなければ「（不明）」。 */
+    private String plannerNameOf(Long plannerId, Map<Long, String> namesById) {
+        if (plannerId == null) {
+            return UNASSIGNED_PLANNER;
+        }
+        String name = namesById.get(plannerId);
+        return name == null ? UNKNOWN_PLANNER : name;
     }
 
     /** 担当プランナーの名前を返す。担当が未定なら「未定」、担当の利用者が見つからないときは「（不明）」。 */
@@ -169,5 +223,10 @@ public class AdminMemberService {
     /** 日時を「2026/11/05」の表示文字にする。日時が無いときは「-」。 */
     private String formatDate(LocalDateTime dateTime) {
         return dateTime == null ? NO_DATE : dateTime.format(DATE_FORMAT);
+    }
+
+    /** 日時を「2026/11/20 08:00」の表示文字にする（プラン一覧の更新日時に使う）。日時が無いときは「-」。 */
+    private String formatDateTime(LocalDateTime dateTime) {
+        return dateTime == null ? NO_DATE : dateTime.format(DATE_TIME_FORMAT);
     }
 }

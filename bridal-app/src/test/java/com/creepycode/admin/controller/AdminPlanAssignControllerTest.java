@@ -37,6 +37,7 @@ import com.creepycode.admin.service.AdminPlanAssignService.AssignStatus;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
+import com.creepycode.hearing.dto.HearingAnswerItemView;
 
 /**
  * 管理者の担当割り当て（P-23・F-3）の Controller のテスト。DB は使わず、Service は偽物にする。
@@ -62,7 +63,7 @@ class AdminPlanAssignControllerTest {
     @BeforeEach
     void setUp() {
         when(adminPlanAssignService.findAssigningPlans()).thenReturn(List.of(
-                new AssigningPlanRow(1L, LocalDateTime.of(2026, 11, 30, 9, 0))));
+                new AssigningPlanRow(1L, LocalDateTime.of(2026, 11, 30, 9, 0), "テスト 顧客")));
         when(adminPlanAssignService.findDetail(1L)).thenReturn(Optional.of(detail()));
     }
 
@@ -75,12 +76,38 @@ class AdminPlanAssignControllerTest {
     }
 
     @Test
+    void 一覧は_お客様の名前と_プラン詳細を見るリンクを出す() throws Exception {
+        mockMvc.perform(get(LIST).with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("テスト 顧客")))
+                .andExpect(content().string(containsString("href=\"/admin/plans/1\"")))
+                .andExpect(content().string(containsString("プラン詳細を見る")));
+    }
+
+    @Test
     void 詳細は_プランナーのプルダウンを担当件数つきで出す() throws Exception {
         mockMvc.perform(get(ASSIGN).with(user(ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/plan-assign"))
                 .andExpect(content().string(containsString("テスト プランナー（担当 2 件）")))
                 .andExpect(content().string(containsString("name=\"plannerId\"")));
+    }
+
+    @Test
+    void 詳細は_お客様の名前とかんたん質問の答えとプラン詳細へのリンクを出す() throws Exception {
+        mockMvc.perform(get(ASSIGN).with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("テスト 顧客")))
+                .andExpect(content().string(containsString("理想のカップル像")))
+                .andExpect(content().string(containsString("穏やか")))
+                .andExpect(content().string(containsString("href=\"/admin/plans/1\"")));
+    }
+
+    @Test
+    void 詳細は_プランナーごとの担当プランへのリンクを出す() throws Exception {
+        mockMvc.perform(get(ASSIGN).with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/planners/2\"")));
     }
 
     @Test
@@ -145,6 +172,7 @@ class AdminPlanAssignControllerTest {
 
     private static PlanAssignDetail detail() {
         return new PlanAssignDetail(1L, "担当プランナーを決めています", true, false, List.of(), null,
-                List.of(new PlannerOption(2L, "テスト プランナー", 2)));
+                List.of(new PlannerOption(2L, "テスト プランナー", 2)), "テスト 顧客",
+                List.of(new HearingAnswerItemView("理想のカップル像", "穏やか")));
     }
 }

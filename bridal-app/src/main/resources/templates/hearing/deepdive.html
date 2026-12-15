@@ -44,7 +44,8 @@
                   th:data-skip-url="@{/hearing/deepdive/skip}"
                   th:data-start-url="@{/hearing/deepdive/start}"
                   th:data-needs-first="${needsFirstQuestion}"
-                  th:data-skip-text="${skipText}">
+                  th:data-skip-text="${skipText}"
+                  th:data-image-prompt-url="@{/hearing/deepdive/image-prompts}">
                 <!-- 2つのモードの切り替え（送信ボタンの近く）。プランが無いときは深掘りを押せず、理由を出す -->
                 <div class="deepdive-chat__modes" role="group" aria-label="相談のしかた">
                     <a class="deepdive-chat__mode" th:if="${canDeepDive}"
@@ -93,6 +94,13 @@
                         <div class="deepdive-chat__actions">
                             <!-- 深掘りモードの回の途中だけ。今の質問を飛ばして、別の話題の質問を出してもらう -->
                             <button type="button" class="deepdive-chat__skip" id="chatSkip" th:if="${deepMode}">次の質問へ</button>
+                            <!-- 画像の頼み方を作る：質問モードだけ。深掘りモードでは出さない（発言を保存すると深掘りの回が打ち切られるため）。
+                                 AI に文章を作らせて、会話に出す（画像そのものは作らない） -->
+                            <div class="deepdive-chat__image" th:unless="${deepMode}">
+                                <button type="button" class="deepdive-chat__image-button" id="chatImagePrompt"
+                                        aria-describedby="chatImageHint">画像の頼み方を作る</button>
+                                <p class="deepdive-chat__image-hint" id="chatImageHint">画像そのものは作れないので、この文章を画像を作れる AI（ChatGPT など）に貼ってください。</p>
+                            </div>
                             <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
                         </div>
                     </div>

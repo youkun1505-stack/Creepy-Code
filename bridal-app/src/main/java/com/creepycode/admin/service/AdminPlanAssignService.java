@@ -2,8 +2,10 @@ package com.creepycode.admin.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -19,6 +21,8 @@ import com.creepycode.admin.dto.PlannerOption;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.hearing.dto.HearingAnswerItemView;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
@@ -51,28 +55,36 @@ public class AdminPlanAssignService {
     private final PlanRepository planRepository;
     private final UserRepository userRepository;
     private final PlanDraftJson draftJson;
+    private final AiChatService aiChatService;
     private final Clock clock;
 
     @Autowired
     public AdminPlanAssignService(PlanRepository planRepository, UserRepository userRepository,
-            PlanDraftJson draftJson) {
-        this(planRepository, userRepository, draftJson, Clock.systemDefaultZone());
+            PlanDraftJson draftJson, AiChatService aiChatService) {
+        this(planRepository, userRepository, draftJson, aiChatService, Clock.systemDefaultZone());
     }
 
     /** テスト用：今の日時を決められるように、Clock を受け取る。 */
     AdminPlanAssignService(PlanRepository planRepository, UserRepository userRepository,
-            PlanDraftJson draftJson, Clock clock) {
+            PlanDraftJson draftJson, AiChatService aiChatService, Clock clock) {
         this.planRepository = planRepository;
         this.userRepository = userRepository;
         this.draftJson = draftJson;
+        this.aiChatService = aiChatService;
         this.clock = clock;
     }
 
-    /** 「プランナーアサイン中」のプランを、更新日時の古い順に一覧にする。 */
+    /**
+     * 「プランナーアサイン中」のプランを、更新日時の古い順に一覧にする。
+     * お客様の名前は、一覧のぶんをまとめて1回で引く（1件ずつ引かない）。
+     */
     @Transactional(readOnly = true)
     public List<AssigningPlanRow> findAssigningPlans() {
-        return planRepository.findByStatusOrderByUpdatedAtAsc(PlanStatus.PLANNER_ASSIGNING).stream()
-                .map(plan -> new AssigningPlanRow(plan.getPlanId(), plan.getUpdatedAt()))
+        List<Plan> plans = planRepository.findByStatusOrderByUpdatedAtAsc(PlanStatus.PLANNER_ASSIGNING);
+        Map<Long, String> customerNames = customerNames(plans.stream().map(Plan::getUserId).toList());
+        return plans.stream()
+                .map(plan -> new AssigningPlanRow(plan.getPlanId(), plan.getUpdatedAt(),
+                        customerName(customerNames, plan.getUserId())))
                 .toList();
     }
 
@@ -131,8 +143,40 @@ public class AdminPlanAssignService {
         } else {
             LOGGER.error("プランの大枠か価値観の要点がありません（planId={}）", plan.getPlanId());
         }
+        List<Long> customerIds = plan.getUserId() == null ? List.of() : List.of(plan.getUserId());
+        String customerName = customerName(customerNames(customerIds), plan.getUserId());
+        List<HearingAnswerItemView> answerItems = plan.getUserId() == null
+                ? List.of()
+                : aiChatService.findAnswerItems(plan.getUserId());
         return new PlanAssignDetail(plan.getPlanId(), plan.getStatus().getLabel(), assigning, readable,
-                draftItems, values, findPlannerOptions());
+                draftItems, values, findPlannerOptions(), customerName, answerItems);
+    }
+
+    /**
+     * お客様の名前を、会員番号の表にまとめて1回で引く（見つからない会員番号は表に入らない）。
+     * 削除済みの会員は「（削除済み）」を付けた名前にする。会員番号が無いときは空の表を返す。
+     */
+    private Map<Long, String> customerNames(List<Long> userIds) {
+        List<Long> ids = userIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (User user : userRepository.findAllById(ids)) {
+            String name = user.getDeletedAt() == null
+                    ? user.getName()
+                    : user.getName() + AdminPlanDetailService.DELETED_SUFFIX;
+            names.putIfAbsent(user.getUserId(), name);
+        }
+        return names;
+    }
+
+    /** 表から、お客様の名前を取り出す。会員番号が無いか表に無ければ「（不明）」。 */
+    private static String customerName(Map<Long, String> names, Long userId) {
+        if (userId == null) {
+            return AdminPlanDetailService.UNKNOWN_NAME;
+        }
+        return names.getOrDefault(userId, AdminPlanDetailService.UNKNOWN_NAME);
     }
 
     /** 削除されていないプランナーを、会員番号の順に、担当件数つきで並べる。プランナーが0人なら空。 */

@@ -2,10 +2,15 @@ package com.creepycode.admin.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -13,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.creepycode.admin.dto.AdminPriceRow;
+import com.creepycode.admin.dto.AdminPriceUsage;
 import com.creepycode.admin.service.AdminPriceService;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
@@ -58,8 +65,8 @@ class AdminPriceControllerTest {
     @BeforeEach
     void 一覧の偽物を用意する() {
         when(adminPriceService.listActivePrices()).thenReturn(List.of(
-                new AdminPriceRow(1L, "テスト用の衣装", "衣装", 150000, "固定", "説明のテスト文"),
-                new AdminPriceRow(2L, "テスト用の会場", "会場", 80000, "変動", null)));
+                new AdminPriceRow(1L, "テスト用の衣装", "衣装", 150000, "固定", "説明のテスト文", 0L),
+                new AdminPriceRow(2L, "テスト用の会場", "会場", 80000, "変動", null, 0L)));
     }
 
     @Test
@@ -88,8 +95,8 @@ class AdminPriceControllerTest {
         mockMvc.perform(get("/admin/prices").with(user(ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("prices", List.of(
-                        new AdminPriceRow(1L, "テスト用の衣装", "衣装", 150000, "固定", "説明のテスト文"),
-                        new AdminPriceRow(2L, "テスト用の会場", "会場", 80000, "変動", null))));
+                        new AdminPriceRow(1L, "テスト用の衣装", "衣装", 150000, "固定", "説明のテスト文", 0L),
+                        new AdminPriceRow(2L, "テスト用の会場", "会場", 80000, "変動", null, 0L))));
     }
 
     @Test
@@ -114,5 +121,85 @@ class AdminPriceControllerTest {
         mockMvc.perform(get("/admin/prices"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/auth/login"));
+    }
+
+    @Test
+    void 一覧に_使っているプランの件数と_使っているプランへのリンクが出る() throws Exception {
+        when(adminPriceService.listActivePrices()).thenReturn(List.of(
+                new AdminPriceRow(1L, "テスト用の衣装", "衣装", 150000, "固定", "説明のテスト文", 3L)));
+
+        mockMvc.perform(get("/admin/prices").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("3 件")))
+                .andExpect(content().string(containsString("/admin/prices/1/plans")));
+    }
+
+    @Test
+    void 管理者は_使っているプランの一覧を開け_差とプランの詳細へのリンクが出る() throws Exception {
+        when(adminPriceService.findUsage(1L)).thenReturn(Optional.of(new AdminPriceUsage(1L, "テスト用の衣装",
+                150000, List.of(new AdminPriceUsage.PlanRow(10L, "テスト 顧客", "合意済み", 2L, 140000, -10000L,
+                        true)))));
+
+        mockMvc.perform(get("/admin/prices/1/plans").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/price-usage"))
+                .andExpect(model().attributeExists("usage"))
+                .andExpect(content().string(containsString("テスト用の衣装")))
+                .andExpect(content().string(containsString("テスト 顧客")))
+                .andExpect(content().string(containsString("差あり")))
+                .andExpect(content().string(containsString("-10,000円")))
+                .andExpect(content().string(containsString("/admin/plans/10")));
+    }
+
+    @Test
+    void 差が無い行は_同じと出て_差ありは出ない() throws Exception {
+        when(adminPriceService.findUsage(1L)).thenReturn(Optional.of(new AdminPriceUsage(1L, "テスト用の衣装",
+                150000, List.of(new AdminPriceUsage.PlanRow(10L, "テスト 顧客", "合意済み", 1L, 150000, 0L,
+                        false)))));
+
+        mockMvc.perform(get("/admin/prices/1/plans").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("同じ")))
+                .andExpect(content().string(not(containsString("差あり"))));
+    }
+
+    @Test
+    void 使っているプランが無いときは_まだありませんと出る() throws Exception {
+        when(adminPriceService.findUsage(1L)).thenReturn(Optional.of(
+                new AdminPriceUsage(1L, "テスト用の衣装", 150000, List.of())));
+
+        mockMvc.perform(get("/admin/prices/1/plans").with(user(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("このアイテムを使っているプランはまだありません")));
+    }
+
+    @Test
+    void 無い_削除済みのアイテムは_404にせず_一覧へ戻して知らせる() throws Exception {
+        when(adminPriceService.findUsage(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/prices/99/plans").with(user(ADMIN)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/prices"))
+                .andExpect(flash().attribute("flashMessage",
+                        "その料金アイテムは見つからないか、削除されています。"));
+    }
+
+    @Test
+    void 顧客とプランナーは_使っているプランの一覧を開けず_Serviceは呼ばれない() throws Exception {
+        mockMvc.perform(get("/admin/prices/1/plans").with(user(CUSTOMER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/prices/1/plans").with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+
+        verify(adminPriceService, never()).findUsage(anyLong());
+    }
+
+    @Test
+    void ログインしていない人は_使っているプランの一覧でもログイン画面へ送られ_Serviceは呼ばれない() throws Exception {
+        mockMvc.perform(get("/admin/prices/1/plans"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+
+        verify(adminPriceService, never()).findUsage(anyLong());
     }
 }

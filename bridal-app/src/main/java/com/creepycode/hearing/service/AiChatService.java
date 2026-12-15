@@ -105,6 +105,19 @@ public class AiChatService {
         FINISHED
     }
 
+    /** 画像の頼み方の文章を作るときの、利用者の発言（会話に表示する文。AI にもこの文を渡す）。 */
+    static final String IMAGE_PROMPT_REQUEST = "（画像の頼み方を作ってください）";
+
+    /** 画像の頼み方の文章を作るときの AI への指示。ふつうの相談（INSTRUCTIONS）とは別にする。 */
+    private static final String IMAGE_PROMPT_INSTRUCTIONS = """
+            あなたは結婚式場のプランナーの助手です。
+            お客様（利用者）のこれまでの相談と、事前ヒアリングの回答をもとに、結婚式の会場の雰囲気・装飾のイメージ画像を
+            画像を作れる AI（ChatGPT など）に頼むための文章を作ってください。
+            ・会場の雰囲気・装飾・色・光・構図を、画像を作る AI に伝わるように、具体的に書く
+            ・お客様へ質問し返さない
+            ・返事は、画像を作る AI に貼る文章の本文だけを書く（見出しや箇条書き、JSON は付けない）
+            """;
+
     private final AiClient aiClient;
     private final AiChatMessageRepository chatRepository;
     private final OnboardingAnswerRepository answerRepository;
@@ -172,14 +185,35 @@ public class AiChatService {
         AiAttachment checked = attachment == null ? null : checkAttachment(attachment);
 
         // 今までのやり取りのうち、件数と字数の上限に収まる新しいほうの分だけを渡し、今回の発言を最後に足す
-        List<ChatTurn> past = new ArrayList<>();
-        for (AiChatMessage message : findHistory(userId)) {
-            past.add(new ChatTurn(message.getRole(), message.getContent()));
-        }
-        List<ChatTurn> turns = new ArrayList<>(limitHistory(past));
+        List<ChatTurn> turns = new ArrayList<>(limitedHistory(userId));
         turns.add(new ChatTurn(AiChatMessage.ROLE_USER, content));
 
-        String instructions = buildInstructions(userId);
+        // 履歴には、添付があれば添付のファイル名を付けた発言を残す（中身は残さない）
+        String savedContent = checked == null ? content
+                : content + "\n（添付：" + checked.fileName() + "）";
+        return replyAndSave(userId, savedContent, turns, buildInstructions(userId, INSTRUCTIONS), checked);
+    }
+
+    /**
+     * 画像の頼み方の文章を作って保存し、返事と保存できたかを返す。
+     * 利用者の発言は「（画像の頼み方を作ってください）」として残し、AI の返事（画像を作る AI に貼る文章）をあとに保存する。
+     * 指示はふつうの相談とは別のもの（IMAGE_PROMPT_INSTRUCTIONS）を使う。
+     * 失敗の扱い（AI の失敗・空の返事は AiException、履歴の読み出しの失敗は DataAccessException、
+     * 保存の失敗は返事を返して saved を false）は sendMessage と同じ。
+     */
+    public ChatReply createImagePrompt(Long userId) {
+        List<ChatTurn> turns = new ArrayList<>(limitedHistory(userId));
+        turns.add(new ChatTurn(AiChatMessage.ROLE_USER, IMAGE_PROMPT_REQUEST));
+        return replyAndSave(userId, IMAGE_PROMPT_REQUEST, turns,
+                buildInstructions(userId, IMAGE_PROMPT_INSTRUCTIONS), null);
+    }
+
+    /**
+     * AI に返事を作らせ、利用者の発言（savedContent）と返事を1回の saveAll で保存する。
+     * sendMessage と createImagePrompt の共通の部分。checked は AI に渡す添付（無いときは null）。
+     */
+    private ChatReply replyAndSave(Long userId, String savedContent, List<ChatTurn> turns, String instructions,
+            AiAttachment checked) {
         // 添付が無いときは、今までと同じ2引数の呼び出しにする
         String reply = checked == null ? aiClient.generateReply(instructions, turns)
                 : aiClient.generateReply(instructions, turns, checked);
@@ -187,10 +221,6 @@ public class AiChatService {
             throw new AiException("AI の返事が空でした。");
         }
         String replyText = reply.strip();
-
-        // 履歴には、添付があれば添付のファイル名を付けた発言を残す（中身は残さない）
-        String savedContent = checked == null ? content
-                : content + "\n（添付：" + checked.fileName() + "）";
 
         // 利用者の発言を先に、AI の返事をあとに並べて、1回の saveAll でまとめて保存する（古い順に並ぶように）
         LocalDateTime now = LocalDateTime.now();
@@ -278,6 +308,15 @@ public class AiChatService {
         return content;
     }
 
+    /** その利用者の過去の発言を、AI に渡す形にして、件数と字数の上限に収まる分だけ古い順に返す。 */
+    private List<ChatTurn> limitedHistory(Long userId) {
+        List<ChatTurn> past = new ArrayList<>();
+        for (AiChatMessage message : findHistory(userId)) {
+            past.add(new ChatTurn(message.getRole(), message.getContent()));
+        }
+        return limitHistory(past);
+    }
+
     /**
      * 過去の発言のうち、新しいほうから数えて件数と字数の両方の上限に収まる分だけを、古い順のまま返す。
      * 新しいほうから順に足していき、上限を超える発言に当たったら、それより古い発言はすべて除く
@@ -301,12 +340,12 @@ public class AiChatService {
     }
 
     /**
-     * AI への指示を作る。事前ヒアリング（Step1〜4）の回答があれば指示に含め、無ければ含めない。
-     * 仮の回答は作らない。
+     * AI への指示を作る。base（ふつうの相談か画像の頼み方かの指示文）に、事前ヒアリング（Step1〜4）の回答を
+     * 付ける。回答があれば指示に含め、無ければ含めない。仮の回答は作らない。
      */
-    private String buildInstructions(Long userId) {
+    private String buildInstructions(Long userId, String base) {
         String context = buildContext(userId);
-        return context.isEmpty() ? INSTRUCTIONS : INSTRUCTIONS + "\n" + context;
+        return context.isEmpty() ? base : base + "\n" + context;
     }
 
     /**

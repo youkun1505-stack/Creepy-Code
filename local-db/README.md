@@ -116,3 +116,52 @@ cd bridal-app
 > 注意：`db/03_insert_testdata.sql` のパスワードは、共有の Supabase にも同じものが入っています。
 > 一方、この Docker の中の接続のパスワード（`creepy_local_only`）は、手元専用で共有のものではありません。
 > 共有の Supabase のパスワードは、ここに書かないでください。
+
+---
+
+## 7. アプリ用のユーザー（`creepy_app`）で試す（任意）
+
+共有の Supabase では、アプリは表の読み書きだけに絞った `creepy_app` でつなぎます。
+同じ権限を、手元の Docker で試す手順です。
+
+> **大事な注意**
+> - この手順のパスワード（`creepy_app_local_only`）は **手元専用** です。共有の Supabase のパスワードではありません。
+> - `db/08_create_app_roles.sql` は **共有の Supabase には流さないでください。** 共有の Supabase に流すのは、リーダーが行う別の作業です。
+> - この節の作業は、手元の Docker の中だけで行います。
+
+### 7-1. ユーザーを作る（起動している状態で、1回。2回流しても大丈夫）
+
+PowerShell で、リポジトリのフォルダ（`CreepyCode`）の一番上から、次のように打ちます。
+`db/08_create_app_roles.sql` を、表の持ち主 `creepy_local` として流します。
+
+ファイルを一度コンテナの中に写してから流します。PowerShell 5.1 では、パイプでつなぐと日本語のコメントが `?` に化けたり、改行が抜けて一部の文が壊れたりするためです。
+
+```powershell
+docker cp db/08_create_app_roles.sql creepy-local-db-db-1:/tmp/08_create_app_roles.sql
+docker exec -i creepy-local-db-db-1 psql -U creepy_local -d creepy_local -v ON_ERROR_STOP=1 -f /tmp/08_create_app_roles.sql
+```
+
+- `ERROR` が出なければ成功です。エラーで止まったときは、表示された内容を確かめてから、もう一度流してください。
+- 2回流しても大丈夫です。
+
+### 7-2. 手元専用のパスワードを決める
+
+```powershell
+docker exec -i creepy-local-db-db-1 psql -U creepy_local -d creepy_local -c "ALTER ROLE creepy_app WITH PASSWORD 'creepy_app_local_only';"
+```
+
+### 7-3. `creepy_app` で起動する
+
+5 の手順と同じく、**1行ずつ** 打ちます。`DB_USERNAME` と `DB_PASSWORD` の2行が、5 とは違います。
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5433/creepy_local"
+$env:DB_USERNAME = "creepy_app"
+$env:DB_PASSWORD = "creepy_app_local_only"
+$env:APP_STORAGE_DIR = "$HOME\creepy-code-uploads-local"
+cd bridal-app
+.\mvnw.cmd spring-boot:run
+```
+
+- 起動できて、<http://localhost:8080/auth/login> からテスト用アカウントでログインできれば、`creepy_app` の権限で動いています。
+- 元の `creepy_local` に戻すには、PowerShell の画面を閉じて、5 の手順で開き直します。

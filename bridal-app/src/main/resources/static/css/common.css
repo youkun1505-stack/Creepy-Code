@@ -262,6 +262,38 @@ h3 {
     font-size: var(--font-size-small);
 }
 
+/* AI の返事の「文章をコピー」（画像の頼み方の返事だけに付く） */
+.deepdive-message__copy {
+    margin-top: 0.5rem;
+}
+
+.deepdive-message__copy-button {
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.deepdive-message__copy-button:hover {
+    background-color: var(--color-main-soft);
+}
+
+.deepdive-message__copy-button:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+.deepdive-message__copy-status {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
 .deepdive-chat__pending {
     margin: 0.5rem 0;
     color: var(--color-text-sub);
@@ -299,6 +331,65 @@ h3 {
     margin: 0;
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
+}
+
+/* 送信ボタンと画像の頼み方のボタンを、右側にまとめて並べる */
+.deepdive-chat__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+/* 画像の頼み方のボタンと、その説明（ボタンの下に小さく出す） */
+.deepdive-chat__image {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+}
+
+/* 画像の頼み方のボタン：送信（塗り）とは別の「枠」の見た目にする（塗りは送信だけ） */
+.deepdive-chat__image-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.deepdive-chat__image-button:hover:not(:disabled) {
+    background-color: var(--color-main-soft);
+}
+
+.deepdive-chat__image-button:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+.deepdive-chat__image-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    border-color: var(--color-border);
+    color: var(--color-text-sub);
+}
+
+.deepdive-chat__image-hint {
+    margin: 0;
+    max-width: 22rem;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+    text-align: right;
 }
 
 /* 送信ボタン：サイト共通のアクセントカラー（くすんだピンク系）、角丸カプセル型 */
@@ -667,6 +758,7 @@ h3 {
             "attach submit"
             "name clear"
             "hint count"
+            "image image"
             "skip skip"
             "finish finish";
         align-items: center;
@@ -719,6 +811,28 @@ h3 {
         justify-self: start;
         min-height: 44px;
         margin-bottom: 0.5rem;
+    }
+
+    /* 画像の頼み方（質問モードだけ）：入力欄の下の行に、横いっぱいで置く（説明の行は左そろえ） */
+    .deepdive-chat__image {
+        grid-area: image;
+        align-items: stretch;
+    }
+
+    .deepdive-chat__image-button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .deepdive-chat__image-hint {
+        text-align: left;
+        max-width: none;
+    }
+
+    /* 頼んだ文章の「文章をコピー」：押すところを 44px 以上にする */
+    .deepdive-message__copy-button {
+        min-height: 44px;
+        padding: 0.5rem 1rem;
     }
 
     /* 回が終わった欄：横いっぱいにして、反映と［もう一度深掘りする］を縦に並べる */

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.creepycode.admin.dto.AdminPriceForm;
+import com.creepycode.admin.dto.AdminPriceUsage;
 import com.creepycode.admin.service.AdminPriceService;
 
 import jakarta.validation.Valid;
@@ -28,6 +29,9 @@ public class AdminPriceController {
 
     private static final String VIEW = "admin/prices";
     private static final String FORM_VIEW = "admin/price-form";
+    private static final String USAGE_VIEW = "admin/price-usage";
+    private static final String MSG_USAGE_NOT_FOUND =
+            "その料金アイテムは見つからないか、削除されています。";
     private static final String URL_LIST = "/admin/prices";
     private static final String URL_NEW = "/admin/prices/new";
     private static final String TITLE_NEW = "料金アイテムの追加";
@@ -52,6 +56,21 @@ public class AdminPriceController {
     public String list(Model model) {
         model.addAttribute("prices", adminPriceService.listActivePrices());
         return VIEW;
+    }
+
+    /**
+     * 料金アイテムを使っているプランの一覧を表示する（P-24 の「使っているプラン」）。
+     * 無い・削除済みのときは 404 にせず、一覧に戻してその旨を出す。
+     */
+    @GetMapping("/admin/prices/{itemId}/plans")
+    public String showUsage(@PathVariable Long itemId, Model model, RedirectAttributes redirectAttributes) {
+        Optional<AdminPriceUsage> usage = adminPriceService.findUsage(itemId);
+        if (usage.isEmpty()) {
+            redirectAttributes.addFlashAttribute("flashMessage", MSG_USAGE_NOT_FOUND);
+            return "redirect:" + URL_LIST;
+        }
+        model.addAttribute("usage", usage.get());
+        return USAGE_VIEW;
     }
 
     /** 料金アイテムを追加する画面を表示する。 */

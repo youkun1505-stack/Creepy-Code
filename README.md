@@ -70,8 +70,11 @@ graph LR
 | 環境変数の名前 | 説明 | 設定する値（例） |
 | --- | --- | --- |
 | `DB_URL` | Supabase（PostgreSQL）の接続先 URL | `jdbc:postgresql://<ホスト名>:5432/postgres?sslmode=require` |
-| `DB_USERNAME` | データベースの接続ユーザー名 | `postgres.<プロジェクトID>` |
+| `DB_USERNAME` | データベースの接続ユーザー名 | `creepy_app.<プロジェクトID>` |
 | `DB_PASSWORD` | データベースの接続パスワード | （チームで共有されたパスワード） |
+
+`DB_USERNAME` には、切り替え後は `postgres` を使いません。`postgres` は表の作成・削除や、行の制限を飛ばす強い権限まで持っているためです。アプリ用の `creepy_app` は、表の読み書きだけに絞ってあります（`db/08_create_app_roles.sql`）。
+リーダーから切り替えの連絡があるまでは、`creepy_app` はまだ作られていません。その間は、今までの `postgres.<プロジェクトID>` を使ってください。
 
 ---
 

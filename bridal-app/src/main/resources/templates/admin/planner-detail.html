@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>プランナーの詳細（管理者）</title>
+    <!-- 画面固有の CSS。直接開くときは href の相対パス、Thymeleaf で表示するときは th:href の @{...} が使われる -->
+    <link rel="stylesheet" href="../../static/css/admin.css" th:href="@{/css/admin.css}">
+</head>
+<body>
+    <!-- 管理者用のプランナー詳細（F-2）。プランナー管理の一覧から開く。担当プランの一覧から、プラン詳細（F-1）へ移れる -->
+    <main layout:fragment="content" class="container admin-page">
+
+        <nav class="admin-members__breadcrumb" aria-label="現在位置">
+            <a th:href="@{/admin/dashboard}">管理者ダッシュボード</a>
+            <a th:href="@{/admin/planners}">プランナー管理</a>
+            <span aria-current="page">プランナーの詳細</span>
+        </nav>
+
+        <h1 class="admin-title">プランナーの詳細</h1>
+        <p class="admin-lead">担当しているプランを確かめられます。読むだけで、ここからは変更しません。</p>
+
+        <!-- 基本情報と状態ごとの件数 -->
+        <section class="admin-planner-detail__section" aria-labelledby="plannerSummaryTitle">
+            <h2 class="admin-planner-detail__heading" id="plannerSummaryTitle">基本情報</h2>
+            <dl class="admin-planner-detail__list">
+                <dt>プランナーの名前</dt>
+                <dd th:text="${detail.name()}">テスト プランナー</dd>
+                <div class="admin-planner-detail__count" th:each="status : ${detail.statusColumns()}">
+                    <dt th:text="${status.label}">担当プランナーが準備中</dt>
+                    <dd th:text="${detail.countOf(status)} + '件'">0件</dd>
+                </div>
+            </dl>
+        </section>
+
+        <!-- 担当プランの一覧（更新日時の新しい順）。0件のときは一覧を出さない -->
+        <section class="admin-planner-detail__section" aria-labelledby="plannerPlansTitle">
+            <h2 class="admin-planner-detail__heading" id="plannerPlansTitle">担当しているプラン</h2>
+            <p class="admin-planner-detail__empty" th:if="${#lists.isEmpty(detail.plans())}">担当しているプランはまだありません</p>
+
+            <div class="admin-planner-detail__scroll" th:unless="${#lists.isEmpty(detail.plans())}">
+                <table class="admin-planner-detail__table">
+                    <caption class="admin-planner-detail__caption">担当しているプランの一覧（更新日時の新しい順）</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">プラン番号</th>
+                            <th scope="col">お客様</th>
+                            <th scope="col">状態</th>
+                            <th scope="col">更新日時</th>
+                            <th scope="col">割り当て日時</th>
+                            <th scope="col">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${detail.plans()}">
+                            <td th:text="${row.planId()}">1</td>
+                            <td th:text="${row.customerName()}">テスト 顧客</td>
+                            <td th:text="${row.status() != null ? row.status().label : '—'}">プランナーが準備中</td>
+                            <td th:text="${row.updatedAt() != null ? #temporals.format(row.updatedAt(), 'yyyy/MM/dd HH:mm') : '—'}">2026/12/01 10:00</td>
+                            <td th:text="${row.assignedAt() != null ? #temporals.format(row.assignedAt(), 'yyyy/MM/dd HH:mm') : '—'}">2026/12/01 10:00</td>
+                            <td>
+                                <a class="admin-members__link" th:href="@{/admin/plans/{id}(id=${row.planId()})}">プラン詳細を見る</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <p class="admin-members__back"><a th:href="@{/admin/planners}">プランナー管理に戻る</a></p>
+
+    </main>
+</body>
+</html>

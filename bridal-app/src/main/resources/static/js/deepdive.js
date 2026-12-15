@@ -1,4 +1,4 @@
-// AIに相談する画面（P-10）：深掘りモードと質問モードの送信を、サーバーに送って返事を吹き出しに足す（画面は読み込み直さない）
+// AIに相談する画面（P-10）：深掘りモードと質問モードの送信・「画像の頼み方を作る」を、サーバーに送って返事を吹き出しに足す（画面は読み込み直さない）
 (function () {
     const form = document.getElementById('chatForm');
     if (!form) {
@@ -8,6 +8,8 @@
     const input = document.getElementById('chatInput');
     const countNow = document.getElementById('chatCountNow');
     const submitButton = document.getElementById('chatSubmit');
+    // 画像の頼み方のボタンは質問モードだけにある（深掘りモードでは無い）
+    const imageButton = document.getElementById('chatImagePrompt');
     const pending = document.getElementById('chatPending');
     const errorBox = document.getElementById('chatError');
     const errorMessage = document.getElementById('chatErrorMessage');
@@ -33,9 +35,14 @@
         answers: form.dataset.answersUrl,
         skip: form.dataset.skipUrl,
         start: form.dataset.startUrl,
+        imagePrompt: form.dataset.imagePromptUrl,
     };
+    // 画像の頼み方を頼んだときに、利用者側の発言として出す文（保存される文と同じ）
+    const IMAGE_PROMPT_TEXT = '（画像の頼み方を作ってください）';
     const GENERIC_ERROR = '通信がうまくいかなかったか、サーバーで問題が起きました。もう一度お試しください。';
     const GIVE_UP_ERROR = 'AI の返事を作れませんでした。お手数ですが、プランナーにプランの作成をご依頼ください。';
+    const COPY_DONE = 'コピーしました。この文章を画像を作れる AI に貼ってください。';
+    const COPY_ERROR = 'コピーできませんでした。文章を選んで、手動でコピーしてください。';
     // 添付の上限と種類（サーバーでも同じ確認をする。ここは送る前に案内を出すためのもの）
     const MAX_FILE_BYTES = 10 * 1024 * 1024;
     const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'application/pdf'];
@@ -45,11 +52,13 @@
 
     let busy = false;
     // やり直しのときに同じ送信をもう一度行うため、直前の送信の中身（関数）を覚えておく
+    // （画像の頼み方も同じ仕組みで、やり直しでは同じ頼み方をもう一度頼む）
     let retryAction = null;
 
     // 発言を1件、吹き出しとして一覧の下に足す。本文は textContent で入れる（HTML として解釈しない）
     // note を渡したときは、吹き出しの下に案内の文を添える（保存できなかった旨など）
-    function addBubble(role, text, note) {
+    // copyable が true のときは、吹き出しに「文章をコピー」を付ける（画像の頼み方の返事に使う）
+    function addBubble(role, text, note, copyable) {
         const item = document.createElement('li');
         item.className = 'deepdive-message ' + (role === 'USER' ? 'deepdive-message--user' : 'deepdive-message--ai');
         const bubble = document.createElement('div');
@@ -61,6 +70,9 @@
         body.className = 'deepdive-message__text';
         body.textContent = text;
         bubble.append(speaker, body);
+        if (copyable) {
+            bubble.append(buildCopyArea(text));
+        }
         if (note) {
             const noteElement = document.createElement('p');
             noteElement.className = 'deepdive-message__notice';
@@ -71,6 +83,45 @@
         item.append(bubble);
         log.append(item);
         return item;
+    }
+
+    // 「文章をコピー」のボタンと、コピーできたかを知らせる行
+    function buildCopyArea(text) {
+        const area = document.createElement('div');
+        area.className = 'deepdive-message__copy';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'deepdive-message__copy-button';
+        button.textContent = '文章をコピー';
+        const status = document.createElement('p');
+        status.className = 'deepdive-message__copy-status';
+        status.setAttribute('role', 'status');
+        button.addEventListener('click', function () {
+            copyText(text, status);
+        });
+        area.append(button, status);
+        return area;
+    }
+
+    // 文章をクリップボードへ入れる。使えない環境（http の画面など）や失敗のときは、案内を出す
+    function copyText(text, status) {
+        const fail = function () {
+            status.textContent = COPY_ERROR;
+        };
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+            fail();
+            return;
+        }
+        let copying;
+        try {
+            copying = navigator.clipboard.writeText(text);
+        } catch (error) {
+            fail();
+            return;
+        }
+        copying.then(function () {
+            status.textContent = COPY_DONE;
+        }, fail);
     }
 
     // スマホの幅（common.css の P-10 のスマホの指定と同じ境目）
@@ -112,7 +163,7 @@
         errorBox.classList.remove('d-none');
     }
 
-    // 送信のあいだは、送信・次の質問へ・もう一度深掘りするを押せないようにする
+    // 送信のあいだは、送信・次の質問へ・もう一度深掘りする・画像の頼み方を押せないようにする
     function setBusy(on) {
         submitButton.disabled = on;
         if (skipButton) {
@@ -120,6 +171,9 @@
         }
         if (restartButton) {
             restartButton.disabled = on;
+        }
+        if (imageButton) {
+            imageButton.disabled = on;
         }
     }
 
@@ -242,14 +296,15 @@
         }
     }
 
-    // 返事を吹き出しに足し、回が終わったかで画面を切り替える。userText があれば、先に利用者の吹き出しを足す
-    function applyReply(result, userText) {
+    // 返事を吹き出しに足し、回が終わったかで画面を切り替える。userText があれば、先に利用者の吹き出しを足す。
+    // copyable が true のときは、返事の吹き出しに「文章をコピー」を付ける（画像の頼み方）
+    function applyReply(result, userText, copyable) {
         if (userText) {
             addBubble('USER', userText);
         }
         // 保存できなかったときは、返事の吹き出しに案内を添える
         const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
-        const reply = addBubble('AI', result.reply, notice);
+        const reply = addBubble('AI', result.reply, notice, copyable === true);
         hideGuide();
         setFinished(result.done === true);
         scrollToLatest(reply);
@@ -277,6 +332,19 @@
             if (file && selectedFile() === file) {
                 clearFile();
             }
+        });
+    }
+
+    // 「画像の頼み方を作る」：AI に文章を作ってもらい、利用者の文（保存される文と同じ）と AI の返事（コピーできる）を会話に足す。
+    // 入力欄や添付には触らない（書きかけの相談は残す）。失敗・やり直しは、ほかの送信と同じ扱い
+    function requestImagePrompt() {
+        runTask(async function () {
+            const sent = await post(urls.imagePrompt, '', false);
+            if (!isSuccess(sent.response, sent.result)) {
+                showFailure(sent.response, sent.result);
+                return;
+            }
+            applyReply(sent.result, IMAGE_PROMPT_TEXT, true);
         });
     }
 
@@ -320,6 +388,12 @@
         }
         sendMessage(content, file);
     });
+
+    if (imageButton) {
+        imageButton.addEventListener('click', function () {
+            requestImagePrompt();
+        });
+    }
 
     retryButton.addEventListener('click', function () {
         if (retryAction) {

@@ -152,6 +152,19 @@ public class DeepDiveController {
     }
 
     /**
+     * それまでの相談と事前ヒアリングの答えをもとに、画像を作れる AI に頼むための文章を作り、返事として JSON で返す。
+     * 形・失敗の回数の数え方・保存できなかったときの扱いは /messages（JSON の送信）と同じ。
+     * 利用者の発言として「（画像の頼み方を作ってください）」が会話に残る。
+     */
+    @PostMapping("/image-prompts")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> createImagePrompt(@AuthenticationPrincipal LoginUser loginUser,
+            HttpSession session) {
+        Long userId = loginUser.getUserId();
+        return reply(userId, session, () -> aiChatService.createImagePrompt(userId), false);
+    }
+
+    /**
      * 利用者の発言と、添付ファイル1件（任意）を、multipart/form-data で受けて、AI の返事を JSON で返す（質問モード）。
      * 形式は JSON の送信と同じ。添付は PNG・JPEG・PDF のみ、1件まで、10MB まで。
      * 添付の誤り（2件以上・空・種類違い・10MB 超え）は、AI を呼ばず 400 と理由を返す。
