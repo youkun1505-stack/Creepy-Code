@@ -34,8 +34,8 @@
                         </div>
                     </dl>
                     <div class="plan-dashboard__actions">
-                        <a th:href="@{/planner/plans/{id}(id=${row.planId()})}">プラン詳細を見る</a>
-                        <a th:href="@{/planner/plans/{id}/chat(id=${row.planId()})}">チャットを開く</a>
+                        <a class="btn plan-button plan-button--secondary" th:href="@{/planner/plans/{id}(id=${row.planId()})}">プラン詳細を見る</a>
+                        <a class="btn plan-button plan-button--secondary" th:href="@{/planner/plans/{id}/chat(id=${row.planId()})}">チャットを開く</a>
                     </div>
                 </li>
             </ul>
