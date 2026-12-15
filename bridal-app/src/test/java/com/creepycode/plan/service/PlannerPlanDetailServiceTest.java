@@ -69,6 +69,9 @@ class PlannerPlanDetailServiceTest {
     @Mock
     private AiChatService aiChatService;
 
+    @Mock
+    private ConversationLogService conversationLogService;
+
     // 実物の JSON の読み書きを使う（保存する JSON の形を、マイプランと同じ読み方で確かめるため）
     @Spy
     private PlanDraftJson draftJson = new PlanDraftJson(new ObjectMapper());
@@ -114,6 +117,19 @@ class PlannerPlanDetailServiceTest {
     }
 
     @Test
+    void 担当のプランは会話履歴mdの本文を返す() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(conversationLogService.readContent(PLAN_ID)).thenReturn("# 会話履歴（プラン 10）");
+
+        PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
+
+        assertThat(detail.conversationLog()).isEqualTo("# 会話履歴（プラン 10）");
+        verify(conversationLogService).readContent(PLAN_ID);
+    }
+
+    @Test
     void お客様が見つからないときは_名前を_不明_にする() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
@@ -139,6 +155,7 @@ class PlannerPlanDetailServiceTest {
                 .isInstanceOf(PlanNotFoundException.class);
         verify(myPlanService, never()).buildView(any());
         verify(userRepository, never()).findById(any());
+        verify(conversationLogService, never()).readContent(any());
     }
 
     @Test
