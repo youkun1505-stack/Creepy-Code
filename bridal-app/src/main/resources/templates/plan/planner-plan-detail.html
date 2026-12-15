@@ -32,6 +32,8 @@
         <p class="plan-detail__nav">
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
+            <a class="btn plan-button plan-button--secondary"
+               th:href="@{/planner/plans/{id}/ai(id=${detail.planId()})}">AIと相談する</a>
         </p>
 
         <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
