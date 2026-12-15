@@ -52,6 +52,7 @@ import com.creepycode.plan.service.PlannerPlanDetailService;
 
 /**
  * プランナー用のプラン詳細（P-16）の Controller のテスト。DB は使わず、Service は偽物にする。
+ * 見る画面（/planner/plans/{id}）と、編集画面（/planner/plans/{id}/edit）を両方確かめる。
  */
 @WebMvcTest(PlannerPlanDetailController.class)
 @Import(SecurityConfig.class)
@@ -59,6 +60,9 @@ class PlannerPlanDetailControllerTest {
 
     private static final String PATH = "/planner/plans/10";
     private static final String OTHER_PATH = "/planner/plans/99";
+    private static final String EDIT_PATH = "/planner/plans/10/edit";
+    private static final String OTHER_EDIT_PATH = "/planner/plans/99/edit";
+    private static final String NOT_EDITABLE_MESSAGE = "担当プランナーが準備中のプランだけ編集できます";
     private static final LoginUser PLANNER =
             new LoginUser(2L, "planner@example.com", null, "テスト プランナー", UserRole.PLANNER);
     private static final LoginUser CUSTOMER =
@@ -89,6 +93,9 @@ class PlannerPlanDetailControllerTest {
         when(plannerPlanDetailService.findDetail(2L, 10L))
                 .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, draft,
                         List.of(new HearingAnswerItemView("理想のカップル像", "ナチュラル（やさしい雰囲気）"))));
+        // 既定は準備中（編集できる）。準備中以外のテストは、この上から書き換える
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, true, "{}", "{}", "詳細"));
     }
 
     @Test
@@ -164,6 +171,34 @@ class PlannerPlanDetailControllerTest {
             assertTrue(classes.containsAll(List.of("btn", "plan-button", "plan-button--secondary")),
                     "「" + 文言 + "」が枠のボタンではない: " + attribute);
         }
+    }
+
+    @Test
+    void 見る画面は_ボタンの下に大枠を出し_大枠の見出しをかんたん質問と会話より前に置く() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int draft = html.indexOf("id=\"planDraftTitle\"");
+        assertTrue(draft >= 0, "大枠の見出しが出ていない");
+        assertTrue(html.indexOf("href=\"/planner/plans/10/chat\"") < draft, "ボタンが大枠より後ろにある");
+        assertTrue(draft < html.indexOf("id=\"planAnswersTitle\""), "大枠がかんたん質問の答えより後ろにある");
+        assertTrue(draft < html.indexOf("id=\"planHistoryTitle\""), "大枠が会話の見出しより後ろにある");
+    }
+
+    @Test
+    void 読めないプランのお知らせは_かんたん質問の答えより前に出す() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L))
+                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, unreadableView(),
+                        List.of()));
+
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int notice = html.indexOf("プランを表示できませんでした");
+        assertTrue(notice >= 0, "お知らせが出ていない");
+        assertTrue(notice < html.indexOf("id=\"planAnswersTitle\""), "お知らせがかんたん質問の答えより後ろにある");
     }
 
     @Test
@@ -310,25 +345,28 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
-    void 準備中のプランは_編集の入力欄と保存ボタンを出す() throws Exception {
-        when(plannerPlanDetailService.findEdit(2L, 10L))
-                .thenReturn(new PlanEditView(10L, true, "{}", "{}", "詳細プランの文字"));
-
-        mockMvc.perform(get(PATH).with(user(PLANNER)))
+    void 見る画面は_準備中のプランだけ_プランを編集するボタンを枠で出す() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"aiDraft\"")))
-                .andExpect(content().string(containsString("name=\"valueSummary\"")))
-                .andExpect(content().string(containsString("name=\"plannerPlan\"")))
-                .andExpect(content().string(containsString("詳細プランの文字")))
-                .andExpect(content().string(containsString("保存する")))
-                .andExpect(content().string(containsString("action=\"/planner/plans/10\"")));
+                .andExpect(content().string(containsString("href=\"/planner/plans/10/edit\"")))
+                .andReturn().getResponse().getContentAsString();
+
+        枠のボタンの文言を確かめる(html, "プランを編集する", 1);
     }
 
     @Test
-    void 準備中以外のプランは_入力欄も保存ボタンも出さない() throws Exception {
+    void 準備中以外のプランは_見る画面に_プランを編集するボタンを出さない() throws Exception {
         when(plannerPlanDetailService.findEdit(2L, 10L))
                 .thenReturn(new PlanEditView(10L, false, "{}", "{}", "詳細"));
 
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("プランを編集する"))))
+                .andExpect(content().string(not(containsString("/planner/plans/10/edit"))));
+    }
+
+    @Test
+    void 見る画面には_入力欄も保存ボタンも出さない() throws Exception {
         mockMvc.perform(get(PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("name=\"aiDraft\""))))
@@ -336,8 +374,88 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
-    void 担当プランナーの保存は_3項目を渡して_同じ画面に戻り_保存しましたを出す() throws Exception {
-        mockMvc.perform(post(PATH).with(csrf()).with(user(PLANNER))
+    void 編集画面は_ログインと役割を守り_お客様と管理者は403になる() throws Exception {
+        mockMvc.perform(get(EDIT_PATH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        mockMvc.perform(get(EDIT_PATH).with(user(CUSTOMER))).andExpect(status().isForbidden());
+        mockMvc.perform(get(EDIT_PATH).with(user(ADMIN))).andExpect(status().isForbidden());
+        verify(plannerPlanDetailService, never()).findEdit(any(), any());
+    }
+
+    @Test
+    void 編集画面は_準備中のプランの入力欄と保存ボタンを出す() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, true, "{}", "{}", "詳細プランの文字"));
+
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("plan/planner-plan-edit"))
+                .andExpect(model().attributeExists("detail", "edit"))
+                .andExpect(content().string(containsString("<h1 class=\"plan-title\">プランを編集する</h1>")))
+                .andExpect(content().string(containsString("山田 花子")))
+                .andExpect(content().string(containsString("AI提案確認中")))
+                .andExpect(content().string(containsString("name=\"aiDraft\"")))
+                .andExpect(content().string(containsString("name=\"valueSummary\"")))
+                .andExpect(content().string(containsString("name=\"plannerPlan\"")))
+                .andExpect(content().string(containsString("詳細プランの文字")))
+                .andExpect(content().string(containsString("保存する")))
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/edit\"")));
+    }
+
+    @Test
+    void 編集画面の保存フォームには_CSRFの印を入れる() throws Exception {
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+    }
+
+    @Test
+    void 編集画面の保存は_塗りが1つ_プラン詳細に戻るは枠のボタンで出す() throws Exception {
+        String html = mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals(1, html.split("plan-button--primary", -1).length - 1, "塗りのボタンの数");
+        枠のボタンの文言を確かめる(html, "プラン詳細に戻る", 1);
+    }
+
+    @Test
+    void 編集画面に_保存できなかった理由と入力した文字を出す() throws Exception {
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER))
+                        .flashAttr("errorMessage", "理由の文です")
+                        .flashAttr("edit", new PlanEditView(10L, true, "入力した大枠", "入力した要点", "入力した詳細")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("理由の文です")))
+                .andExpect(content().string(containsString("入力した大枠")))
+                .andExpect(content().string(containsString("入力した要点")))
+                .andExpect(content().string(containsString("入力した詳細")));
+    }
+
+    @Test
+    void 準備中以外のプランは_編集画面を開かず_見る画面に理由を出して戻す() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "{}", "{}", "詳細"));
+
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", NOT_EDITABLE_MESSAGE));
+        verify(plannerPlanDetailService, never()).findDetail(any(), any());
+    }
+
+    @Test
+    void 担当外や存在しないプランは_編集画面も404になる() throws Exception {
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).findEdit(2L, 99L);
+
+        mockMvc.perform(get(OTHER_EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString("山田 花子"))));
+    }
+
+    @Test
+    void 担当プランナーの保存は_3項目を渡して_見る画面に戻り_保存しましたを出す() throws Exception {
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(PLANNER))
                         .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH))
@@ -346,46 +464,66 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
-    void 保存できなかったときは_理由と入力を画面に戻す() throws Exception {
+    void 保存できなかったときは_理由と入力を_編集画面に戻す() throws Exception {
         PlanEditInput input = new PlanEditInput("新しい大枠", "新しい要点", "新しい詳細");
-        doThrow(new PlanEditException("担当プランナーが準備中のプランだけ編集できます"))
+        doThrow(new PlanEditException("プランの大枠を入力してください"))
                 .when(plannerPlanDetailService).save(2L, 10L, input);
         when(plannerPlanDetailService.findEdit(2L, 10L))
-                .thenReturn(new PlanEditView(10L, false, "古い大枠", "古い要点", "古い詳細"));
+                .thenReturn(new PlanEditView(10L, true, "古い大枠", "古い要点", "古い詳細"));
 
-        mockMvc.perform(post(PATH).with(csrf()).with(user(PLANNER))
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(PLANNER))
                         .param("aiDraft", "新しい大枠").param("valueSummary", "新しい要点").param("plannerPlan", "新しい詳細"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(PATH))
-                .andExpect(flash().attribute("errorMessage", "担当プランナーが準備中のプランだけ編集できます"))
+                .andExpect(redirectedUrl(EDIT_PATH))
+                .andExpect(flash().attribute("errorMessage", "プランの大枠を入力してください"))
                 .andExpect(flash().attribute("edit",
-                        new PlanEditView(10L, false, "新しい大枠", "新しい要点", "新しい詳細")));
+                        new PlanEditView(10L, true, "新しい大枠", "新しい要点", "新しい詳細")));
     }
 
     @Test
-    void 担当外や存在しないプランへの保存は_404になる() throws Exception {
-        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService)
-                .save(eq(2L), eq(99L), any(PlanEditInput.class));
+    void 準備中以外のプランへの保存は_何も保存せず_見る画面に理由を出して戻す() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "古い大枠", "古い要点", "古い詳細"));
 
-        mockMvc.perform(post(OTHER_PATH).with(csrf()).with(user(PLANNER))
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(PLANNER))
+                        .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", NOT_EDITABLE_MESSAGE));
+        verify(plannerPlanDetailService, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void 担当外や存在しないプランへの保存は_404になり_保存しない() throws Exception {
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).findEdit(2L, 99L);
+
+        mockMvc.perform(post(OTHER_EDIT_PATH).with(csrf()).with(user(PLANNER))
                         .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
                 .andExpect(status().isNotFound());
+        verify(plannerPlanDetailService, never()).save(eq(2L), eq(99L), any(PlanEditInput.class));
     }
 
     @Test
     void お客様と管理者の保存は_403になり_保存しない() throws Exception {
-        mockMvc.perform(post(PATH).with(csrf()).with(user(CUSTOMER)).param("aiDraft", "大枠"))
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(CUSTOMER)).param("aiDraft", "大枠"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post(PATH).with(csrf()).with(user(ADMIN)).param("aiDraft", "大枠"))
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(ADMIN)).param("aiDraft", "大枠"))
                 .andExpect(status().isForbidden());
         verify(plannerPlanDetailService, never()).save(any(), any(), any());
     }
 
     @Test
     void ログインしていない保存は_ログイン画面へ送り_保存しない() throws Exception {
-        mockMvc.perform(post(PATH).with(csrf()).param("aiDraft", "大枠"))
+        mockMvc.perform(post(EDIT_PATH).with(csrf()).param("aiDraft", "大枠"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/auth/login"));
+        verify(plannerPlanDetailService, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void CSRFの印の無い保存は_受け付けず_保存しない() throws Exception {
+        mockMvc.perform(post(EDIT_PATH).with(user(PLANNER)).param("aiDraft", "大枠"))
+                .andExpect(status().isForbidden());
         verify(plannerPlanDetailService, never()).save(any(), any(), any());
     }
 

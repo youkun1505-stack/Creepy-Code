@@ -11,19 +11,25 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.plan.dto.PlanEditInput;
+import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.service.PlanEditException;
 import com.creepycode.plan.service.PlannerPlanDetailService;
 
 /**
- * プランナー用のプラン詳細（P-16）。担当プランの大枠と価値観の要点を読み、準備中なら3項目を編集して保存する。
+ * プランナー用のプラン詳細（P-16）。担当プランの大枠と価値観の要点を見る画面（詳細）と、
+ * 準備中のプランを編集する画面（編集）を分けて扱う。
  * /planner/** はプランナーだけが見られる（SecurityConfig で守っている）ので、ここでは役割を確かめない。
  * 担当外・存在しないプランは PlannerPlanDetailService が PlanNotFoundException を投げ、404 で返る。
- * 保存に失敗したとき（準備中以外・入力の誤り）は、理由と入力した文字を付けて同じ画面に戻す。
+ * 編集画面で準備中以外のプランを開く・保存するときは、何もせず見る画面に理由を出して戻す。
+ * 保存に失敗したとき（入力の誤り）は、理由と入力した文字を付けて編集画面に戻す。
  */
 @Controller
 public class PlannerPlanDetailController {
 
     private static final String VIEW = "plan/planner-plan-detail";
+    private static final String EDIT_VIEW = "plan/planner-plan-edit";
+    /** Service の準備中以外の文言と同じ。編集画面の入口でも、見る画面に出すために持つ。 */
+    private static final String NOT_EDITABLE_MESSAGE = "担当プランナーが準備中のプランだけ編集できます";
 
     private final PlannerPlanDetailService plannerPlanDetailService;
 
@@ -32,38 +38,65 @@ public class PlannerPlanDetailController {
     }
 
     /**
-     * 担当プランの詳細を表示する。編集欄は、保存に失敗して戻ったとき（flash の edit）はその入力を、
-     * そうでなければ保存されている文字を出す。
+     * 担当プランの詳細（見る画面）を表示する。編集ボタンは、準備中のプランだけ出す（editable）。
      */
     @GetMapping("/planner/plans/{planId}")
     public String show(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId,
             Model model) {
         model.addAttribute("detail", plannerPlanDetailService.findDetail(loginUser.getUserId(), planId));
-        if (!model.containsAttribute("edit")) {
-            model.addAttribute("edit", plannerPlanDetailService.findEdit(loginUser.getUserId(), planId));
-        }
+        model.addAttribute("editable",
+                plannerPlanDetailService.findEdit(loginUser.getUserId(), planId).editable());
         return VIEW;
     }
 
     /**
-     * 3項目を保存して、同じ画面に戻す。成功なら「保存しました」、失敗なら理由を errorMessage に入れ、入力を edit に残す。
+     * 編集画面を表示する。準備中以外のプランは、見る画面に理由を出して戻す。
+     * 保存に失敗して戻ったとき（flash の edit）はその入力を、そうでなければ保存されている文字を出す。
+     */
+    @GetMapping("/planner/plans/{planId}/edit")
+    public String edit(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId,
+            Model model, RedirectAttributes redirectAttributes) {
+        PlanEditView current = plannerPlanDetailService.findEdit(loginUser.getUserId(), planId);
+        if (!current.editable()) {
+            redirectAttributes.addFlashAttribute("errorMessage", NOT_EDITABLE_MESSAGE);
+            return redirectToDetail(planId);
+        }
+        model.addAttribute("detail", plannerPlanDetailService.findDetail(loginUser.getUserId(), planId));
+        if (!model.containsAttribute("edit")) {
+            model.addAttribute("edit", current);
+        }
+        return EDIT_VIEW;
+    }
+
+    /**
+     * 3項目を保存する。成功なら見る画面に戻して「保存しました」、入力の誤りなら理由と入力を付けて編集画面に戻す。
+     * 準備中以外のプランは、何も保存せず見る画面に理由を出して戻す。
      * 担当外・存在しないプランは PlanNotFoundException（404）になり、何も保存しない。
      */
-    @PostMapping("/planner/plans/{planId}")
+    @PostMapping("/planner/plans/{planId}/edit")
     public String save(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId,
             @RequestParam(name = "aiDraft", required = false) String aiDraft,
             @RequestParam(name = "valueSummary", required = false) String valueSummary,
             @RequestParam(name = "plannerPlan", required = false) String plannerPlan,
             RedirectAttributes redirectAttributes) {
+        if (!plannerPlanDetailService.findEdit(loginUser.getUserId(), planId).editable()) {
+            redirectAttributes.addFlashAttribute("errorMessage", NOT_EDITABLE_MESSAGE);
+            return redirectToDetail(planId);
+        }
         PlanEditInput input = new PlanEditInput(aiDraft, valueSummary, plannerPlan);
         try {
             plannerPlanDetailService.save(loginUser.getUserId(), planId, input);
             redirectAttributes.addFlashAttribute("saved", true);
+            return redirectToDetail(planId);
         } catch (PlanEditException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
             redirectAttributes.addFlashAttribute("edit",
                     plannerPlanDetailService.findEdit(loginUser.getUserId(), planId).withInput(input));
+            return "redirect:/planner/plans/" + planId + "/edit";
         }
+    }
+
+    private static String redirectToDetail(Long planId) {
         return "redirect:/planner/plans/" + planId;
     }
 }

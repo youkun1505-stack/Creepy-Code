@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>プランを編集する</title>
+    <link rel="stylesheet" th:href="@{/css/plan.css}">
+</head>
+<body>
+    <!-- プランナー用のプラン編集（P-16 の編集画面）：準備中のプランだけ開ける。入力欄は JSON の文字のまま -->
+    <main layout:fragment="content" class="container plan-page plan-detail">
+
+        <div class="plan-myplan__head">
+            <h1 class="plan-title">プランを編集する</h1>
+            <p class="plan-status">
+                <span class="plan-status__label">いまの状態</span>
+                <span class="plan-status__value" th:text="${detail.statusLabel()}">お客様がAI提案を確認中</span>
+            </p>
+        </div>
+        <p class="plan-lead">
+            お客様：<span class="plan-detail__name" th:text="${detail.customerName()}">テスト 顧客</span><br>
+            更新日時：<span th:text="${#temporals.format(detail.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</span>
+        </p>
+
+        <!-- 保存できなかった理由（入力の誤り）。入力した文字は下の欄に残してある -->
+        <p class="plan-notice plan-notice--error" th:if="${errorMessage != null}" role="alert">
+            <span class="plan-notice__text" th:text="${errorMessage}">保存できませんでした</span>
+        </p>
+
+        <!-- 編集欄。入力欄は JSON の文字のまま。項目ごとのフォームにするかは未決（#208） -->
+        <section class="plan-edit" aria-label="プランの編集">
+            <form class="plan-edit__form" method="post" th:action="@{/planner/plans/{id}/edit(id=${detail.planId()})}">
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                <label class="plan-edit__label" for="aiDraft">プランの大枠（JSON のまま編集します）</label>
+                <textarea class="plan-edit__input" id="aiDraft" name="aiDraft" rows="16"
+                          th:text="${edit.aiDraft()}"></textarea>
+
+                <label class="plan-edit__label" for="valueSummary">お客様の価値観の要点（JSON のまま編集します）</label>
+                <textarea class="plan-edit__input" id="valueSummary" name="valueSummary" rows="10"
+                          th:text="${edit.valueSummary()}"></textarea>
+
+                <label class="plan-edit__label" for="plannerPlan">詳細プラン</label>
+                <textarea class="plan-edit__input" id="plannerPlan" name="plannerPlan" rows="10"
+                          th:text="${edit.plannerPlan()}"></textarea>
+
+                <p class="plan-edit__actions">
+                    <button type="submit" class="btn plan-button plan-button--primary">保存する</button>
+                </p>
+            </form>
+        </section>
+
+        <p class="plan-back"><a class="btn plan-button plan-button--secondary"
+                                th:href="@{/planner/plans/{id}(id=${detail.planId()})}">プラン詳細に戻る</a></p>
+    </main>
+</body>
+</html>
