@@ -338,22 +338,26 @@ class MyPlanControllerTest {
     private static final String EVALUATE_LINK = "<a href=\"/evaluation/planner\">満足度を評価する</a>";
 
     @Test
-    void 合意済みならプランナーの満足度評価へのリンクを出す() throws Exception {
+    void 合意済みでも_満足度評価へのリンクを出さない() throws Exception {
         plan.setStatus(PlanStatus.AGREED);
 
         mockMvc.perform(get(PATH).with(user(CUSTOMER)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(EVALUATE_LINK)));
+                .andExpect(content().string(not(containsString(EVALUATE_LINK))))
+                .andExpect(content().string(not(containsString("満足度を評価する"))))
+                .andExpect(content().string(not(containsString("/evaluation/planner"))));
     }
 
     @Test
-    void 合意済みの印だけ付いていても_満足度評価へのリンクを出す() throws Exception {
+    void 合意済みの印だけ付いていても_満足度評価へのリンクを出さない() throws Exception {
         plan.setStatus(PlanStatus.PLANNER_PREPARING);
         plan.setAgreedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
 
         mockMvc.perform(get(PATH).with(user(CUSTOMER)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(EVALUATE_LINK)));
+                .andExpect(content().string(not(containsString(EVALUATE_LINK))))
+                .andExpect(content().string(not(containsString("満足度を評価する"))))
+                .andExpect(content().string(not(containsString("/evaluation/planner"))));
     }
 
     @Test
