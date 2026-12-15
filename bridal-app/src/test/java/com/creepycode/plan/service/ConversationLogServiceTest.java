@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.ConversationLog;
 import com.creepycode.plan.repository.ConversationLogRepository;
 
@@ -197,6 +198,139 @@ class ConversationLogServiceTest {
         assertThat(markdown).contains("（この PC にファイルが無かったため")
                 .contains("古い発言")
                 .contains("古い返事");
+    }
+
+    @Test
+    void 深掘りと相談を別の節に分けて書く() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                modeMessage(AiChatMessage.ROLE_AI, "深掘りの質問1", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 0)),
+                modeMessage(AiChatMessage.ROLE_USER, "深掘りの答え1", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 1)),
+                modeMessage(AiChatMessage.ROLE_USER, "相談の質問", AiChatMessage.MODE_QUESTION,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 2)),
+                modeMessage(AiChatMessage.ROLE_AI, "相談の返事", AiChatMessage.MODE_QUESTION,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 3)),
+                modeMessage(AiChatMessage.ROLE_USER, "深掘りの答え2", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 4))));
+
+        serviceRecord(repository, chatRepository);
+
+        String markdown = Files.readString(
+                tempDir.resolve("conversation-logs/user-1/plan-5.md"), StandardCharsets.UTF_8);
+        int deepDive = markdown.indexOf(PlanMaterialService.DEEPDIVE_HEADING);
+        int question = markdown.indexOf(PlanMaterialService.QUESTION_HEADING);
+        assertThat(deepDive).isGreaterThanOrEqualTo(0);
+        assertThat(question).isGreaterThan(deepDive);
+        // 深掘りの発言（答え2 を含む）はすべて相談の見出しより前、相談の発言はすべて後
+        assertThat(markdown.indexOf("深掘りの質問1")).isBetween(deepDive, question);
+        assertThat(markdown.indexOf("深掘りの答え1")).isBetween(deepDive, question);
+        assertThat(markdown.indexOf("深掘りの答え2")).isBetween(deepDive, question);
+        assertThat(markdown.indexOf("相談の質問")).isGreaterThan(question);
+        assertThat(markdown.indexOf("相談の返事")).isGreaterThan(question);
+        assertThat(markdown).contains("2026-10-01 09:01 お客様：\n```\n深掘りの答え1\n```");
+    }
+
+    @Test
+    void modeが無い古い行は相談として書き_深掘りが無いときは深掘りの見出しを書かない() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
+        AiChatMessage old = message(AiChatMessage.ROLE_USER, "古い行の質問",
+                java.time.LocalDateTime.of(2026, 10, 1, 9, 0));
+        old.setMode(null);
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(old));
+
+        serviceRecord(repository, chatRepository);
+
+        String markdown = Files.readString(
+                tempDir.resolve("conversation-logs/user-1/plan-5.md"), StandardCharsets.UTF_8);
+        assertThat(markdown).doesNotContain(PlanMaterialService.DEEPDIVE_HEADING)
+                .contains(PlanMaterialService.QUESTION_HEADING)
+                .contains("2026-10-01 09:00 お客様：\n```\n古い行の質問\n```");
+    }
+
+    @Test
+    void 相談が無いときは相談の見出しを書かない() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                modeMessage(AiChatMessage.ROLE_AI, "深掘りの質問", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 0))));
+
+        serviceRecord(repository, chatRepository);
+
+        String markdown = Files.readString(
+                tempDir.resolve("conversation-logs/user-1/plan-5.md"), StandardCharsets.UTF_8);
+        assertThat(markdown).contains(PlanMaterialService.DEEPDIVE_HEADING)
+                .doesNotContain(PlanMaterialService.QUESTION_HEADING);
+    }
+
+    @Test
+    void 飛ばした質問は飛ばしたと書き_決まった文の原文は書かない() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                modeMessage(AiChatMessage.ROLE_USER, AiChatService.SKIP_TEXT, AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 0))));
+
+        serviceRecord(repository, chatRepository);
+
+        String markdown = Files.readString(
+                tempDir.resolve("conversation-logs/user-1/plan-5.md"), StandardCharsets.UTF_8);
+        assertThat(markdown).contains("2026-10-01 09:00 お客様：\n```\n" + PlanMaterialService.SKIPPED_TEXT + "\n```")
+                .doesNotContain(AiChatService.SKIP_TEXT);
+    }
+
+    @Test
+    void 作り直しの追記も深掘りと相談を分けて書き_前回より前の発言は書かない() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        ConversationLog existing = new ConversationLog();
+        existing.setUserId(USER_ID);
+        existing.setPlanId(PLAN_ID);
+        existing.setFileUrl("conversation-logs/user-1/plan-5.md");
+        existing.setFileName("plan-5.md");
+        existing.setUpdatedAt(java.time.LocalDateTime.of(2026, 10, 1, 9, 0));
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.of(existing));
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                modeMessage(AiChatMessage.ROLE_USER, "前回より前の深掘り", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 8, 59)),
+                modeMessage(AiChatMessage.ROLE_AI, "新しい深掘りの質問", AiChatMessage.MODE_DEEPDIVE,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 1)),
+                modeMessage(AiChatMessage.ROLE_USER, "新しい相談の質問", AiChatMessage.MODE_QUESTION,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 2))));
+
+        Path file = tempDir.resolve("conversation-logs/user-1/plan-5.md");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "# 会話履歴（プラン 5）\n\n最初の記録", StandardCharsets.UTF_8);
+
+        newService(repository, chatRepository).record(USER_ID, PLAN_ID,
+                new PlanMaterial("確定情報", "新しい会話"), draft(), values());
+
+        String markdown = Files.readString(file, StandardCharsets.UTF_8);
+        int rebuilt = markdown.indexOf("# 作り直し（");
+        assertThat(rebuilt).isGreaterThanOrEqualTo(0);
+        String block = markdown.substring(rebuilt);
+        int deepDive = block.indexOf(PlanMaterialService.DEEPDIVE_HEADING);
+        int question = block.indexOf(PlanMaterialService.QUESTION_HEADING);
+        assertThat(deepDive).isGreaterThanOrEqualTo(0);
+        assertThat(question).isGreaterThan(deepDive);
+        assertThat(block.indexOf("新しい深掘りの質問")).isBetween(deepDive, question);
+        assertThat(block.indexOf("新しい相談の質問")).isGreaterThan(question);
+        assertThat(markdown).doesNotContain("前回より前の深掘り");
+    }
+
+    private AiChatMessage modeMessage(String role, String content, String mode,
+            java.time.LocalDateTime createdAt) {
+        AiChatMessage message = message(role, content, createdAt);
+        message.setMode(mode);
+        return message;
     }
 
     private PlanDraft draft() {

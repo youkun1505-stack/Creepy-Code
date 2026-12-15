@@ -175,8 +175,8 @@ public class PlanMaterialService {
         return AiChatMessage.MODE_DEEPDIVE.equals(message.getMode());
     }
 
-    /** 発言の本文。飛ばした質問は、飛ばしたとわかる文にする。 */
-    private static String dialogText(AiChatMessage message) {
+    /** 発言の本文。飛ばした質問は、飛ばしたとわかる文にする（会話履歴 md と共通）。 */
+    static String dialogText(AiChatMessage message) {
         if (message.getContent() == null) {
             return "";
         }
