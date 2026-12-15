@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.creepycode.evaluation.entity.PlannerEvaluation;
 
@@ -19,4 +20,8 @@ public interface PlannerEvaluationRepository extends JpaRepository<PlannerEvalua
     @Query("select e from PlannerEvaluation e where e.evalSeq = "
             + "(select max(e2.evalSeq) from PlannerEvaluation e2 where e2.planId = e.planId)")
     List<PlannerEvaluation> findLatestPerPlan();
+
+    /** そのプランの評価の枝番のいちばん大きい値を返す（評価が1件も無いときは NULL）。新しい枝番を決めるために使う。 */
+    @Query("select max(e.evalSeq) from PlannerEvaluation e where e.planId = :planId")
+    Integer findMaxEvalSeqByPlanId(@Param("planId") Long planId);
 }
