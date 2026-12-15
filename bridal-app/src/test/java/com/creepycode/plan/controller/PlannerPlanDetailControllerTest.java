@@ -240,6 +240,19 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(content().string(not(containsString("<script>alert"))));
     }
 
+    @Test
+    void 会話履歴mdは文字としてエスケープし改行を残して出す() throws Exception {
+        String markdown = "# 履歴\n<script>alert('x')</script>\n2行目";
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(new PlannerPlanDetail(10L, "山田 花子",
+                "AI提案確認中", UPDATED_AT, unreadableView(), List.of(), List.of(), markdown));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<pre class=\"plan-conversation-log__content\"># 履歴\n&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;\n2行目</pre>")))
+                .andExpect(content().string(not(containsString("<script>alert"))));
+    }
+
     /** 回答の欄のテスト用。大枠は出さない（読めない形）にして、欄だけを見る。 */
     private MyPlanView unreadableView() {
         return new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(), false, UPDATED_AT);

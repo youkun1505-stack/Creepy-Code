@@ -13,6 +13,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.plan.entity.ConversationLog;
@@ -27,19 +28,20 @@ public class ConversationLogService {
             + "これより前の作成・作り直しの記録は、最初にファイルを作った PC にあります）";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final DateTimeFormatter DIALOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     public static final String NOT_RECORDED = "まだ会話履歴はありません";
     public static final String NOT_ON_THIS_PC =
             "この PC には会話履歴のファイルがありません（プランを作った PC にあります）";
 
     private final ConversationLogRepository logRepository;
     private final AiChatMessageRepository chatRepository;
+    private final FileStorageService fileStorageService;
     private final Path storageDir;
 
     public ConversationLogService(ConversationLogRepository logRepository, AiChatMessageRepository chatRepository,
-            @Value("${app.storage.dir}") String storageDir) {
+            FileStorageService fileStorageService, @Value("${app.storage.dir}") String storageDir) {
         this.logRepository = logRepository;
         this.chatRepository = chatRepository;
+        this.fileStorageService = fileStorageService;
         this.storageDir = Path.of(storageDir);
     }
 
@@ -98,21 +100,12 @@ public class ConversationLogService {
             return NOT_RECORDED;
         }
 
-        Path base = storageDir.toAbsolutePath().normalize();
-        Path file = base.resolve(log.getFileUrl()).normalize();
-        if (!file.startsWith(base)) {
+        Path file = fileStorageService.find(log.getFileUrl()).orElse(null);
+        if (file == null) {
             return NOT_ON_THIS_PC;
         }
         try {
-            if (!Files.isRegularFile(file)) {
-                return NOT_ON_THIS_PC;
-            }
-            Path realBase = base.toRealPath();
-            Path realFile = file.toRealPath();
-            if (!realFile.startsWith(realBase)) {
-                return NOT_ON_THIS_PC;
-            }
-            return Files.readString(realFile, StandardCharsets.UTF_8);
+            return Files.readString(file, StandardCharsets.UTF_8);
         } catch (IOException e) {
             return NOT_ON_THIS_PC;
         }
@@ -135,11 +128,28 @@ public class ConversationLogService {
             LocalDateTime createdAt = message.getCreatedAt();
             text.append("- ");
             if (createdAt != null) {
-                text.append(createdAt.format(DIALOG_TIME)).append(" ");
+                text.append(createdAt.format(TIME)).append(" ");
             }
-            text.append(speaker).append("：").append(oneLine(message.getContent())).append("\n");
+            String content = message.getContent() == null ? "" : message.getContent();
+            String fence = "`".repeat(Math.max(3, longestBacktickRun(content) + 1));
+            text.append(speaker).append("：\n").append(fence).append("\n")
+                    .append(content).append("\n").append(fence).append("\n");
         }
         return text.toString().strip();
+    }
+
+    private int longestBacktickRun(String text) {
+        int longest = 0;
+        int current = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '`') {
+                current++;
+                longest = Math.max(longest, current);
+            } else {
+                current = 0;
+            }
+        }
+        return longest;
     }
 
     private String describeValues(ValueSummary values) {

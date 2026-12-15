@@ -155,6 +155,7 @@ class PlannerPlanDetailServiceTest {
                 .isInstanceOf(PlanNotFoundException.class);
         verify(myPlanService, never()).buildView(any());
         verify(userRepository, never()).findById(any());
+        verify(conversationLogService, never()).readContent(any());
     }
 
     @Test

@@ -138,6 +138,16 @@ class PlanGenerationServiceTest {
     }
 
     @Test
+    void 会話履歴DBの保存がDataIntegrityViolationExceptionでもプランはできたまま返す() {
+        latestAnswer(10L, "");
+        when(draftAiService.requestDraft(material)).thenReturn(validResponse);
+        doThrow(new DataIntegrityViolationException("CONVERSATION_LOGS"))
+                .when(conversationLogService).record(eq(USER_ID), eq(NEW_PLAN_ID), eq(material), any(), any());
+
+        assertThat(service.generate(USER_ID)).isEqualTo(PlanGenerationResult.GENERATED);
+    }
+
+    @Test
     void はじめてでAIが失敗したら_CREATINGの行は残り中身は空のまま() {
         latestAnswer(10L, "");
         when(draftAiService.requestDraft(material)).thenThrow(new AiException("時間切れ"));

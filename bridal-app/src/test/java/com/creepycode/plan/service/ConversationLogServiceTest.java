@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
+import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.plan.entity.ConversationLog;
@@ -39,7 +40,7 @@ class ConversationLogServiceTest {
                         java.time.LocalDateTime.of(2026, 10, 1, 9, 0)),
                 message(AiChatMessage.ROLE_AI, "半年ほど前がおすすめです",
                         java.time.LocalDateTime.of(2026, 10, 1, 9, 1))));
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
 
         service.record(USER_ID, PLAN_ID, new PlanMaterial("確定情報", "会話ログ"),
                 draft(), values());
@@ -49,8 +50,9 @@ class ConversationLogServiceTest {
         assertThat(markdown).contains("# 会話履歴（プラン 5）")
                 .contains("# 作成（")
                 .contains("確定情報")
-                .contains("2026-10-01 09:00 お客様：式場はいつ決める？")
-                .contains("2026-10-01 09:01 AI：半年ほど前がおすすめです");
+                .doesNotContain("会話ログ")
+                .contains("2026-10-01 09:00 お客様：\n```\n式場はいつ決める？\n```")
+                .contains("2026-10-01 09:01 AI：\n```\n半年ほど前がおすすめです\n```");
 
         ArgumentCaptor<ConversationLog> captor = ArgumentCaptor.forClass(ConversationLog.class);
         verify(repository).save(captor.capture());
@@ -61,6 +63,26 @@ class ConversationLogServiceTest {
         assertThat(saved.getFileName()).isEqualTo("plan-5.md");
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getUpdatedAt()).isNotNull();
+    }
+
+    @Test
+    void 二十発言を超える会話も原文の改行とバッククォートを保って記録する() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
+        List<AiChatMessage> messages = java.util.stream.IntStream.range(0, 25)
+                .mapToObj(index -> message(AiChatMessage.ROLE_USER,
+                        index == 24 ? "原文の1行目\n原文の2行目\n``` code ```" : "発言" + index,
+                        java.time.LocalDateTime.of(2026, 10, 1, 9, 0).plusMinutes(index)))
+                .toList();
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(messages);
+
+        serviceRecord(repository, chatRepository);
+
+        String markdown = Files.readString(
+                tempDir.resolve("conversation-logs/user-1/plan-5.md"), StandardCharsets.UTF_8);
+        assertThat(markdown).contains("発言0").contains("発言23")
+                .contains("- 2026-10-01 09:24 お客様：\n````\n原文の1行目\n原文の2行目\n``` code ```\n````");
     }
 
     @Test
@@ -80,7 +102,7 @@ class ConversationLogServiceTest {
                 message(AiChatMessage.ROLE_USER, "新しい発言",
                         java.time.LocalDateTime.of(2026, 10, 1, 9, 1))));
 
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
         Path file = tempDir.resolve("conversation-logs/user-1/plan-5.md");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "# 会話履歴（プラン 5）\n\n最初の記録", StandardCharsets.UTF_8);
@@ -104,7 +126,7 @@ class ConversationLogServiceTest {
         AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
         when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.empty());
 
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
 
         assertThat(service.readContent(PLAN_ID)).isEqualTo(ConversationLogService.NOT_RECORDED);
     }
@@ -117,22 +139,37 @@ class ConversationLogServiceTest {
         existing.setFileUrl("conversation-logs/user-1/plan-5.md");
         when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.of(existing));
 
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
 
         assertThat(service.readContent(PLAN_ID)).isEqualTo(ConversationLogService.NOT_ON_THIS_PC);
     }
 
     @Test
-    void 保存先フォルダの外を指すFILE_URLは読まない() {
+    void 保存先フォルダの外を指すFILE_URLは読まない() throws Exception {
         ConversationLogRepository repository = mock(ConversationLogRepository.class);
         AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
         ConversationLog existing = new ConversationLog();
         existing.setFileUrl("../outside.md");
         when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.of(existing));
+        Files.writeString(tempDir.resolve("outside.md"), "外部ファイルの内容", StandardCharsets.UTF_8);
 
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
 
         assertThat(service.readContent(PLAN_ID)).isEqualTo(ConversationLogService.NOT_ON_THIS_PC);
+    }
+
+    @Test
+    void 保存先内のMarkdownを読み込める() throws Exception {
+        ConversationLogRepository repository = mock(ConversationLogRepository.class);
+        AiChatMessageRepository chatRepository = mock(AiChatMessageRepository.class);
+        ConversationLog existing = new ConversationLog();
+        existing.setFileUrl("conversation-logs/user-1/plan-5.md");
+        when(repository.findByPlanId(PLAN_ID)).thenReturn(Optional.of(existing));
+        Path file = tempDir.resolve(existing.getFileUrl());
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "# 履歴\n本文", StandardCharsets.UTF_8);
+
+        assertThat(newService(repository, chatRepository).readContent(PLAN_ID)).isEqualTo("# 履歴\n本文");
     }
 
     @Test
@@ -151,7 +188,7 @@ class ConversationLogServiceTest {
                 message(AiChatMessage.ROLE_AI, "古い返事",
                         java.time.LocalDateTime.of(2026, 10, 1, 9, 0))));
 
-        ConversationLogService service = new ConversationLogService(repository, chatRepository, tempDir.toString());
+        ConversationLogService service = newService(repository, chatRepository);
         service.record(USER_ID, PLAN_ID, new PlanMaterial("確定情報", "会話ログ"),
                 draft(), values());
 
@@ -180,5 +217,16 @@ class ConversationLogServiceTest {
         message.setContent(content);
         message.setCreatedAt(createdAt);
         return message;
+    }
+
+    private ConversationLogService newService(ConversationLogRepository repository,
+            AiChatMessageRepository chatRepository) {
+        return new ConversationLogService(repository, chatRepository, new FileStorageService(tempDir.toString()),
+                tempDir.toString());
+    }
+
+    private void serviceRecord(ConversationLogRepository repository, AiChatMessageRepository chatRepository) {
+        newService(repository, chatRepository).record(USER_ID, PLAN_ID, new PlanMaterial("確定情報", "20件までの材料"),
+                draft(), values());
     }
 }
