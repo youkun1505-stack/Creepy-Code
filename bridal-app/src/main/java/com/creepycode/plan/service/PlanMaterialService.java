@@ -12,6 +12,7 @@ import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.hearing.service.HearingVisualService;
 
 /**
@@ -30,6 +31,12 @@ public class PlanMaterialService {
     static final String NOT_DECIDED = "まだ決まっていない";
     static final String NOT_ANSWERED = "まだ答えていない";
     static final String NO_DIALOG = "会話はまだありません";
+    /** 深掘りの節の見出し（AI の質問に、お客様が答えたもの） */
+    static final String DEEPDIVE_HEADING = "### 深掘りの記録（AI の質問に、お客様が答えたもの）";
+    /** 相談の節の見出し（お客様の質問に、AI が答えたもの） */
+    static final String QUESTION_HEADING = "### 相談の記録（お客様の質問に、AI が答えたもの）";
+    /** 飛ばした質問の発言を、材料と P-16 で書く文 */
+    static final String SKIPPED_TEXT = "（この質問は飛ばした）";
 
     private static final DateTimeFormatter DIALOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy年M月d日");
@@ -119,24 +126,63 @@ public class PlanMaterialService {
         return String.join("、", tags.split(","));
     }
 
-    /** 「時系列の対話ログ」の章の本文を作る。古い順に並べ、多いときは新しいほうから上限まで。 */
+    /**
+     * 「時系列の対話ログ」の章の本文を作る。古い順に並べ、多いときは新しいほうから上限まで。
+     * 深掘り（AI の質問とお客様の答え）と相談（お客様の質問と AI の返事）を、2つの節に分けて書く。
+     * 会話の mode が無い古い行は、相談（QUESTION）として扱う。
+     */
     private String describeDialog(Long userId) {
         List<AiChatMessage> messages = chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(userId);
         if (messages.isEmpty()) {
             return NO_DIALOG;
         }
         int skipped = Math.max(0, messages.size() - MAX_DIALOG_MESSAGES);
+        List<AiChatMessage> kept = messages.subList(skipped, messages.size());
         StringBuilder text = new StringBuilder();
         if (skipped > 0) {
             text.append("（古い発言 ").append(skipped).append(" 件は省略）\n");
         }
-        for (AiChatMessage message : messages.subList(skipped, messages.size())) {
+        appendSection(text, DEEPDIVE_HEADING, kept, true);
+        appendSection(text, QUESTION_HEADING, kept, false);
+        return text.toString();
+    }
+
+    /** 節の見出しと、その節の発言（古い順）を書く。その節の発言が無いときは何も書かない。 */
+    private void appendSection(StringBuilder text, String heading, List<AiChatMessage> messages, boolean deepDive) {
+        boolean wroteAny = false;
+        for (AiChatMessage message : messages) {
+            if (isDeepDive(message) != deepDive) {
+                continue;
+            }
+            if (!wroteAny) {
+                text.append(heading).append("\n");
+                wroteAny = true;
+            }
             String speaker = AiChatMessage.ROLE_USER.equals(message.getRole()) ? "お客様" : "AI";
             String time = message.getCreatedAt() == null ? "" : message.getCreatedAt().format(DIALOG_TIME) + " ";
+            String content = dialogText(message);
             // 発言の中の改行は、md の箇条書きが崩れないよう字下げしてつなぐ
-            String content = message.getContent() == null ? "" : message.getContent().strip().replace("\n", "\n  ");
-            text.append("- ").append(time).append(speaker).append("：").append(content).append("\n");
+            text.append("- ").append(time).append(speaker).append("：")
+                    .append(content.strip().replace("\n", "\n  ")).append("\n");
         }
-        return text.toString();
+        if (wroteAny) {
+            text.append("\n");
+        }
+    }
+
+    /** 発言が深掘りのものかを返す。mode が無い古い行は相談として扱う。 */
+    static boolean isDeepDive(AiChatMessage message) {
+        return AiChatMessage.MODE_DEEPDIVE.equals(message.getMode());
+    }
+
+    /** 発言の本文。飛ばした質問は、飛ばしたとわかる文にする。 */
+    private static String dialogText(AiChatMessage message) {
+        if (message.getContent() == null) {
+            return "";
+        }
+        if (AiChatService.SKIP_TEXT.equals(message.getContent())) {
+            return SKIPPED_TEXT;
+        }
+        return message.getContent();
     }
 }

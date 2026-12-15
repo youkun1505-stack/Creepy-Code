@@ -24,6 +24,7 @@ import com.creepycode.hearing.entity.ArchetypeMaster;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
+import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.hearing.service.HearingVisualService;
 
 /**
@@ -141,6 +142,57 @@ class PlanMaterialServiceTest {
     }
 
     @Test
+    void 深掘りと相談を_2つの節に分けて書く() {
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "今年の秋に挙げたい理由は何ですか？", LocalDateTime.of(2026, 12, 1, 9, 0)),
+                deepDiveMessage(AiChatMessage.ROLE_USER, "海の近くがいいです", LocalDateTime.of(2026, 12, 1, 9, 1)),
+                message(AiChatMessage.ROLE_USER, "料理は何が人気ですか？", LocalDateTime.of(2026, 12, 1, 9, 2)),
+                message(AiChatMessage.ROLE_AI, "魚料理が人気です。", LocalDateTime.of(2026, 12, 1, 9, 3))));
+
+        String dialog = service.build(USER_ID, answer(3L, null, null, "", "")).dialogLog();
+
+        int deepDiveHeading = dialog.indexOf(PlanMaterialService.DEEPDIVE_HEADING);
+        int questionHeading = dialog.indexOf(PlanMaterialService.QUESTION_HEADING);
+        assertThat(deepDiveHeading).isNotNegative();
+        assertThat(questionHeading).isGreaterThan(deepDiveHeading);
+        String deepDiveSection = dialog.substring(deepDiveHeading, questionHeading);
+        String questionSection = dialog.substring(questionHeading);
+        assertThat(deepDiveSection)
+                .contains("- 2026-12-01 09:00 AI：今年の秋に挙げたい理由は何ですか？")
+                .contains("- 2026-12-01 09:01 お客様：海の近くがいいです")
+                .doesNotContain("料理は何が人気ですか？");
+        assertThat(questionSection)
+                .contains("- 2026-12-01 09:02 お客様：料理は何が人気ですか？")
+                .contains("- 2026-12-01 09:03 AI：魚料理が人気です。")
+                .doesNotContain("海の近くがいいです");
+    }
+
+    @Test
+    void 会話の_modeが無い古い行は相談として書く() {
+        AiChatMessage old = message(AiChatMessage.ROLE_USER, "mode が無い行", LocalDateTime.of(2026, 10, 1, 9, 1));
+        old.setMode(null);
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(old));
+
+        String dialog = service.build(USER_ID, answer(3L, null, null, "", "")).dialogLog();
+
+        assertThat(dialog).doesNotContain(PlanMaterialService.DEEPDIVE_HEADING)
+                .contains(PlanMaterialService.QUESTION_HEADING)
+                .contains("- 2026-10-01 09:01 お客様：mode が無い行");
+    }
+
+    @Test
+    void 飛ばした質問は_飛ばしたとわかる文で書く() {
+        when(chatRepository.findByUserIdOrderByCreatedAtAscMessageIdAsc(USER_ID)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "予算はどれくらいですか？", LocalDateTime.of(2026, 12, 1, 9, 0)),
+                deepDiveMessage(AiChatMessage.ROLE_USER, AiChatService.SKIP_TEXT, LocalDateTime.of(2026, 12, 1, 9, 1))));
+
+        String dialog = service.build(USER_ID, answer(3L, null, null, "", "")).dialogLog();
+
+        assertThat(dialog).contains("- 2026-12-01 09:01 お客様：（この質問は飛ばした）")
+                .doesNotContain("（この質問は飛ばす）");
+    }
+
+    @Test
     void 会話が上限より多いときは新しいほうから上限まで入れ_省略した数を書く() {
         List<AiChatMessage> messages = new ArrayList<>();
         int total = PlanMaterialService.MAX_DIALOG_MESSAGES + 3;
@@ -197,6 +249,12 @@ class PlanMaterialServiceTest {
         ReflectionTestUtils.setField(master, "name", name);
         ReflectionTestUtils.setField(master, "description", description);
         return master;
+    }
+
+    private AiChatMessage deepDiveMessage(String role, String content, LocalDateTime createdAt) {
+        AiChatMessage message = message(role, content, createdAt);
+        message.setMode(AiChatMessage.MODE_DEEPDIVE);
+        return message;
     }
 
     private AiChatMessage message(String role, String content, LocalDateTime createdAt) {
