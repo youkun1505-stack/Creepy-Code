@@ -120,13 +120,21 @@
     font-size: var(--font-size-small);
 }
 
+/* ボタン（画面デザインの決まり：丸い・押すところは高さ 44px 以上） */
 .chat-button {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     align-self: flex-start;
-    padding: 0.5rem 1.25rem;
+    box-sizing: border-box;
+    min-height: 44px;
+    max-width: 100%;
+    padding: var(--button-padding);
     border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
     font-family: var(--font-body);
     font-size: var(--font-size-small);
+    line-height: 1.5;
     text-decoration: none;
     cursor: pointer;
 }
@@ -139,6 +147,31 @@
 .chat-button--secondary {
     background-color: var(--color-surface);
     color: var(--color-main-dark);
+}
+
+/* 選んだとき（マウスを乗せた・キーボードで選んだ）の見た目。.chat-button の詳細度を上げて、Bootstrap の a:hover（下線・色）に負けないようにする */
+.chat-button:hover,
+.chat-button:focus-visible {
+    text-decoration: none;
+}
+
+.chat-button--primary:hover,
+.chat-button--primary:focus-visible {
+    border-color: #744a54;
+    background-color: #744a54;
+    color: var(--color-surface);
+}
+
+.chat-button--secondary:hover,
+.chat-button--secondary:focus-visible {
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+}
+
+/* キーボードで選んだときは、背景色の変化だけにせず輪郭線で分かるようにする */
+.chat-button:focus-visible {
+    outline: 3px solid var(--color-main-dark);
+    outline-offset: 2px;
 }
 
 .chat-notice {
@@ -159,6 +192,13 @@
 .chat-back {
     margin: 1.5rem 0 0;
     font-size: var(--font-size-small);
+}
+
+/* P-17 の戻るボタン2つを並べる。スマホの幅では折り返し、横にはみ出さない */
+.chat-back--buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 
 .chat-lead {
