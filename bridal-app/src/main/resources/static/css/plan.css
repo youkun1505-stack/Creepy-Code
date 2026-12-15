@@ -581,3 +581,116 @@ main.plan-page {
     margin: 1.5rem 0 0;
     text-align: center;
 }
+
+/* プランナー向けの AI チャット（P-17）：担当プランについて AI と話す。会話は画面を開いているあいだだけ */
+.plan-ai__name,
+.plan-ai__status {
+    font-weight: 700;
+}
+
+.plan-ai__notice {
+    margin: 1rem 0 0;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--plan-color-accent);
+    background-color: var(--color-background-sub);
+    font-size: var(--font-size-small);
+}
+
+.plan-ai__chat {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+    background-color: var(--color-surface);
+}
+
+/* 会話の一覧。広い画面でも読みやすいように、中で縦にスクロールする */
+.plan-ai__log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 28rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.plan-ai__message {
+    display: flex;
+    flex-direction: column;
+    max-width: 85%;
+}
+
+.plan-ai__message--user {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.plan-ai__message--ai {
+    align-self: flex-start;
+}
+
+.plan-ai__speaker {
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-sub);
+}
+
+.plan-ai__text {
+    margin: 0.25rem 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-accent-soft);
+    font-size: 16px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.plan-ai__message--user .plan-ai__text {
+    background-color: var(--color-background-sub);
+}
+
+.plan-ai__label {
+    display: block;
+    margin: 0 0 0.5rem;
+    font-weight: bold;
+}
+
+.plan-ai__input {
+    width: 100%;
+    padding: 0.75rem;
+    font-size: 16px;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: var(--plan-radius);
+}
+
+.plan-ai__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0;
+}
+
+.plan-ai__count {
+    font-size: var(--font-size-small);
+    color: var(--color-text-sub);
+}
+
+/* 押すところは高さ 44px 以上（画面の決まり 3） */
+.plan-ai__submit {
+    min-height: 44px;
+}
+
+.plan-ai__pending {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-sub);
+}
+
+@media (max-width: 575.98px) {
+    .plan-ai__message {
+        max-width: 100%;
+    }
+}

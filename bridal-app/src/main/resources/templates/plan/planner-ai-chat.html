@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>AIと相談する（プランナー）</title>
+    <link rel="stylesheet" th:href="@{/css/plan.css}">
+</head>
+<body>
+    <!-- プランナー用の AI チャット（P-17）：担当プランについて AI と話す。会話は保存せず、この画面を開いているあいだだけ残る -->
+    <main layout:fragment="content" class="container plan-page plan-ai">
+
+        <h1 class="plan-title">AIと相談する</h1>
+        <p class="plan-lead">
+            お客様：<span class="plan-ai__name" th:text="${detail.customerName()}">テスト 顧客</span><br>
+            いまの状態：<span class="plan-ai__status" th:text="${detail.statusLabel()}">お客様がAI提案を確認中</span>
+        </p>
+
+        <!-- AI の利用の説明。いつも見える場所に出す（P-10 の注意書きにならう） -->
+        <p class="plan-ai__notice" id="aiNotice">このサービスではChatGPTを使用しています。入力した内容と、お客様のプラン・回答は OpenAI に送られます。</p>
+
+        <section class="plan-ai__chat" aria-label="AIとの相談">
+            <!-- 会話の一覧（古い順に上から。AI は左、プランナーは右）。新しい発言はここに足す。保存はしない -->
+            <ol class="plan-ai__log" id="aiLog" role="log" aria-live="polite" aria-label="相談の履歴" tabindex="0"></ol>
+
+            <!-- 送信の入力欄。送信は JavaScript（fetch）で行い、画面を読み込み直さない -->
+            <form class="plan-ai__form" id="aiForm" method="post"
+                  th:data-send-url="@{/planner/plans/{id}/ai/messages(id=${detail.planId()})}">
+                <p class="plan-ai__pending d-none" id="aiPending" role="status">考えています…</p>
+                <!-- 入力の誤り・AI の失敗の理由。会話と入力欄は消さない -->
+                <p class="plan-notice plan-notice--error d-none" id="aiError" role="alert">
+                    <span class="plan-notice__text" id="aiErrorMessage"></span>
+                </p>
+                <label class="plan-ai__label" for="aiInput">相談の内容</label>
+                <textarea class="plan-ai__input" id="aiInput" rows="3" th:maxlength="${maxChatLength}"></textarea>
+                <div class="plan-ai__actions">
+                    <span class="plan-ai__count"><span id="aiCountNow">0</span> / <span th:text="${maxChatLength}">1000</span>字</span>
+                    <button type="submit" class="btn plan-button plan-button--primary plan-ai__submit" id="aiSubmit">送信する</button>
+                </div>
+            </form>
+        </section>
+
+        <p class="plan-back"><a th:href="@{/planner/plans/{id}(id=${detail.planId()})}">プラン詳細に戻る</a></p>
+    </main>
+
+    <th:block layout:fragment="scripts">
+        <script th:src="@{/js/planner-ai-chat.js}"></script>
+    </th:block>
+</body>
+</html>
