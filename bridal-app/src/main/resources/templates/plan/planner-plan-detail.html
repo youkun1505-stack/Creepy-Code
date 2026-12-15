@@ -38,54 +38,14 @@
                th:href="@{/planner/plans/{id}/edit(id=${detail.planId()})}">プランを編集する</a>
         </p>
 
-        <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
-        <section class="plan-answers" aria-labelledby="planAnswersTitle">
-            <h2 class="plan-section-title" id="planAnswersTitle">かんたん質問の答え</h2>
-            <p class="plan-answers__empty" th:if="${#lists.isEmpty(detail.answerItems())}">まだ答えていません</p>
-            <dl class="plan-answers__list" th:unless="${#lists.isEmpty(detail.answerItems())}">
-                <div class="plan-answers__item" th:each="item : ${detail.answerItems()}">
-                    <dt class="plan-answers__label" th:text="${item.label()}">理想のカップル像</dt>
-                    <dd class="plan-answers__value">
-                        <span th:text="${item.value()}">値</span>
-                        <ul class="plan-answers__details" th:unless="${#lists.isEmpty(item.details())}">
-                            <li class="plan-answers__detail" th:each="detailText : ${item.details()}" th:text="${detailText}">細かい好み</li>
-                        </ul>
-                    </dd>
-                </div>
-            </dl>
-        </section>
-
-        <!-- お客様と AI の会話（読むだけ・古い順・全件）。深掘り＝AI の質問とお客様の答え、相談＝お客様の質問と AI の返事。本文は文字として出す（th:utext は使わない） -->
-        <section class="plan-history" aria-labelledby="planHistoryTitle">
-            <h2 class="plan-section-title" id="planHistoryTitle">お客様と AI の会話</h2>
-            <p class="plan-history__empty" th:if="${#lists.isEmpty(detail.messages())}">会話はまだありません</p>
-            <ol class="plan-history__list" th:unless="${#lists.isEmpty(detail.messages())}">
-                <li class="plan-history__item" th:each="message : ${detail.messages()}">
-                    <p class="plan-history__meta">
-                        <span class="plan-history__mode plan-history__mode--deepdive" th:if="${message.deepDive()}">深掘り</span>
-                        <span class="plan-history__mode plan-history__mode--question" th:unless="${message.deepDive()}">相談</span>
-                        <span class="plan-history__speaker" th:text="${message.speaker()}">お客様</span>
-                        <time class="plan-history__time" th:if="${message.createdAt() != null}"
-                              th:text="${#temporals.format(message.createdAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</time>
-                    </p>
-                    <p class="plan-history__content" th:text="${message.content()}">本文</p>
-                </li>
-            </ol>
-        </section>
-
-        <!-- 会話履歴 md（担当プランナーだけ。文字として表示し、HTMLには組み立てない） -->
-        <section class="plan-conversation-log" aria-labelledby="planConversationLogTitle">
-            <h2 class="plan-section-title" id="planConversationLogTitle">会話履歴（md）</h2>
-            <pre class="plan-conversation-log__content" th:text="${detail.conversationLog()}"></pre>
-        </section>
-
-        <!-- 保存されたプランを読めなかったとき -->
+        <!-- 保存されたプランを読めなかったとき（大枠のあった位置に出す） -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
             <p class="plan-notice__text">
                 プランを表示できませんでした。お手数ですが、システムの担当者にお問い合わせください。
             </p>
         </div>
 
+        <!-- 大枠と価値観の要点（いちばん上に出す）。読めないプランでは出さない -->
         <div class="plan-myplan__body" th:if="${detail.draft().readable()}">
             <!-- 左：プランの大枠（11項目） -->
             <section class="plan-draft" aria-labelledby="planDraftTitle">
@@ -133,6 +93,47 @@
                 <p class="plan-values__none" th:if="${#lists.isEmpty(detail.draft().removalOrder())}">特にありません</p>
             </aside>
         </div>
+
+        <!-- かんたん質問の答え（読むだけ）。好きな雰囲気の細かい好みは1件ずつ別の行 -->
+        <section class="plan-answers" aria-labelledby="planAnswersTitle">
+            <h2 class="plan-section-title" id="planAnswersTitle">かんたん質問の答え</h2>
+            <p class="plan-answers__empty" th:if="${#lists.isEmpty(detail.answerItems())}">まだ答えていません</p>
+            <dl class="plan-answers__list" th:unless="${#lists.isEmpty(detail.answerItems())}">
+                <div class="plan-answers__item" th:each="item : ${detail.answerItems()}">
+                    <dt class="plan-answers__label" th:text="${item.label()}">理想のカップル像</dt>
+                    <dd class="plan-answers__value">
+                        <span th:text="${item.value()}">値</span>
+                        <ul class="plan-answers__details" th:unless="${#lists.isEmpty(item.details())}">
+                            <li class="plan-answers__detail" th:each="detailText : ${item.details()}" th:text="${detailText}">細かい好み</li>
+                        </ul>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <!-- お客様と AI の会話（読むだけ・古い順・全件）。深掘り＝AI の質問とお客様の答え、相談＝お客様の質問と AI の返事。本文は文字として出す（th:utext は使わない） -->
+        <section class="plan-history" aria-labelledby="planHistoryTitle">
+            <h2 class="plan-section-title" id="planHistoryTitle">お客様と AI の会話</h2>
+            <p class="plan-history__empty" th:if="${#lists.isEmpty(detail.messages())}">会話はまだありません</p>
+            <ol class="plan-history__list" th:unless="${#lists.isEmpty(detail.messages())}">
+                <li class="plan-history__item" th:each="message : ${detail.messages()}">
+                    <p class="plan-history__meta">
+                        <span class="plan-history__mode plan-history__mode--deepdive" th:if="${message.deepDive()}">深掘り</span>
+                        <span class="plan-history__mode plan-history__mode--question" th:unless="${message.deepDive()}">相談</span>
+                        <span class="plan-history__speaker" th:text="${message.speaker()}">お客様</span>
+                        <time class="plan-history__time" th:if="${message.createdAt() != null}"
+                              th:text="${#temporals.format(message.createdAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</time>
+                    </p>
+                    <p class="plan-history__content" th:text="${message.content()}">本文</p>
+                </li>
+            </ol>
+        </section>
+
+        <!-- 会話履歴 md（担当プランナーだけ。文字として表示し、HTMLには組み立てない） -->
+        <section class="plan-conversation-log" aria-labelledby="planConversationLogTitle">
+            <h2 class="plan-section-title" id="planConversationLogTitle">会話履歴（md）</h2>
+            <pre class="plan-conversation-log__content" th:text="${detail.conversationLog()}"></pre>
+        </section>
 
         <p class="plan-back"><a class="btn plan-button plan-button--secondary" th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>

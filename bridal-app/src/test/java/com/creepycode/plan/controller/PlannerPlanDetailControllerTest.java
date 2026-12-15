@@ -174,6 +174,34 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
+    void 見る画面は_ボタンの下に大枠を出し_大枠の見出しをかんたん質問と会話より前に置く() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int draft = html.indexOf("id=\"planDraftTitle\"");
+        assertTrue(draft >= 0, "大枠の見出しが出ていない");
+        assertTrue(html.indexOf("href=\"/planner/plans/10/chat\"") < draft, "ボタンが大枠より後ろにある");
+        assertTrue(draft < html.indexOf("id=\"planAnswersTitle\""), "大枠がかんたん質問の答えより後ろにある");
+        assertTrue(draft < html.indexOf("id=\"planHistoryTitle\""), "大枠が会話の見出しより後ろにある");
+    }
+
+    @Test
+    void 読めないプランのお知らせは_かんたん質問の答えより前に出す() throws Exception {
+        when(plannerPlanDetailService.findDetail(2L, 10L))
+                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, unreadableView(),
+                        List.of()));
+
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int notice = html.indexOf("プランを表示できませんでした");
+        assertTrue(notice >= 0, "お知らせが出ていない");
+        assertTrue(notice < html.indexOf("id=\"planAnswersTitle\""), "お知らせがかんたん質問の答えより後ろにある");
+    }
+
+    @Test
     void 読めないプランは_表示できませんと出し_画面は壊れない() throws Exception {
         MyPlanView unreadable = new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(),
                 false, UPDATED_AT);
