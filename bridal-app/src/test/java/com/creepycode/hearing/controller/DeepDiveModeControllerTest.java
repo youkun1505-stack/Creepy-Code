@@ -1,5 +1,6 @@
 package com.creepycode.hearing.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -215,6 +216,35 @@ class DeepDiveModeControllerTest {
 
         mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
                 .andExpect(content().string(containsString("action=\"/plan/generating/reflect\"")));
+    }
+
+    @Test
+    void 画像の頼み方は_質問モードの画面に入力欄の箱の外で出し_深掘りモードには出さない() throws Exception {
+        givenPlanReadable();
+
+        String question = mockMvc.perform(get(PAGE).param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("id=\"chatImagePrompt\"")))
+                .andReturn().getResponse().getContentAsString();
+        // 箱（chatForm）より前にある＝スマホで画面の下に付いてくる箱の中に入っていない
+        assertThat(question.indexOf("id=\"chatImagePrompt\"")).isLessThan(question.indexOf("id=\"chatForm\""));
+
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("chatImagePrompt"))));
+    }
+
+    @Test
+    void 冒頭の文は_深掘りモードと質問モードで出し分ける() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("AIがいくつか質問します。思ったことを、そのまま答えてください。")))
+                .andExpect(content().string(not(containsString("結婚式で気になることを、気軽に聞いてください。"))));
+
+        mockMvc.perform(get(PAGE).param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("結婚式で気になることを、気軽に聞いてください。")))
+                .andExpect(content().string(not(containsString("AIがいくつか質問します。"))));
     }
 
     // ---- 深掘りの答え（JSON と添付つき） ----

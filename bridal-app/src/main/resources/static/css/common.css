@@ -333,7 +333,7 @@ h3 {
     font-size: var(--font-size-small);
 }
 
-/* 送信ボタンと画像の頼み方のボタンを、右側にまとめて並べる */
+/* 入力欄の下の操作（次の質問へ・送信）を、右側にまとめて並べる（画像の頼み方は入力欄の箱の外に置く） */
 .deepdive-chat__actions {
     display: flex;
     align-items: center;
@@ -347,6 +347,7 @@ h3 {
     flex-direction: column;
     align-items: flex-end;
     gap: 0.25rem;
+    margin-top: 0.75rem;
 }
 
 /* 画像の頼み方のボタン：送信（塗り）とは別の「枠」の見た目にする（塗りは送信だけ） */
@@ -519,6 +520,7 @@ h3 {
     align-items: center;
     gap: 0.5rem;
     margin-top: 1rem;
+    margin-bottom: 1rem;
 }
 
 /* 切り替えは枠のボタンの見た目（塗りは送信だけに使う） */
@@ -749,23 +751,21 @@ h3 {
         bottom: 0;
         z-index: 5;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
-            "pending pending"
-            "status status"
-            "modes modes"
-            "input input"
-            "attach submit"
-            "name clear"
-            "hint count"
-            "image image"
-            "skip skip"
-            "finish finish";
+            "pending pending pending"
+            "status status status"
+            "modes modes modes"
+            "input input input"
+            "attach name clear"
+            "hint hint count"
+            "skip submit submit"
+            "finish finish finish";
         align-items: center;
         column-gap: 0.5rem;
         row-gap: 0;
         margin: 1rem -0.75rem 0;
-        padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+        padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
         border-top: 1px solid var(--color-border);
         background-color: var(--color-background-sub);
     }
@@ -790,33 +790,39 @@ h3 {
         display: contents;
     }
 
-    /* 切り替えの行：押すところを 44px 以上にする */
+    /* 切り替えの行：押すところを 44px 以上にする（箱の上の余白は、箱の上の padding で取る）。
+       理由の文（プランが無いときだけ）は、切り替えと同じ行の右に小さく出す。行を増やすと箱が高くなるため（375px で 280px 以下に収める） */
     .deepdive-chat__modes {
         grid-area: modes;
-        margin-top: 1rem;
+        flex-wrap: nowrap;
+        margin-top: 0;
         margin-bottom: 0.5rem;
     }
 
     .deepdive-chat__mode {
         min-height: 44px;
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 
     .deepdive-chat__mode-note {
-        flex-basis: 100%;
+        flex: 1 1 0;
+        min-width: 0;
+        font-size: 0.75rem;
+        line-height: 1.4;
     }
 
-    /* 次の質問へ：入力欄の下（送信の行の下）に、押しやすい高さで置く */
+    /* 次の質問へ：入力欄の下で、送信ボタンと同じ行の左に、押しやすい高さで置く */
     .deepdive-chat__skip {
         grid-area: skip;
         justify-self: start;
         min-height: 44px;
-        margin-bottom: 0.5rem;
     }
 
-    /* 画像の頼み方（質問モードだけ）：入力欄の下の行に、横いっぱいで置く（説明の行は左そろえ） */
+    /* 画像の頼み方（質問モードだけ）：入力欄の箱の外で、会話の欄の下に横いっぱいで置く（説明の行は左そろえ） */
     .deepdive-chat__image {
-        grid-area: image;
         align-items: stretch;
+        margin-top: 0.5rem;
     }
 
     .deepdive-chat__image-button {
@@ -860,7 +866,7 @@ h3 {
 
     .deepdive-chat__form .form-control {
         grid-area: input;
-        height: 4.25rem;
+        height: 3.5rem;
         margin-bottom: 0.5rem;
     }
 
@@ -869,6 +875,8 @@ h3 {
         justify-self: start;
         min-height: 44px;
         margin-bottom: 0.5rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
     }
 
     .deepdive-chat__file-name {
@@ -887,8 +895,8 @@ h3 {
 
     .deepdive-chat__form-footer .deepdive-chat__submit {
         grid-area: submit;
+        justify-self: end;
         min-height: 44px;
-        margin-bottom: 0.5rem;
         padding: 0.5rem 1.25rem;
     }
 

@@ -7,7 +7,8 @@
 <body>
     <main class="container deepdive-page" layout:fragment="content">
         <h1 class="page-title">AIに相談する</h1>
-        <p class="page-lead">結婚式で気になることを、気軽に聞いてください。</p>
+        <!-- 冒頭の文はモードで出し分ける -->
+        <p class="page-lead" th:text="${deepMode} ? 'AIがいくつか質問します。思ったことを、そのまま答えてください。' : '結婚式で気になることを、気軽に聞いてください。'">結婚式で気になることを、気軽に聞いてください。</p>
         <!-- AI の利用の説明。履歴の有無に関係なく、いつも見える場所に出す -->
         <p class="deepdive-notice" id="aiNotice">このサービスではChatGPTを使用しています。入力した内容と事前ヒアリングの回答は、OpenAI に送られます。今のプランも送られます。</p>
 
@@ -34,6 +35,15 @@
                     </div>
                 </li>
             </ol>
+
+            <!-- 画像の頼み方を作る：質問モードだけ。深掘りモードでは出さない（発言を保存すると深掘りの回が打ち切られるため）。
+                 入力欄の箱の外（会話の欄の下）に置く。スマホでは入力欄が画面の下に付いてくるため、箱の中に入れると高さを取るため。
+                 AI に文章を作らせて、会話に出す（画像そのものは作らない） -->
+            <div class="deepdive-chat__image" th:unless="${deepMode}">
+                <button type="button" class="deepdive-chat__image-button" id="chatImagePrompt"
+                        aria-describedby="chatImageHint">画像の頼み方を作る</button>
+                <p class="deepdive-chat__image-hint" id="chatImageHint">画像そのものは作れないので、この文章を画像を作れる AI（ChatGPT など）に貼ってください。</p>
+            </div>
 
             <!-- 送信の入力欄。送信は JavaScript（fetch）で行い、画面を読み込み直さない。
                  data-mode：深掘りか質問か。送信先の URL と、深掘りの1問目を自動で頼むかを持つ -->
@@ -94,13 +104,6 @@
                         <div class="deepdive-chat__actions">
                             <!-- 深掘りモードの回の途中だけ。今の質問を飛ばして、別の話題の質問を出してもらう -->
                             <button type="button" class="deepdive-chat__skip" id="chatSkip" th:if="${deepMode}">次の質問へ</button>
-                            <!-- 画像の頼み方を作る：質問モードだけ。深掘りモードでは出さない（発言を保存すると深掘りの回が打ち切られるため）。
-                                 AI に文章を作らせて、会話に出す（画像そのものは作らない） -->
-                            <div class="deepdive-chat__image" th:unless="${deepMode}">
-                                <button type="button" class="deepdive-chat__image-button" id="chatImagePrompt"
-                                        aria-describedby="chatImageHint">画像の頼み方を作る</button>
-                                <p class="deepdive-chat__image-hint" id="chatImageHint">画像そのものは作れないので、この文章を画像を作れる AI（ChatGPT など）に貼ってください。</p>
-                            </div>
                             <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
                         </div>
                     </div>

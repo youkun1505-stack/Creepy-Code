@@ -111,7 +111,7 @@ public class AiChatService {
     /** 画像の頼み方の文章を作るときの AI への指示。ふつうの相談（INSTRUCTIONS）とは別にする。 */
     private static final String IMAGE_PROMPT_INSTRUCTIONS = """
             あなたは結婚式場のプランナーの助手です。
-            お客様（利用者）のこれまでの相談と、事前ヒアリングの回答をもとに、結婚式の会場の雰囲気・装飾のイメージ画像を
+            お客様（利用者）のこれまでの相談・事前ヒアリングの回答・今のプランをもとに、結婚式の会場の雰囲気・装飾のイメージ画像を
             画像を作れる AI（ChatGPT など）に頼むための文章を作ってください。
             ・会場の雰囲気・装飾・色・光・構図を、画像を作る AI に伝わるように、具体的に書く
             ・お客様へ質問し返さない
@@ -197,7 +197,7 @@ public class AiChatService {
     /**
      * 画像の頼み方の文章を作って保存し、返事と保存できたかを返す。
      * 利用者の発言は「（画像の頼み方を作ってください）」として残し、AI の返事（画像を作る AI に貼る文章）をあとに保存する。
-     * 指示はふつうの相談とは別のもの（IMAGE_PROMPT_INSTRUCTIONS）を使う。
+     * 指示はふつうの相談とは別のもの（IMAGE_PROMPT_INSTRUCTIONS）を使い、事前ヒアリングの回答と今のプランは buildInstructions で足す（プランが無いときは足さない）。
      * 失敗の扱い（AI の失敗・空の返事は AiException、履歴の読み出しの失敗は DataAccessException、
      * 保存の失敗は返事を返して saved を false）は sendMessage と同じ。
      */

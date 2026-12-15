@@ -43,6 +43,9 @@ import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
+import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.service.MyPlanService;
 
 /**
@@ -627,6 +630,35 @@ class AiChatServiceTest {
         assertThat(result.saved()).isTrue();
     }
 
+    @Test
+    void 画像の頼み方の保存は_依頼文もAIの文章も質問モードとして保存する() {
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("画像の文章");
+
+        service.createImagePrompt(USER_ID);
+
+        assertThat(capturedSaves()).extracting(AiChatMessage::getMode)
+                .containsExactly(AiChatMessage.MODE_QUESTION, AiChatMessage.MODE_QUESTION);
+    }
+
+    @Test
+    void 画像の頼み方の指示は_プランがあれば今のプランを含める() {
+        givenPlan();
+        List<String> sent = captureInstructions();
+
+        service.createImagePrompt(USER_ID);
+
+        assertThat(sent.get(0)).contains("【今のプラン（AI が作った提案）】", "コンセプト：森の中のガーデンで、ゆったりと");
+    }
+
+    @Test
+    void 画像の頼み方の指示は_プランが無ければ今のプランを含めず_仮のプランも作らない() {
+        List<String> sent = captureInstructions();
+
+        service.createImagePrompt(USER_ID);
+
+        assertThat(sent.get(0)).doesNotContain("【今のプラン");
+    }
+
     /** 保存された発言（2件）を取り出す。 */
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private List<AiChatMessage> capturedSaves() {
@@ -652,6 +684,17 @@ class AiChatServiceTest {
             when(archetypeRepository.findById(archetypeId)).thenReturn(Optional.of(master));
         }
         return answer;
+    }
+
+    /** 今のプランが読める状態にする（AI への指示にプランを入れるかの確かめ用）。 */
+    private void givenPlan() {
+        Plan plan = new Plan();
+        plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        plan.setAiDraft("{}");
+        when(myPlanService.findPlan(USER_ID)).thenReturn(Optional.of(plan));
+        when(myPlanService.buildView(plan)).thenReturn(new MyPlanView("AI提案確認中", true,
+                List.of(new MyPlanView.Item("concept", "コンセプト", "森の中のガーデンで、ゆったりと", "理由")),
+                List.of(), List.of(), List.of(), false, LocalDateTime.of(2026, 12, 9, 10, 0)));
     }
 
     private AiChatMessage message(String role, String content) {
