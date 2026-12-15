@@ -72,7 +72,7 @@ public class PlannerPlanDetailService {
     @Transactional(readOnly = true)
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
-        return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getLabel(),
+        return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
                 plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
                 chatMessages(plan.getUserId()));
     }
