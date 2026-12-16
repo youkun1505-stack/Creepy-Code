@@ -42,7 +42,7 @@ git push -u origin feature/172-plan-access-control
 - **F-3 状態別対応は未着手**。[#234](https://github.com/youkun1505-stack/Creepy-Code/issues/234) の顧客向け AiChatService.describePlan:372 は既に MyPlanService.findPlan → buildView → readable を利用します。今回の変更で共通判定を間接的に通りますが、下記の送信内容の切り替えは未確認です。
 
 ## 3. 最初に直すテスト
-変更対象22クラスで399件中392件成功、失敗1、エラー6、スキップ0。Windows で Mockito の自動接続が拒否されたため、再試行時は mockito-core-5.17.0.jar を -javaagent で指定しました。全体テストは完走を確認できていません。今回の保存時にアプリやテストの内容は変更していません。
+変更対象22クラスで399件中392件成功、失敗1、エラー6、スキップ0。Windows で Mockito の自動接続が拒否されたため、再試行時は mockito-core-5.17.0.jar を -javaagent で指定しました。全体テストも再実行し、1,232件中1,225件成功、失敗1、エラー6、スキップ0。未通過は下記と同じ7件です。今回の保存時にアプリやテストの内容は変更していません。
 
 1. PlannerAiChatServiceTest:179 の「顧客の氏名とメールは読まず指示文にも入らない」で NoInteractionsWanted。PlanAccessService.isActiveUser:99 がプランナーの有効性を UserRepository で確認したためです。担当者確認の呼び出しだけを明示的に検証し、顧客情報の取得禁止と指示文に氏名・メールがない検証を維持してください。
 2. PlannerPlanDetailServiceTest:188,276,314,349,469,560 は findById の設定が使われず UnnecessaryStubbingException。OTHER_PLANNER_ID を有効な PLANNER として返す準備を確認し、プランの担当 ID と異なるため拒否されるところまで通します。本文・会話・履歴の読み書きがないことも確認し、未使用設定の警告を一括で無効にしないでください。
@@ -67,4 +67,3 @@ Set-Location bridal-app
 
 4. 他人の内容・氏名・メールを送信せず、AI の応答やプラン本文をログに残さないことを確認。deepdive.html の #aiNotice と DeepDiveModeControllerTest を照合します。#108・#109 は別作業です。
 5. 全テストと別担当のレビュー後、develop 向け PR で #172・#107・#234 の対応範囲と DB 適用状況を共有し、CI bridal-app-test の結果を確認します。
-
