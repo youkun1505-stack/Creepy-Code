@@ -79,10 +79,9 @@ class MyPlanControllerTest {
     }
 
     @Test
-    void 顧客でなければトップへ戻す() throws Exception {
+    void 顧客でなければ権限エラーで止める() throws Exception {
         mockMvc.perform(get(PATH).with(user(PLANNER)))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(status().isForbidden());
         verify(myPlanService, never()).findPlan(any());
     }
 
@@ -313,10 +312,9 @@ class MyPlanControllerTest {
     }
 
     @Test
-    void 顧客でなければ送らずにトップへ戻す() throws Exception {
+    void 顧客でなければ送らずに権限エラーで止める() throws Exception {
         mockMvc.perform(post(SEND_PATH).with(user(PLANNER)).with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(status().isForbidden());
         verify(myPlanService, never()).sendToPlanner(any());
     }
 

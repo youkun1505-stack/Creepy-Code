@@ -2,6 +2,7 @@ package com.creepycode.common.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -50,6 +51,10 @@ public class SecurityConfig {
                         .requestMatchers("/chat", "/chat/**").hasRole("CUSTOMER")
                         // 満足度評価（P-21・P-22）も顧客だけ（評価は顧客本人のプランについてだけ保存する）
                         .requestMatchers("/evaluation", "/evaluation/**").hasRole("CUSTOMER")
+                        // 顧客だけのプラン画面（マイプラン・生成中）と価格改定の更新は顧客だけ（料金シミュレーションの閲覧はプランナーも可）
+                        .requestMatchers("/plan/myplan", "/plan/myplan/**", "/plan/generating", "/plan/generating/**")
+                        .hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/plan/simulation/price-revision/update").hasRole("CUSTOMER")
                         .requestMatchers("/planner/**").hasRole("PLANNER")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         // ほかのページは、ログインしていれば見られる

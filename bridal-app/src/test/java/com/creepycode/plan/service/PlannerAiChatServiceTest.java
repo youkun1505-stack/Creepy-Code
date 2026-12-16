@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.common.ai.AiClient;
 import com.creepycode.common.ai.ChatTurn;
@@ -29,12 +32,10 @@ import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
-import com.creepycode.plan.repository.PlanRevisionRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * プランナー向けの AI チャットの Service のテスト。DB は使わず、Repository と AI は偽物にする。
- * 担当の確かめは、実物の PlannerPlanDetailService（findAssignedPlan）を通して確かめる。
+ * 担当の確かめは、実物の PlanAccessService を通して確かめる。
  */
 class PlannerAiChatServiceTest {
 
@@ -44,22 +45,21 @@ class PlannerAiChatServiceTest {
     private static final Long CUSTOMER_ID = 1L;
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
-    private final PlanRevisionRepository planRevisionRepository = mock(PlanRevisionRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AiClient aiClient = mock(AiClient.class);
     private final AiChatService aiChatService = mock(AiChatService.class);
-    private final ConversationLogService conversationLogService = mock(ConversationLogService.class);
-    private final SimilarCaseService similarCaseService = mock(SimilarCaseService.class);
 
-    private final PlannerPlanDetailService planDetailService = new PlannerPlanDetailService(planRepository,
-            planRevisionRepository, userRepository, mock(MyPlanService.class), aiChatService,
-            conversationLogService, similarCaseService, new PlanDraftJson(new ObjectMapper()));
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
 
-    private final PlannerAiChatService service = new PlannerAiChatService(planDetailService, aiClient,
+    private final PlannerAiChatService service = new PlannerAiChatService(planAccessService, aiClient,
             aiChatService);
 
     @BeforeEach
     void setUp() {
+        User activePlanner = new User();
+        activePlanner.setRole(UserRole.PLANNER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(activePlanner));
         // 既定では、かんたん質問の回答は無い
         when(aiChatService.findAnswerItems(CUSTOMER_ID)).thenReturn(List.of());
     }
@@ -99,6 +99,17 @@ class PlannerAiChatServiceTest {
     @Test
     void 担当未定のプランはAIを呼ばずにPlanNotFoundExceptionになる() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(assignedPlan(null)));
+
+        assertThatThrownBy(() -> service.sendMessage(PLANNER_ID, PLAN_ID, "相談", List.of()))
+                .isInstanceOf(PlanNotFoundException.class);
+        verifyNoInteractions(aiClient);
+    }
+
+    @Test
+    void 削除されたプランナーはPLANNER_IDが一致してもAIを呼ばずにPlanNotFoundExceptionになる() {
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.empty());
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(assignedPlan(PLANNER_ID)));
 
         assertThatThrownBy(() -> service.sendMessage(PLANNER_ID, PLAN_ID, "相談", List.of()))
                 .isInstanceOf(PlanNotFoundException.class);
@@ -184,7 +195,9 @@ class PlannerAiChatServiceTest {
 
         service.sendMessage(PLANNER_ID, PLAN_ID, "相談", List.of());
 
-        verifyNoInteractions(userRepository);
+        // 利用者の表を読むのは、担当プランナーが有効かの確かめ（PlanAccessService）の1回だけ。顧客の行は読まない
+        verify(userRepository).findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER);
+        verifyNoMoreInteractions(userRepository);
         assertThat(capturedInstructions()).doesNotContain("@");
     }
 

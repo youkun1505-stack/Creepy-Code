@@ -17,6 +17,7 @@ import com.creepycode.plan.dto.PlanEditInput;
 import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
+import com.creepycode.plan.dto.PlannerPlanSummary;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanRevision;
 import com.creepycode.plan.entity.PlanStatus;
@@ -49,6 +50,7 @@ public class PlannerPlanDetailService {
     private static final String FIELD_VALUE_SUMMARY = "VALUE_SUMMARY";
     private static final String FIELD_PLANNER_PLAN = "PLANNER_PLAN";
 
+    private final PlanAccessService planAccessService;
     private final PlanRepository planRepository;
     private final PlanRevisionRepository planRevisionRepository;
     private final UserRepository userRepository;
@@ -58,10 +60,11 @@ public class PlannerPlanDetailService {
     private final SimilarCaseService similarCaseService;
     private final PlanDraftJson draftJson;
 
-    public PlannerPlanDetailService(PlanRepository planRepository, PlanRevisionRepository planRevisionRepository,
-            UserRepository userRepository, MyPlanService myPlanService, AiChatService aiChatService,
-            ConversationLogService conversationLogService, SimilarCaseService similarCaseService,
-            PlanDraftJson draftJson) {
+    public PlannerPlanDetailService(PlanAccessService planAccessService, PlanRepository planRepository,
+            PlanRevisionRepository planRevisionRepository, UserRepository userRepository, MyPlanService myPlanService,
+            AiChatService aiChatService, ConversationLogService conversationLogService,
+            SimilarCaseService similarCaseService, PlanDraftJson draftJson) {
+        this.planAccessService = planAccessService;
         this.planRepository = planRepository;
         this.planRevisionRepository = planRevisionRepository;
         this.userRepository = userRepository;
@@ -73,6 +76,16 @@ public class PlannerPlanDetailService {
     }
 
     /**
+     * 担当プランの軽い情報（顧客名・状態）だけを返す（P-17 画面用）。
+     * 会話履歴や大枠は読まない。担当外・存在しない・担当未定・削除済みプランナーは PlanNotFoundException（404）。
+     */
+    @Transactional(readOnly = true)
+    public PlannerPlanSummary findSummary(Long plannerId, Long planId) {
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
+        return new PlannerPlanSummary(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel());
+    }
+
+    /**
      * 担当プランの詳細を返す。担当外・存在しない・担当未定のプランは PlanNotFoundException（404）。
      * 大枠と価値観の要点は、作業中の版があればそれを出す（プランナーが直した最新の内容。お客様には提出まで出さない）。
      * お客様が見つからないときは、名前を「（不明）」にする。
@@ -80,7 +93,7 @@ public class PlannerPlanDetailService {
      */
     @Transactional(readOnly = true)
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
-        Plan plan = findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
                 plan.getUpdatedAt(), myPlanService.buildPlannerView(plan), aiChatService.findAnswerItems(plan.getUserId()),
                 chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()),
@@ -113,7 +126,7 @@ public class PlannerPlanDetailService {
      */
     @Transactional(readOnly = true)
     public PlanEditView findEdit(Long plannerId, Long planId) {
-        Plan plan = findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         return new PlanEditView(plan.getPlanId(), isEditable(plan), nullToEmpty(plan.plannerWorkingAiDraft()),
                 nullToEmpty(plan.plannerWorkingValueSummary()), nullToEmpty(plan.getPlannerPlan()));
     }
@@ -131,7 +144,7 @@ public class PlannerPlanDetailService {
      */
     @Transactional
     public void save(Long plannerId, Long planId, PlanEditInput input) {
-        Plan plan = findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         if (!isEditable(plan)) {
             throw new PlanEditException(NOT_EDITABLE_MESSAGE);
         }
@@ -169,7 +182,7 @@ public class PlannerPlanDetailService {
      */
     @Transactional
     public void submit(Long plannerId, Long planId) {
-        Plan plan = findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         if (!isEditable(plan)) {
             throw new PlanEditException(NOT_SUBMITTABLE_MESSAGE);
         }
@@ -235,19 +248,6 @@ public class PlannerPlanDetailService {
 
     private String nullToEmpty(String value) {
         return value == null ? "" : value;
-    }
-
-    /**
-     * 担当プランを1件返す（同じパッケージの PlannerAiChatService も使う）。
-     * 担当外・存在しない・担当未定・ID が無いときは PlanNotFoundException。
-     */
-    Plan findAssignedPlan(Long plannerId, Long planId) {
-        if (plannerId == null || planId == null) {
-            throw new PlanNotFoundException();
-        }
-        return planRepository.findById(planId)
-                .filter(plan -> plannerId.equals(plan.getPlannerId()))
-                .orElseThrow(PlanNotFoundException::new);
     }
 
     private String customerName(Plan plan) {

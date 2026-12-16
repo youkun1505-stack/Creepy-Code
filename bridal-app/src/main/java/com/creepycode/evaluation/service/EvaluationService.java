@@ -17,7 +17,7 @@ import com.creepycode.evaluation.repository.AppEvaluationRepository;
 import com.creepycode.evaluation.repository.EvalCommentRepository;
 import com.creepycode.evaluation.repository.PlannerEvaluationRepository;
 import com.creepycode.plan.entity.Plan;
-import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * 顧客の満足度評価（P-21 プランナー評価・P-22 アプリ評価）を保存する。
@@ -43,14 +43,15 @@ public class EvaluationService {
     static final String SCORE_RANGE_MESSAGE = "満足度は1〜5の点数から選んでください";
     static final String COMMENT_TOO_LONG_MESSAGE = "コメントは500字までにしてください";
 
-    private final PlanRepository planRepository;
+    private final PlanAccessService planAccessService;
     private final PlannerEvaluationRepository plannerEvaluationRepository;
     private final AppEvaluationRepository appEvaluationRepository;
     private final EvalCommentRepository evalCommentRepository;
 
-    public EvaluationService(PlanRepository planRepository, PlannerEvaluationRepository plannerEvaluationRepository,
+    public EvaluationService(PlanAccessService planAccessService,
+            PlannerEvaluationRepository plannerEvaluationRepository,
             AppEvaluationRepository appEvaluationRepository, EvalCommentRepository evalCommentRepository) {
-        this.planRepository = planRepository;
+        this.planAccessService = planAccessService;
         this.plannerEvaluationRepository = plannerEvaluationRepository;
         this.appEvaluationRepository = appEvaluationRepository;
         this.evalCommentRepository = evalCommentRepository;
@@ -59,7 +60,7 @@ public class EvaluationService {
     /** 顧客がいま評価できるプランを確かめる。評価できないときは、その理由を返す。 */
     @Transactional(readOnly = true)
     public EvaluationTarget findEvaluationTarget(Long userId) {
-        Optional<Plan> latest = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        Optional<Plan> latest = planAccessService.findCustomerLatestPlan(userId);
         if (latest.isEmpty()) {
             return EvaluationTarget.unavailable(NO_PLAN_MESSAGE);
         }

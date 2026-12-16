@@ -17,11 +17,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * かんたん質問の回答を書き換えてよいか（HearingAnswerEditService）のテスト。DB は使わず、Repository は偽物にする。
@@ -33,10 +37,16 @@ class HearingAnswerEditServiceTest {
 
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final PlanRepository planRepository = mock(PlanRepository.class);
-    private final HearingAnswerEditService service = new HearingAnswerEditService(answerRepository, planRepository);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final HearingAnswerEditService service = new HearingAnswerEditService(answerRepository,
+            new PlanAccessService(planRepository, userRepository));
 
     @BeforeEach
     void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         when(answerRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         when(answerRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));

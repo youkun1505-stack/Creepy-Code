@@ -24,7 +24,9 @@ import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanAssignment;
 import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.plan.repository.PlanAssignmentRepository;
 import com.creepycode.plan.repository.PlanRepository;
 import com.creepycode.plan.service.PlanDraft;
 import com.creepycode.plan.service.PlanDraftFormatException;
@@ -53,21 +55,24 @@ public class AdminPlanAssignService {
     }
 
     private final PlanRepository planRepository;
+    private final PlanAssignmentRepository planAssignmentRepository;
     private final UserRepository userRepository;
     private final PlanDraftJson draftJson;
     private final AiChatService aiChatService;
     private final Clock clock;
 
     @Autowired
-    public AdminPlanAssignService(PlanRepository planRepository, UserRepository userRepository,
-            PlanDraftJson draftJson, AiChatService aiChatService) {
-        this(planRepository, userRepository, draftJson, aiChatService, Clock.systemDefaultZone());
+    public AdminPlanAssignService(PlanRepository planRepository, PlanAssignmentRepository planAssignmentRepository,
+            UserRepository userRepository, PlanDraftJson draftJson, AiChatService aiChatService) {
+        this(planRepository, planAssignmentRepository, userRepository, draftJson, aiChatService,
+                Clock.systemDefaultZone());
     }
 
     /** テスト用：今の日時を決められるように、Clock を受け取る。 */
-    AdminPlanAssignService(PlanRepository planRepository, UserRepository userRepository,
-            PlanDraftJson draftJson, AiChatService aiChatService, Clock clock) {
+    AdminPlanAssignService(PlanRepository planRepository, PlanAssignmentRepository planAssignmentRepository,
+            UserRepository userRepository, PlanDraftJson draftJson, AiChatService aiChatService, Clock clock) {
         this.planRepository = planRepository;
+        this.planAssignmentRepository = planAssignmentRepository;
         this.userRepository = userRepository;
         this.draftJson = draftJson;
         this.aiChatService = aiChatService;
@@ -119,6 +124,9 @@ public class AdminPlanAssignService {
         if (updated == 0) {
             return AssignStatus.NOT_ASSIGNING;
         }
+        // 前の担当履歴があれば閉じ、新しい担当履歴を1件追加する
+        planAssignmentRepository.closeActiveAssignments(planId, now);
+        planAssignmentRepository.save(new PlanAssignment(planId, plannerId, now));
         return AssignStatus.ASSIGNED;
     }
 

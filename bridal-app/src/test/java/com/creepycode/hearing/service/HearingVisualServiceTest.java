@@ -19,6 +19,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.VisualQuestionView;
 import com.creepycode.hearing.dto.VisualSummaryView;
 import com.creepycode.hearing.dto.VisualSummaryView.TasteResult;
@@ -29,6 +32,7 @@ import com.creepycode.hearing.repository.VisualImageRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -41,6 +45,7 @@ class HearingVisualServiceTest {
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     // プラン（PLANS）。既定では無し（回答はそのまま書き換える）
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private final VisualImageRepository visualImageRepository = mock(VisualImageRepository.class);
 
     // マスタの画像（IMAGE_ID の順）。テイストの順と IMAGE_ID の順はわざとずらしてある
@@ -64,8 +69,13 @@ class HearingVisualServiceTest {
 
     @BeforeEach
     void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         service = new HearingVisualService(answerRepository, visualImageRepository, new ObjectMapper(),
-                new HearingAnswerEditService(answerRepository, planRepository));
+                new HearingAnswerEditService(answerRepository,
+                        new PlanAccessService(planRepository, userRepository)));
         when(visualImageRepository.findAll(Sort.by("imageId"))).thenReturn(images);
         // findAllById は、渡された ID のうちマスタにあるものだけを返す（本物の動きに合わせる）
         when(visualImageRepository.findAllById(any())).thenAnswer(call -> {

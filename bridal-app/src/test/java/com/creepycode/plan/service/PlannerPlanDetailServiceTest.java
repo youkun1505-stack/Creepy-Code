@@ -18,12 +18,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.entity.AiChatMessage;
@@ -80,7 +81,6 @@ class PlannerPlanDetailServiceTest {
     @Spy
     private PlanDraftJson draftJson = new PlanDraftJson(new ObjectMapper());
 
-    @InjectMocks
     private PlannerPlanDetailService service;
 
     private Plan plan;
@@ -88,6 +88,21 @@ class PlannerPlanDetailServiceTest {
 
     @BeforeEach
     void setUp() {
+        PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
+        service = new PlannerPlanDetailService(planAccessService, planRepository, planRevisionRepository,
+                userRepository, myPlanService, aiChatService, conversationLogService, similarCaseService, draftJson);
+
+        User activePlanner = new User();
+        activePlanner.setRole(UserRole.PLANNER);
+        Mockito.lenient().when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(activePlanner));
+        // 「担当外」のテストは、削除されていない別のプランナーが、担当 ID の違いで断られるところまで通す
+        // （削除済み・プランナー以外で断られる場合は PlanAccessServiceTest で確かめている）
+        User otherPlanner = new User();
+        otherPlanner.setRole(UserRole.PLANNER);
+        Mockito.lenient().when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(OTHER_PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(otherPlanner));
+
         plan = new Plan();
         plan.setPlanId(PLAN_ID);
         plan.setUserId(CUSTOMER_ID);
@@ -160,6 +175,33 @@ class PlannerPlanDetailServiceTest {
         when(myPlanService.buildPlannerView(plan)).thenReturn(view);
 
         assertThat(service.findDetail(PLANNER_ID, PLAN_ID).customerName()).isEqualTo("（不明）");
+    }
+
+    @Test
+    void 削除されたプランナーは_PLANNER_IDが一致しても404の例外にし_中身を読まない() {
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findDetail(PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(myPlanService, never()).buildView(any());
+        verify(conversationLogService, never()).readContent(any());
+    }
+
+    @Test
+    void findSummaryは_担当プランの顧客名と状態だけを返し_重い材料は読まない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+
+        var summary = service.findSummary(PLANNER_ID, PLAN_ID);
+
+        assertThat(summary.planId()).isEqualTo(PLAN_ID);
+        assertThat(summary.customerName()).isEqualTo("山田 花子");
+        assertThat(summary.statusLabel()).isEqualTo("お客様がAI提案を確認中");
+        verify(myPlanService, never()).buildView(any());
+        verify(aiChatService, never()).findAnswerItems(any());
+        verify(aiChatService, never()).findHistory(any());
+        verify(conversationLogService, never()).readContent(any());
     }
 
     @Test

@@ -19,6 +19,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.ArchetypeCardView;
 import com.creepycode.hearing.entity.ArchetypeMaster;
 import com.creepycode.hearing.entity.OnboardingAnswer;
@@ -27,6 +30,7 @@ import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * かんたん質問（HearingService）のテスト。DB は使わず、Repository は偽物にする。
@@ -38,14 +42,19 @@ class HearingServiceTest {
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     // プラン（PLANS）。既定では無し（回答はそのまま書き換える）
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private final ArchetypeMasterRepository archetypeRepository = mock(ArchetypeMasterRepository.class);
 
     private HearingService hearingService;
 
     @BeforeEach
     void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         hearingService = new HearingService(answerRepository, archetypeRepository,
-                new HearingAnswerEditService(answerRepository, planRepository));
+                new HearingAnswerEditService(answerRepository, new PlanAccessService(planRepository, userRepository)));
         // 既定では、マスタに ID 1〜6 があり、顧客はまだ答えていない
         when(archetypeRepository.existsById(any())).thenAnswer(call -> {
             Long id = call.getArgument(0);

@@ -28,26 +28,33 @@ import com.creepycode.plan.repository.PriceMasterRepository;
 @Service
 public class PriceRevisionService {
 
+    private final PlanAccessService planAccessService;
     private final PlanRepository planRepository;
     private final PlanOptionRepository planOptionRepository;
     private final PriceMasterRepository priceMasterRepository;
 
-    public PriceRevisionService(PlanRepository planRepository,
+    public PriceRevisionService(PlanAccessService planAccessService,
+            PlanRepository planRepository,
             PlanOptionRepository planOptionRepository,
             PriceMasterRepository priceMasterRepository) {
+        this.planAccessService = planAccessService;
         this.planRepository = planRepository;
         this.planOptionRepository = planOptionRepository;
         this.priceMasterRepository = priceMasterRepository;
     }
 
     /**
-     * 指定プランの価格改定状況を判定する。
+     * 指定プランの価格改定状況を判定する（顧客本人を確認した上で取得）。
      * 各オプションの UNIT_PRICE と料金マスタの BASE_PRICE を突き合わせる。
      */
     @Transactional(readOnly = true)
-    public PriceRevisionSummaryDto checkRevisions(Long planId) {
-        Plan plan = planRepository.findById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("指定されたプランが存在しません。planId: " + planId));
+    public PriceRevisionSummaryDto checkRevisions(Long planId, Long userId) {
+        Plan plan;
+        try {
+            plan = planAccessService.requireCustomerPlan(userId, planId);
+        } catch (PlanNotFoundException e) {
+            throw new IllegalArgumentException("指定されたプランが存在しないか、参照権限がありません。planId: " + planId);
+        }
 
         return buildRevisionSummary(plan);
     }
@@ -57,10 +64,7 @@ public class PriceRevisionService {
      */
     @Transactional(readOnly = true)
     public Optional<PriceRevisionSummaryDto> checkRevisionsForUser(Long userId) {
-        if (userId == null) {
-            return Optional.empty();
-        }
-        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+        return planAccessService.findCustomerLatestPlan(userId)
                 .map(this::buildRevisionSummary);
     }
 
@@ -70,8 +74,12 @@ public class PriceRevisionService {
      */
     @Transactional
     public PriceRevisionSummaryDto updateToLatestPrices(Long planId, Long userId) {
-        Plan plan = planRepository.findByPlanIdAndUserId(planId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("対象のプランが存在しないか、操作権限がありません。planId: " + planId));
+        Plan plan;
+        try {
+            plan = planAccessService.requireCustomerPlan(userId, planId);
+        } catch (PlanNotFoundException e) {
+            throw new IllegalArgumentException("対象のプランが存在しないか、操作権限がありません。planId: " + planId);
+        }
 
         if (plan.isAgreed()) {
             throw new IllegalStateException("合意済みのプランは価格改定できません（金額は凍結されています）。");
