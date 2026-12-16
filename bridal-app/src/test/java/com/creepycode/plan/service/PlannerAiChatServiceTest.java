@@ -136,6 +136,24 @@ class PlannerAiChatServiceTest {
     }
 
     @Test
+    void 作業中の版があれば_お客様に見せている版ではなく作業中の版を指示文に入れる() {
+        Plan plan = assignedPlan(PLANNER_ID);
+        plan.setAiDraft("CUSTOMER-DRAFT");
+        plan.setValueSummary("CUSTOMER-VALUES");
+        plan.setEditingAiDraft("EDITING-DRAFT");
+        plan.setEditingValueSummary("EDITING-VALUES");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("返事");
+
+        service.sendMessage(PLANNER_ID, PLAN_ID, "相談", List.of());
+
+        assertThat(capturedInstructions())
+                .contains("AI 雛形の大枠：EDITING-DRAFT")
+                .contains("お客様の価値観の要点：EDITING-VALUES")
+                .doesNotContain("CUSTOMER-DRAFT", "CUSTOMER-VALUES");
+    }
+
+    @Test
     void 好きな雰囲気はAIの指示文に入らない() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(assignedPlan(PLANNER_ID)));
         when(aiChatService.findAnswerItems(CUSTOMER_ID)).thenReturn(List.of(

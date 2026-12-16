@@ -3,6 +3,7 @@ package com.creepycode.plan.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -108,7 +109,7 @@ class PlannerPlanDetailServiceTest {
     void 担当のプランは_お客様の名前とステータスと更新日時と大枠を返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
 
         PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
 
@@ -123,7 +124,7 @@ class PlannerPlanDetailServiceTest {
     void 担当のプランは会話履歴mdの本文を返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         when(conversationLogService.readContent(PLAN_ID)).thenReturn("# 会話履歴（プラン 10）");
 
         PlannerPlanDetail detail = service.findDetail(PLANNER_ID, PLAN_ID);
@@ -136,7 +137,7 @@ class PlannerPlanDetailServiceTest {
     void 担当のプランだけ類似事例の取得を呼ぶ() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
 
         service.findDetail(PLANNER_ID, PLAN_ID);
 
@@ -147,7 +148,7 @@ class PlannerPlanDetailServiceTest {
     void お客様が見つからないときは_名前を_不明_にする() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
 
         assertThat(service.findDetail(PLANNER_ID, PLAN_ID).customerName()).isEqualTo("（不明）");
     }
@@ -156,7 +157,7 @@ class PlannerPlanDetailServiceTest {
     void 削除済みのお客様は_名前を_不明_にする() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", LocalDateTime.of(2026, 9, 1, 0, 0));
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
 
         assertThat(service.findDetail(PLANNER_ID, PLAN_ID).customerName()).isEqualTo("（不明）");
     }
@@ -167,7 +168,7 @@ class PlannerPlanDetailServiceTest {
 
         assertThatThrownBy(() -> service.findDetail(OTHER_PLANNER_ID, PLAN_ID))
                 .isInstanceOf(PlanNotFoundException.class);
-        verify(myPlanService, never()).buildView(any());
+        verify(myPlanService, never()).buildPlannerView(any());
         verify(userRepository, never()).findById(any());
         verify(conversationLogService, never()).readContent(any());
         verify(similarCaseService, never()).findForPlan(any());
@@ -179,7 +180,7 @@ class PlannerPlanDetailServiceTest {
 
         assertThatThrownBy(() -> service.findDetail(PLANNER_ID, 99L))
                 .isInstanceOf(PlanNotFoundException.class);
-        verify(myPlanService, never()).buildView(any());
+        verify(myPlanService, never()).buildPlannerView(any());
     }
 
     @Test
@@ -189,7 +190,7 @@ class PlannerPlanDetailServiceTest {
 
         assertThatThrownBy(() -> service.findDetail(PLANNER_ID, PLAN_ID))
                 .isInstanceOf(PlanNotFoundException.class);
-        verify(myPlanService, never()).buildView(any());
+        verify(myPlanService, never()).buildPlannerView(any());
     }
 
     @Test
@@ -205,7 +206,7 @@ class PlannerPlanDetailServiceTest {
     void 会話は_深掘りかどうかを持ち_飛ばした質問は飛ばしたと書く() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         LocalDateTime ask = LocalDateTime.of(2026, 10, 1, 9, 0);
         LocalDateTime skipped = LocalDateTime.of(2026, 10, 1, 9, 1);
         LocalDateTime question = LocalDateTime.of(2026, 10, 1, 9, 2);
@@ -228,7 +229,7 @@ class PlannerPlanDetailServiceTest {
     void 担当のプランは_そのお客様のかんたん質問の答えを読んで返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         List<HearingAnswerItemView> answers = List.of(
                 new HearingAnswerItemView("理想のカップル像", "ナチュラル（やさしい雰囲気）"),
                 new HearingAnswerItemView("好きな雰囲気", "「ナチュラル」が好きなようです", List.of("なかでも「和」寄りです")));
@@ -244,7 +245,7 @@ class PlannerPlanDetailServiceTest {
     void 回答が無いときは_回答の一覧は空になる() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         when(aiChatService.findAnswerItems(CUSTOMER_ID)).thenReturn(List.of());
 
         assertThat(service.findDetail(PLANNER_ID, PLAN_ID).answerItems()).isEmpty();
@@ -263,7 +264,7 @@ class PlannerPlanDetailServiceTest {
     void 担当のプランは_そのお客様の会話を古い順に_お客様とAIの表示名で返す() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         LocalDateTime first = LocalDateTime.of(2026, 10, 1, 9, 0);
         LocalDateTime second = LocalDateTime.of(2026, 10, 1, 9, 1);
         when(aiChatService.findHistory(CUSTOMER_ID)).thenReturn(List.of(
@@ -282,7 +283,7 @@ class PlannerPlanDetailServiceTest {
     void 発言が無いときは_会話の一覧は空になる() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         givenCustomer("山田 花子", null);
-        when(myPlanService.buildView(plan)).thenReturn(view);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
         when(aiChatService.findHistory(CUSTOMER_ID)).thenReturn(List.of());
 
         assertThat(service.findDetail(PLANNER_ID, PLAN_ID).messages()).isEmpty();
@@ -298,17 +299,52 @@ class PlannerPlanDetailServiceTest {
     }
 
     @Test
-    void 準備中の担当プランは_3項目を保存し_更新日時を入れる() {
+    void 準備中の担当プランは_3項目を作業中の版と詳細プランに保存し_更新日時を入れる() {
         plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft("お客様に見せている大枠");
+        plan.setValueSummary("お客様に見せている価値観の要点");
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
 
         service.save(PLANNER_ID, PLAN_ID, new PlanEditInput(validDraftJson(), validValuesJson(), "  詳細プランです  "));
 
         verify(planRepository).save(plan);
         assertThat(plan.getPlannerPlan()).isEqualTo("詳細プランです");
-        assertThat(draftJson.readDraft(plan.getAiDraft()).items()).hasSize(11);
-        assertThat(draftJson.readValues(plan.getValueSummary()).important()).hasSize(1);
+        assertThat(draftJson.readDraft(plan.getEditingAiDraft()).items()).hasSize(11);
+        assertThat(draftJson.readValues(plan.getEditingValueSummary()).important()).hasSize(1);
         assertThat(plan.getUpdatedAt()).isAfter(UPDATED_AT);
+    }
+
+    @Test
+    void 保存しても_お客様に見せている大枠と価値観の要点は変えない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft("お客様に見せている大枠");
+        plan.setValueSummary("お客様に見せている価値観の要点");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, validInput());
+
+        assertThat(plan.getAiDraft()).isEqualTo("お客様に見せている大枠");
+        assertThat(plan.getValueSummary()).isEqualTo("お客様に見せている価値観の要点");
+    }
+
+    @Test
+    void 二回目の保存では_作業中の版と比べて修正履歴を記録する() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft("お客様に見せている大枠");
+        plan.setValueSummary("お客様に見せている価値観の要点");
+        plan.setEditingAiDraft(savedDraftJson());
+        plan.setEditingValueSummary("前に保存した価値観の要点");
+        plan.setPlannerPlan("詳細プラン");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        service.save(PLANNER_ID, PLAN_ID, validInput());
+
+        // 大枠は作業中の版と同じなので記録しない。価値観の要点は、作業中の版からの変化として記録する
+        List<PlanRevision> revisions = savedRevisions();
+        assertThat(revisions).hasSize(1);
+        assertThat(revisions.get(0).getFieldName()).isEqualTo("VALUE_SUMMARY");
+        assertThat(revisions.get(0).getBeforeText()).isEqualTo("前に保存した価値観の要点");
+        assertThat(revisions.get(0).getAfterText()).isEqualTo(savedValuesJson());
     }
 
     @Test
@@ -433,6 +469,21 @@ class PlannerPlanDetailServiceTest {
         PlanEditView edit = service.findEdit(PLANNER_ID, PLAN_ID);
 
         assertThat(edit).isEqualTo(new PlanEditView(PLAN_ID, true, "{\"a\":1}", "{\"b\":2}", "詳細です"));
+    }
+
+    @Test
+    void 編集欄は_作業中の版があれば_それを出す() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        plan.setAiDraft("{\"a\":1}");
+        plan.setValueSummary("{\"b\":2}");
+        plan.setEditingAiDraft("{\"a\":9}");
+        plan.setEditingValueSummary("{\"b\":9}");
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        PlanEditView edit = service.findEdit(PLANNER_ID, PLAN_ID);
+
+        assertThat(edit.aiDraft()).isEqualTo("{\"a\":9}");
+        assertThat(edit.valueSummary()).isEqualTo("{\"b\":9}");
     }
 
     @Test
@@ -564,6 +615,61 @@ class PlannerPlanDetailServiceTest {
                 .isInstanceOf(PlanEditException.class);
         verify(planRepository, never()).save(any());
         verify(planRevisionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void 準備中の担当プランは_提出すると_条件付きの更新で確認中にする() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(planRepository.submitIfPreparing(eq(PLAN_ID), eq(PLANNER_ID), eq(PlanStatus.PLANNER_PREPARING),
+                eq(PlanStatus.CUSTOMER_REVIEWING), any())).thenReturn(1);
+
+        service.submit(PLANNER_ID, PLAN_ID);
+
+        verify(planRepository).submitIfPreparing(eq(PLAN_ID), eq(PLANNER_ID), eq(PlanStatus.PLANNER_PREPARING),
+                eq(PlanStatus.CUSTOMER_REVIEWING), any());
+    }
+
+    @Test
+    void 準備中以外のプランは_提出せず_理由の例外にする() {
+        plan.setStatus(PlanStatus.CUSTOMER_REVIEWING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.submit(PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessage(PlannerPlanDetailService.NOT_SUBMITTABLE_MESSAGE);
+        verify(planRepository, never()).submitIfPreparing(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void 確かめたあとに状態が変わっていたら_理由の例外にする() {
+        // 二重に押した・同時に押したときは、条件付きの更新が 0 件になる
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(planRepository.submitIfPreparing(any(), any(), any(), any(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.submit(PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanEditException.class)
+                .hasMessage(PlannerPlanDetailService.NOT_SUBMITTABLE_MESSAGE);
+    }
+
+    @Test
+    void 担当外のプランは_404の例外にして_提出しない() {
+        plan.setStatus(PlanStatus.PLANNER_PREPARING);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.submit(OTHER_PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(planRepository, never()).submitIfPreparing(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void 存在しないプランは_404の例外にして_提出しない() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.submit(PLANNER_ID, PLAN_ID))
+                .isInstanceOf(PlanNotFoundException.class);
+        verify(planRepository, never()).submitIfPreparing(any(), any(), any(), any(), any());
     }
 
     /** 保存されたときの修正履歴の一覧（1回の保存で1回だけ saveAll される）。 */

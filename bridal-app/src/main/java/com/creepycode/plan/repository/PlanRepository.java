@@ -83,4 +83,21 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     int sendToPlannerIfDraftReview(@Param("planId") Long planId, @Param("userId") Long userId,
             @Param("draftReview") PlanStatus draftReview, @Param("assigning") PlanStatus assigning,
             @Param("now") LocalDateTime now);
+
+    /**
+     * 担当プランナーの「準備中」のプランだけを、お客様に提出する（条件付きの更新。P-16 の［お客様に提出する］。Issue #203）。
+     * 作業中の版（EDITING_AI_DRAFT・EDITING_VALUE_SUMMARY）があればお客様に見せる列（AI_DRAFT・VALUE_SUMMARY）へ写し、
+     * 作業中の版を空に戻して、状態を「お客様確認中」にする。作業中の版が無い列は、今の値のまま。
+     * 担当で、状態が今の値のときだけ書き換えるので、二重に押したときや担当が替わったあとは何もしない。
+     * 戻り値は更新した件数（0 なら、担当でないか、準備中ではなかった）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Plan p set p.aiDraft = coalesce(p.editingAiDraft, p.aiDraft), "
+            + "p.valueSummary = coalesce(p.editingValueSummary, p.valueSummary), "
+            + "p.editingAiDraft = null, p.editingValueSummary = null, "
+            + "p.status = :reviewing, p.updatedAt = :now "
+            + "where p.planId = :planId and p.plannerId = :plannerId and p.status = :preparing")
+    int submitIfPreparing(@Param("planId") Long planId, @Param("plannerId") Long plannerId,
+            @Param("preparing") PlanStatus preparing, @Param("reviewing") PlanStatus reviewing,
+            @Param("now") LocalDateTime now);
 }

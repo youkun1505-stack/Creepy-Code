@@ -96,6 +96,29 @@ class MyPlanServiceTest {
     }
 
     @Test
+    void お客様の画面は_プランナーの作業中の版があっても_お客様に見せている版を出す() {
+        // Issue #203：準備中にプランナーが保存しても、提出するまでお客様の P-12・P-10 は変わらない
+        Plan plan = savedPlan(10L, PlanStatus.PLANNER_PREPARING);
+        plan.setEditingAiDraft(editedDraftJson("プランナーが直した提案"));
+
+        MyPlanView view = service.buildView(plan);
+
+        assertThat(view.items().get(0).proposal()).startsWith("【ダミー】");
+    }
+
+    @Test
+    void プランナーの画面は_作業中の版があればそれを出し_無ければお客様に見せている版を出す() {
+        Plan plan = savedPlan(10L, PlanStatus.PLANNER_PREPARING);
+        assertThat(service.buildPlannerView(plan).items().get(0).proposal()).startsWith("【ダミー】");
+
+        plan.setEditingAiDraft(editedDraftJson("プランナーが直した提案"));
+        MyPlanView view = service.buildPlannerView(plan);
+
+        assertThat(view.readable()).isTrue();
+        assertThat(view.items().get(0).proposal()).isEqualTo("プランナーが直した提案");
+    }
+
+    @Test
     void 大枠か価値観の要点が無ければ_読めないことを返す() {
         latestAnswer(10L);
         Plan noValues = savedPlan(10L, PlanStatus.CUSTOMER_DRAFT_REVIEW);
@@ -127,6 +150,16 @@ class MyPlanServiceTest {
         ReflectionTestUtils.setField(answer, "answerId", answerId);
         answer.setUserId(USER_ID);
         when(answerRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(answer));
+    }
+
+    /** ダミーの大枠の、最初の項目（コンセプト）の提案だけを変えた JSON（プランナーの作業中の版の代わり）。 */
+    private String editedDraftJson(String firstProposal) {
+        String dummy = new PlanDraftAiService(new DummyAiClient(), objectMapper).dummyDraft();
+        PlanDraft draft = draftJson.parseAiResponse(dummy).draft();
+        List<PlanDraft.Item> items = new java.util.ArrayList<>(draft.items());
+        PlanDraft.Item first = items.get(0);
+        items.set(0, new PlanDraft.Item(first.item(), firstProposal, first.reason()));
+        return draftJson.toDraftJson(new PlanDraft(items));
     }
 
     /** ダミーのプランを読み取って保存した形（AI_DRAFT・VALUE_SUMMARY）にしたプラン。 */
