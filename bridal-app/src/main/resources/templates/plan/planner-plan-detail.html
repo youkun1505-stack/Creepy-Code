@@ -129,6 +129,23 @@
             </ol>
         </section>
 
+        <!-- 類似事例は別のお客様の会話や個人情報を含めず、構造化情報から作った要約だけを表示 -->
+        <section class="plan-similar-cases" aria-labelledby="planSimilarCasesTitle">
+            <h2 class="plan-section-title" id="planSimilarCasesTitle">似た条件の事例</h2>
+            <p class="plan-similar-cases__notice" th:if="${!detail.similarCases().available() or #lists.isEmpty(detail.similarCases().cases())}"
+               th:text="${detail.similarCases().message()}">類似事例はありません</p>
+            <ol class="plan-similar-cases__list"
+                th:if="${detail.similarCases().available() and !#lists.isEmpty(detail.similarCases().cases())}">
+                <li class="plan-similar-cases__item" th:each="caseView : ${detail.similarCases().cases()}">
+                    <p class="plan-similar-cases__summary" th:text="${caseView.summary()}">事例の要約</p>
+                    <h3 class="plan-similar-cases__title">お客様への質問案</h3>
+                    <ul class="plan-similar-cases__questions">
+                        <li th:each="question : ${caseView.suggestedQuestions()}" th:text="${question}">質問</li>
+                    </ul>
+                </li>
+            </ol>
+        </section>
+
         <!-- 会話履歴 md（担当プランナーだけ。文字として表示し、HTMLには組み立てない） -->
         <section class="plan-conversation-log" aria-labelledby="planConversationLogTitle">
             <h2 class="plan-section-title" id="planConversationLogTitle">会話履歴（md）</h2>
