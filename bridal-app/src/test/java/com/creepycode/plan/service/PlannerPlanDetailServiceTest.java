@@ -73,6 +73,9 @@ class PlannerPlanDetailServiceTest {
     @Mock
     private ConversationLogService conversationLogService;
 
+    @Mock
+    private SimilarCaseService similarCaseService;
+
     // 実物の JSON の読み書きを使う（保存する JSON の形を、マイプランと同じ読み方で確かめるため）
     @Spy
     private PlanDraftJson draftJson = new PlanDraftJson(new ObjectMapper());
@@ -131,6 +134,17 @@ class PlannerPlanDetailServiceTest {
     }
 
     @Test
+    void 担当のプランだけ類似事例の取得を呼ぶ() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        givenCustomer("山田 花子", null);
+        when(myPlanService.buildPlannerView(plan)).thenReturn(view);
+
+        service.findDetail(PLANNER_ID, PLAN_ID);
+
+        verify(similarCaseService).findForPlan(plan);
+    }
+
+    @Test
     void お客様が見つからないときは_名前を_不明_にする() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(userRepository.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
@@ -157,6 +171,7 @@ class PlannerPlanDetailServiceTest {
         verify(myPlanService, never()).buildPlannerView(any());
         verify(userRepository, never()).findById(any());
         verify(conversationLogService, never()).readContent(any());
+        verify(similarCaseService, never()).findForPlan(any());
     }
 
     @Test

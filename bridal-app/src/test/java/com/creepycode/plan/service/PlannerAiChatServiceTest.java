@@ -49,10 +49,11 @@ class PlannerAiChatServiceTest {
     private final AiClient aiClient = mock(AiClient.class);
     private final AiChatService aiChatService = mock(AiChatService.class);
     private final ConversationLogService conversationLogService = mock(ConversationLogService.class);
+    private final SimilarCaseService similarCaseService = mock(SimilarCaseService.class);
 
     private final PlannerPlanDetailService planDetailService = new PlannerPlanDetailService(planRepository,
             planRevisionRepository, userRepository, mock(MyPlanService.class), aiChatService,
-            conversationLogService, new PlanDraftJson(new ObjectMapper()));
+            conversationLogService, similarCaseService, new PlanDraftJson(new ObjectMapper()));
 
     private final PlannerAiChatService service = new PlannerAiChatService(planDetailService, aiClient,
             aiChatService);

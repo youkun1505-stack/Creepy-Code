@@ -46,6 +46,8 @@ import com.creepycode.plan.dto.PlanEditInput;
 import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
+import com.creepycode.plan.dto.SimilarCaseResult;
+import com.creepycode.plan.dto.SimilarCaseView;
 import com.creepycode.plan.service.PlanEditException;
 import com.creepycode.plan.service.PlanNotFoundException;
 import com.creepycode.plan.service.PlannerPlanDetailService;
@@ -135,6 +137,23 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(content().string(containsString("写真")))
                 .andExpect(content().string(containsString("思い出を残したい")))
                 .andExpect(content().string(containsString("削ってよい順")));
+    }
+
+    @Test
+    void 類似事例の要約と質問案は文字として表示しHTMLは実行できない() throws Exception {
+        PlannerPlanDetail original = new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT,
+                unreadableView(), List.of(), List.of(), "",
+                new SimilarCaseResult(true, "", List.of(new SimilarCaseView(
+                        "<script>alert(1)</script>要約", List.of("<img src=x onerror=alert(1)>質問")))));
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(original);
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("似た条件の事例")))
+                .andExpect(content().string(containsString("&lt;script&gt;alert(1)&lt;/script&gt;要約")))
+                .andExpect(content().string(containsString("&lt;img src=x onerror=alert(1)&gt;質問")))
+                .andExpect(content().string(not(containsString("<script>alert(1)</script>"))))
+                .andExpect(content().string(not(containsString("<img src=x onerror=alert(1)>"))));
     }
 
     @Test

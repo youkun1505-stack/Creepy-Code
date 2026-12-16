@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.creepycode.plan.dto.SimilarCaseCandidate;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 
@@ -33,6 +34,25 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     /** その状態のプランを、更新日時の古い順に取り出す（管理者の担当割り当ての一覧で、古いものから並べるため）。 */
     List<Plan> findByStatusOrderByUpdatedAtAsc(PlanStatus status);
+
+    /** 個人情報や自由記述を読み込まず、類似事例に必要な構造化情報だけを取得する。 */
+    @Query("""
+            select new com.creepycode.plan.dto.SimilarCaseCandidate(
+                p.updatedAt, a.archetypeId, archetype.name,
+                a.budget, a.desiredDate, a.undecidedTags, a.decidedTags)
+            from Plan p
+            join OnboardingAnswer a on a.answerId = p.answerId
+            join User u on u.userId = p.userId
+            left join ArchetypeMaster archetype on archetype.archetypeId = a.archetypeId
+            where p.status = :status
+                and p.planId <> :targetPlanId
+                and p.userId <> :targetUserId
+                and a.userId = p.userId
+                and u.deletedAt is null
+            order by p.updatedAt desc, p.planId desc
+            """)
+    List<SimilarCaseCandidate> findSimilarCases(@Param("targetPlanId") Long targetPlanId,
+            @Param("targetUserId") Long targetUserId, @Param("status") PlanStatus status);
 
     /** プランIDと顧客IDに一致するプランを取得する。 */
     Optional<Plan> findByPlanIdAndUserId(Long planId, Long userId);
