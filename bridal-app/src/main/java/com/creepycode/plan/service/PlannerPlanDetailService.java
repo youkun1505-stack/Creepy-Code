@@ -52,17 +52,20 @@ public class PlannerPlanDetailService {
     private final MyPlanService myPlanService;
     private final AiChatService aiChatService;
     private final ConversationLogService conversationLogService;
+    private final SimilarCaseService similarCaseService;
     private final PlanDraftJson draftJson;
 
     public PlannerPlanDetailService(PlanRepository planRepository, PlanRevisionRepository planRevisionRepository,
             UserRepository userRepository, MyPlanService myPlanService, AiChatService aiChatService,
-            ConversationLogService conversationLogService, PlanDraftJson draftJson) {
+            ConversationLogService conversationLogService, SimilarCaseService similarCaseService,
+            PlanDraftJson draftJson) {
         this.planRepository = planRepository;
         this.planRevisionRepository = planRevisionRepository;
         this.userRepository = userRepository;
         this.myPlanService = myPlanService;
         this.aiChatService = aiChatService;
         this.conversationLogService = conversationLogService;
+        this.similarCaseService = similarCaseService;
         this.draftJson = draftJson;
     }
 
@@ -76,7 +79,8 @@ public class PlannerPlanDetailService {
         Plan plan = findAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
                 plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
-                chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()));
+                chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()),
+                similarCaseService.findForPlan(plan));
     }
 
     /**

@@ -15,24 +15,26 @@
 
         <p th:if="${#lists.isEmpty(rows)}">プランナーはまだいません</p>
 
-        <table class="table" th:unless="${#lists.isEmpty(rows)}">
-            <thead>
-                <tr>
-                    <th scope="col">プランナーの名前</th>
-                    <th scope="col">評価したプランの数</th>
-                    <th scope="col">満足度の平均</th>
-                    <th scope="col">修正差分数の合計</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="row : ${rows}">
-                    <td th:text="${row.name()}">テスト プランナー</td>
-                    <td th:text="${row.evaluatedPlanCount()}">0</td>
-                    <td th:text="${row.satisfactionAverage()}">まだありません</td>
-                    <td th:text="${row.aiDiffTotal()}">まだありません</td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(rows)}">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">プランナーの名前</th>
+                        <th scope="col">評価したプランの数</th>
+                        <th scope="col">満足度の平均</th>
+                        <th scope="col">修正差分数の合計</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}">
+                        <td th:text="${row.name()}">テスト プランナー</td>
+                        <td th:text="${row.evaluatedPlanCount()}">0</td>
+                        <td th:text="${row.satisfactionAverage()}">まだありません</td>
+                        <td th:text="${row.aiDiffTotal()}">まだありません</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
         <p class="page-lead"><a th:href="@{/admin/dashboard}" href="/admin/dashboard">管理者ダッシュボードへ戻る</a></p>
     </main>
