@@ -365,6 +365,93 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(content().string(not(containsString("/planner/plans/10/edit"))));
     }
 
+    // ---- ［お客様に提出する］（Issue #203） ----
+
+    private static final String SUBMIT_PATH = "/planner/plans/10/submit";
+    private static final String OTHER_SUBMIT_PATH = "/planner/plans/99/submit";
+
+    @Test
+    void 見る画面は_準備中のプランだけ_提出のフォームをCSRFの印つきで塗りのボタンで出す() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/submit\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andReturn().getResponse().getContentAsString();
+
+        Matcher button = Pattern.compile("<button\\b([^>]*)>お客様に提出する</button>").matcher(html);
+        assertTrue(button.find(), "提出のボタンがある");
+        assertTrue(button.group(1).contains("plan-button--primary"), "提出は塗りのボタン");
+        // 提出すると編集できなくなるので、送る前に確認を出す
+        assertTrue(html.contains("window.confirm("), "送る前に確認を出す");
+    }
+
+    @Test
+    void 準備中以外のプランは_見る画面に_提出のフォームを出さない() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "{}", "{}", "詳細"));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("お客様に提出する"))))
+                .andExpect(content().string(not(containsString("/planner/plans/10/submit"))));
+    }
+
+    @Test
+    void 提出すると_見る画面に戻して提出しましたと出す() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("submitted", true));
+
+        verify(plannerPlanDetailService).submit(2L, 10L);
+    }
+
+    @Test
+    void 提出したあとの見る画面に_提出しましたと出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)).flashAttr("submitted", true))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("お客様に提出しました")));
+    }
+
+    @Test
+    void 準備中以外や二重に押したときは_何もせず見る画面に理由を出す() throws Exception {
+        doThrow(new PlanEditException("担当プランナーが準備中のプランだけ提出できます"))
+                .when(plannerPlanDetailService).submit(2L, 10L);
+
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "担当プランナーが準備中のプランだけ提出できます"))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void 担当外や存在しないプランの提出は_404になる() throws Exception {
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).submit(2L, 99L);
+
+        mockMvc.perform(post(OTHER_SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFの印が無い提出は_403になり_提出しない() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+
+        verify(plannerPlanDetailService, never()).submit(any(), any());
+    }
+
+    @Test
+    void 提出は_ログインと役割を守り_お客様と管理者は403で提出しない() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        mockMvc.perform(post(SUBMIT_PATH).with(user(CUSTOMER)).with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post(SUBMIT_PATH).with(user(ADMIN)).with(csrf())).andExpect(status().isForbidden());
+
+        verify(plannerPlanDetailService, never()).submit(any(), any());
+    }
+
     @Test
     void 見る画面には_入力欄も保存ボタンも出さない() throws Exception {
         mockMvc.perform(get(PATH).with(user(PLANNER)))

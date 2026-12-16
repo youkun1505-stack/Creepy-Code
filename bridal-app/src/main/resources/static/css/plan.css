@@ -719,3 +719,9 @@ main.plan-page {
         max-width: 100%;
     }
 }
+
+/* プランナー用のプラン詳細（P-16）：［お客様に提出する］のフォーム。ほかのボタンと同じ並びに置く */
+.plan-detail__submit {
+    display: inline-block;
+    margin: 0;
+}

@@ -161,6 +161,8 @@ CREATE TABLE PLANS (
     AI_DRAFT             TEXT,
     VALUE_SUMMARY        TEXT,
     PLANNER_PLAN         TEXT,
+    EDITING_AI_DRAFT     TEXT,
+    EDITING_VALUE_SUMMARY TEXT,
     AGREED_AT            TIMESTAMP,
     ASSIGNED_AT          TIMESTAMP,
     CREATED_AT           TIMESTAMP NOT NULL,
@@ -182,6 +184,8 @@ COMMENT ON COLUMN PLANS.STATUS IS 'プランのステータス（CREATING / CUST
 COMMENT ON COLUMN PLANS.AI_DRAFT IS 'AIが生成したプラン雛形テキスト';
 COMMENT ON COLUMN PLANS.VALUE_SUMMARY IS 'AIが整理した、顧客が大事にしていること・削ってもよい部分などの価値観の要点【新設】';
 COMMENT ON COLUMN PLANS.PLANNER_PLAN IS 'プランナーが編集した詳細プランテキスト';
+COMMENT ON COLUMN PLANS.EDITING_AI_DRAFT IS '担当プランナーが P-16 で直している大枠（作業中の版）【新設】。お客様には出さない。提出のときに AI_DRAFT へ写して NULL に戻す';
+COMMENT ON COLUMN PLANS.EDITING_VALUE_SUMMARY IS '担当プランナーが P-16 で直している価値観の要点（作業中の版）【新設】。お客様には出さない。提出のときに VALUE_SUMMARY へ写して NULL に戻す';
 COMMENT ON COLUMN PLANS.AGREED_AT IS '合意済みになった日時【新設】（未合意はNULL）。予定金額の凍結とチャットの保持期間の起点に使う';
 COMMENT ON COLUMN PLANS.ASSIGNED_AT IS 'プランナーを割り当てた日時【新設】（未割り当てはNULL）。割り当て時に設定する';
 COMMENT ON COLUMN PLANS.CREATED_AT IS 'プラン作成日時';

@@ -25,18 +25,28 @@
         <p class="plan-notice plan-notice--success" th:if="${saved}" role="status">
             <span class="plan-notice__text">保存しました</span>
         </p>
+        <p class="plan-notice plan-notice--success" th:if="${submitted}" role="status">
+            <span class="plan-notice__text">お客様に提出しました</span>
+        </p>
         <p class="plan-notice plan-notice--error" th:if="${errorMessage != null}" role="alert">
             <span class="plan-notice__text" th:text="${errorMessage}">保存できませんでした</span>
         </p>
 
-        <p class="plan-detail__nav">
+        <div class="plan-detail__nav">
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/ai(id=${detail.planId()})}">AIと相談する</a>
             <a class="btn plan-button plan-button--secondary" th:if="${editable}"
                th:href="@{/planner/plans/{id}/edit(id=${detail.planId()})}">プランを編集する</a>
-        </p>
+            <!-- 提出（準備中のときだけ）。お客様の画面には、提出するまで保存した内容を出さない（Issue #203）。
+                 提出すると編集できなくなるので、送る前に確認を出す -->
+            <form class="plan-detail__submit" th:if="${editable}" method="post"
+                  th:action="@{/planner/plans/{id}/submit(id=${detail.planId()})}"
+                  onsubmit="return window.confirm('いまの内容をお客様に提出します。提出すると、このプランは編集できなくなります。よろしいですか？');">
+                <button type="submit" class="btn plan-button plan-button--primary">お客様に提出する</button>
+            </form>
+        </div>
 
         <!-- 保存されたプランを読めなかったとき（大枠のあった位置に出す） -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
