@@ -12,7 +12,6 @@ import com.creepycode.plan.dto.HubState;
 import com.creepycode.plan.dto.HubState.Stage;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
-import com.creepycode.plan.repository.PlanRepository;
 
 /**
  * トップページ（P-01）のハブに出す進み具合を、顧客のいちばん新しい回答とプランから決める。
@@ -26,18 +25,18 @@ public class HubStateService {
     static final String URL_STEP4 = "/hearing/step4";
 
     private final OnboardingAnswerRepository answerRepository;
-    private final PlanRepository planRepository;
+    private final PlanAccessService planAccessService;
 
-    public HubStateService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository) {
+    public HubStateService(OnboardingAnswerRepository answerRepository, PlanAccessService planAccessService) {
         this.answerRepository = answerRepository;
-        this.planRepository = planRepository;
+        this.planAccessService = planAccessService;
     }
 
     /** その顧客の進み具合を返す。 */
     @Transactional(readOnly = true)
     public HubState findState(Long userId) {
         Optional<OnboardingAnswer> answer = answerRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
-        Optional<Plan> plan = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        Optional<Plan> plan = planAccessService.findCustomerLatestPlan(userId);
 
         if (plan.isPresent()) {
             return fromPlan(plan.get(), answer);

@@ -16,9 +16,14 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 
 import com.creepycode.common.ai.DummyAiClient;
 import com.creepycode.hearing.entity.OnboardingAnswer;
@@ -38,11 +43,22 @@ class MyPlanServiceTest {
     private static final Long USER_ID = 1L;
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlanDraftJson draftJson = new PlanDraftJson(objectMapper);
     private final PlanUserLock userLock = new PlanUserLock();
-    private final MyPlanService service = new MyPlanService(planRepository, answerRepository, draftJson, userLock);
+    private final MyPlanService service = new MyPlanService(planAccessService, planRepository, answerRepository,
+            draftJson, userLock);
+
+    @BeforeEach
+    void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+    }
 
     @Test
     void 大枠の11項目を順に_価値観の要点と一緒に画面の形にする() {
@@ -149,7 +165,7 @@ class MyPlanServiceTest {
     private final Clock fixedClock = Clock.fixed(ZonedDateTime.of(NOW, ZoneId.of("Asia/Tokyo")).toInstant(),
             ZoneId.of("Asia/Tokyo"));
     private final MyPlanService sendService =
-            new MyPlanService(planRepository, answerRepository, draftJson, userLock, fixedClock);
+            new MyPlanService(planAccessService, planRepository, answerRepository, draftJson, userLock, fixedClock);
 
     @Test
     void AI提案確認中のプランは_条件付きの更新でプランナーアサイン中にする() {

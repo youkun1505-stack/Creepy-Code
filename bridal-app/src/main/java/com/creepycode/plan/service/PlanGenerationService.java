@@ -27,6 +27,7 @@ public class PlanGenerationService {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlanGenerationService.class);
 
     private final OnboardingAnswerRepository answerRepository;
+    private final PlanAccessService planAccessService;
     private final PlanRepository planRepository;
     private final PlanMaterialService materialService;
     private final PlanDraftAiService draftAiService;
@@ -36,10 +37,11 @@ public class PlanGenerationService {
     // いまプランを触っている顧客の印。アプリ1つの中で、同じ顧客の生成どうし・生成と送付（P-12）が重ならないようにする
     private final PlanUserLock userLock;
 
-    public PlanGenerationService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository,
-            PlanMaterialService materialService, PlanDraftAiService draftAiService, PlanDraftJson draftJson,
-            PlanUserLock userLock, ConversationLogService conversationLogService) {
+    public PlanGenerationService(OnboardingAnswerRepository answerRepository, PlanAccessService planAccessService,
+            PlanRepository planRepository, PlanMaterialService materialService, PlanDraftAiService draftAiService,
+            PlanDraftJson draftJson, PlanUserLock userLock, ConversationLogService conversationLogService) {
         this.answerRepository = answerRepository;
+        this.planAccessService = planAccessService;
         this.planRepository = planRepository;
         this.materialService = materialService;
         this.draftAiService = draftAiService;
@@ -60,7 +62,7 @@ public class PlanGenerationService {
      * 生成中の画面（P-11）を開いたときに、はじめて作るのか（できたら AI 相談へ進める）を決めるために使う。
      */
     public boolean hasDraftedPlan(Long userId) {
-        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+        return planAccessService.findCustomerLatestPlan(userId)
                 .map(plan -> plan.getAiDraft() != null)
                 .orElse(false);
     }
@@ -106,13 +108,16 @@ public class PlanGenerationService {
     }
 
     private PlanGenerationResult generateOnce(Long userId, boolean reflectChat) {
+        if (!planAccessService.isActiveCustomer(userId)) {
+            return PlanGenerationResult.NOT_READY;
+        }
         Optional<OnboardingAnswer> latest = answerRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
         if (latest.isEmpty() || latest.get().getUndecidedTags() == null) {
             return PlanGenerationResult.NOT_READY;
         }
         OnboardingAnswer answer = latest.get();
 
-        Optional<Plan> existing = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        Optional<Plan> existing = planAccessService.findCustomerLatestPlan(userId);
         if (existing.isPresent()) {
             Plan plan = existing.get();
             if (plan.getStatus().isSentToPlanner()) {

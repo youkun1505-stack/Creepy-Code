@@ -26,6 +26,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.common.ai.DummyAiClient;
 import com.creepycode.common.exception.AiException;
 import com.creepycode.hearing.entity.OnboardingAnswer;
@@ -45,6 +48,8 @@ class PlanGenerationServiceTest {
 
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
     private final PlanMaterialService materialService = mock(PlanMaterialService.class);
     private final PlanDraftAiService draftAiService = mock(PlanDraftAiService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -61,8 +66,12 @@ class PlanGenerationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PlanGenerationService(answerRepository, planRepository, materialService, draftAiService,
-                draftJson, userLock, conversationLogService);
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+        service = new PlanGenerationService(answerRepository, planAccessService, planRepository, materialService,
+                draftAiService, draftJson, userLock, conversationLogService);
         when(materialService.build(eq(USER_ID), any())).thenReturn(material);
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         // 保存したときの状態を記録し、新しい行には番号を振る（DB の自動採番の代わり）

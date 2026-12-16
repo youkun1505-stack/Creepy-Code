@@ -44,13 +44,13 @@ public class PlannerAiChatService {
             ・返事は本文の文章だけを書く（見出しや JSON は付けない）
             """;
 
-    private final PlannerPlanDetailService plannerPlanDetailService;
+    private final PlanAccessService planAccessService;
     private final AiClient aiClient;
     private final AiChatService aiChatService;
 
-    public PlannerAiChatService(PlannerPlanDetailService plannerPlanDetailService, AiClient aiClient,
+    public PlannerAiChatService(PlanAccessService planAccessService, AiClient aiClient,
             AiChatService aiChatService) {
-        this.plannerPlanDetailService = plannerPlanDetailService;
+        this.planAccessService = planAccessService;
         this.aiClient = aiClient;
         this.aiChatService = aiChatService;
     }
@@ -68,7 +68,7 @@ public class PlannerAiChatService {
      * @return AI の返事（前後の空白を取った文章）
      */
     public String sendMessage(Long plannerId, Long planId, String rawContent, List<ChatTurn> history) {
-        Plan plan = plannerPlanDetailService.findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         String content = validate(rawContent);
         List<ChatTurn> past = checkHistory(history);
 

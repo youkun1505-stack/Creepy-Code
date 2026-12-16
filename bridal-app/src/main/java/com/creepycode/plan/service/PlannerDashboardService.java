@@ -13,7 +13,6 @@ import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.plan.dto.PlannerPlanRow;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
-import com.creepycode.plan.repository.PlanRepository;
 
 /**
  * プランナーダッシュボード（P-15）に出す、担当プランの一覧を作る。
@@ -25,11 +24,11 @@ public class PlannerDashboardService {
 
     private static final String UNKNOWN_CUSTOMER_NAME = "（不明）";
 
-    private final PlanRepository planRepository;
+    private final PlanAccessService planAccessService;
     private final UserRepository userRepository;
 
-    public PlannerDashboardService(PlanRepository planRepository, UserRepository userRepository) {
-        this.planRepository = planRepository;
+    public PlannerDashboardService(PlanAccessService planAccessService, UserRepository userRepository) {
+        this.planAccessService = planAccessService;
         this.userRepository = userRepository;
     }
 
@@ -40,7 +39,7 @@ public class PlannerDashboardService {
      */
     @Transactional(readOnly = true)
     public List<PlannerPlanRow> findPlans(Long plannerId) {
-        return planRepository.findByPlannerIdOrderByUpdatedAtDesc(plannerId).stream()
+        return planAccessService.findAssignedPlans(plannerId).stream()
                 .sorted(Comparator.comparing((Plan plan) -> plan.getStatus() != PlanStatus.PLANNER_PREPARING))
                 .map(this::toRow)
                 .toList();

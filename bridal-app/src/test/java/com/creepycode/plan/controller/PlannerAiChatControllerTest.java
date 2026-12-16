@@ -39,8 +39,7 @@ import com.creepycode.common.ai.ChatTurn;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.common.exception.AiException;
 import com.creepycode.hearing.service.AiChatService;
-import com.creepycode.plan.dto.MyPlanView;
-import com.creepycode.plan.dto.PlannerPlanDetail;
+import com.creepycode.plan.dto.PlannerPlanSummary;
 import com.creepycode.plan.service.PlanNotFoundException;
 import com.creepycode.plan.service.PlannerAiChatService;
 import com.creepycode.plan.service.PlannerPlanDetailService;
@@ -80,10 +79,8 @@ class PlannerAiChatControllerTest {
 
     @BeforeEach
     void setUp() {
-        MyPlanView draft = new MyPlanView("AI提案確認中", false, List.of(), List.of(), List.of(), List.of(),
-                false, UPDATED_AT);
-        when(plannerPlanDetailService.findDetail(2L, 10L))
-                .thenReturn(new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT, draft, List.of()));
+        when(plannerPlanDetailService.findSummary(2L, 10L))
+                .thenReturn(new PlannerPlanSummary(10L, "山田 花子", "AI提案確認中"));
     }
 
     @Test
@@ -117,7 +114,8 @@ class PlannerAiChatControllerTest {
                 .andExpect(content().string(containsString("AI提案確認中")))
                 .andExpect(content().string(containsString("OpenAI に送られます")))
                 .andExpect(content().string(containsString("data-send-url=\"/planner/plans/10/ai/messages\"")));
-        verify(plannerPlanDetailService).findDetail(2L, 10L);
+        verify(plannerPlanDetailService).findSummary(2L, 10L);
+        verify(plannerPlanDetailService, never()).findDetail(any(), any());
     }
 
     @Test
@@ -137,7 +135,7 @@ class PlannerAiChatControllerTest {
 
     @Test
     void 担当外や存在しないプランは_画面も送信も404になり_AIは呼ばない() throws Exception {
-        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).findDetail(2L, 99L);
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).findSummary(2L, 99L);
         doThrow(new PlanNotFoundException()).when(plannerAiChatService)
                 .sendMessage(eq(2L), eq(99L), anyString(), any());
 

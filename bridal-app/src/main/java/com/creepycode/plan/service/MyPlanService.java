@@ -44,6 +44,7 @@ public class MyPlanService {
         UNREADABLE
     }
 
+    private final PlanAccessService planAccessService;
     private final PlanRepository planRepository;
     private final OnboardingAnswerRepository answerRepository;
     private final PlanDraftJson draftJson;
@@ -51,14 +52,16 @@ public class MyPlanService {
     private final Clock clock;
 
     @Autowired
-    public MyPlanService(PlanRepository planRepository, OnboardingAnswerRepository answerRepository,
-            PlanDraftJson draftJson, PlanUserLock userLock) {
-        this(planRepository, answerRepository, draftJson, userLock, Clock.systemDefaultZone());
+    public MyPlanService(PlanAccessService planAccessService, PlanRepository planRepository,
+            OnboardingAnswerRepository answerRepository, PlanDraftJson draftJson, PlanUserLock userLock) {
+        this(planAccessService, planRepository, answerRepository, draftJson, userLock, Clock.systemDefaultZone());
     }
 
     /** テスト用：今の日時を決められるように、Clock を受け取る。 */
-    MyPlanService(PlanRepository planRepository, OnboardingAnswerRepository answerRepository,
-            PlanDraftJson draftJson, PlanUserLock userLock, Clock clock) {
+    MyPlanService(PlanAccessService planAccessService, PlanRepository planRepository,
+            OnboardingAnswerRepository answerRepository, PlanDraftJson draftJson, PlanUserLock userLock,
+            Clock clock) {
+        this.planAccessService = planAccessService;
         this.planRepository = planRepository;
         this.answerRepository = answerRepository;
         this.draftJson = draftJson;
@@ -92,7 +95,7 @@ public class MyPlanService {
     }
 
     private SendResult sendLocked(Long userId) {
-        Optional<Plan> found = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        Optional<Plan> found = planAccessService.findCustomerLatestPlan(userId);
         if (found.isEmpty()) {
             return SendResult.NO_PLAN;
         }
@@ -147,7 +150,7 @@ public class MyPlanService {
     /** その顧客のプランを返す。まだ無いときは空。 */
     @Transactional(readOnly = true)
     public Optional<Plan> findPlan(Long userId) {
-        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        return planAccessService.findCustomerLatestPlan(userId);
     }
 
     /**

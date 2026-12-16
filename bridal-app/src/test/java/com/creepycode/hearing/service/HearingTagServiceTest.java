@@ -20,6 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.TagView;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
@@ -27,6 +30,7 @@ import com.creepycode.hearing.service.HearingTag.Group;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * かんたん質問 STEP4（HearingTagService・HearingTag）のテスト。DB は使わず、Repository は偽物にする。
@@ -38,13 +42,18 @@ class HearingTagServiceTest {
     private OnboardingAnswerRepository answerRepository;
     // プラン（PLANS）。既定では無し（回答はそのまま書き換える）
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private HearingTagService service;
 
     @BeforeEach
     void setUp() {
         answerRepository = mock(OnboardingAnswerRepository.class);
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         service = new HearingTagService(answerRepository,
-                new HearingAnswerEditService(answerRepository, planRepository));
+                new HearingAnswerEditService(answerRepository, new PlanAccessService(planRepository, userRepository)));
     }
 
     /** STEP1・STEP2 まで答えた回答を、いちばん新しい回答として返すようにする。 */

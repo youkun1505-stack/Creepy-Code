@@ -21,6 +21,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.hearing.service.HearingBasicInfoService.SaveResult;
@@ -28,6 +31,7 @@ import com.creepycode.hearing.service.HearingBasicInfoService.SaveStatus;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * かんたん質問 STEP3（HearingBasicInfoService）のテスト。DB は使わず、Repository は偽物にする。
@@ -42,14 +46,20 @@ class HearingBasicInfoServiceTest {
     private OnboardingAnswerRepository answerRepository;
     // プラン（PLANS）。既定では無し（回答はそのまま書き換える）
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private HearingBasicInfoService service;
 
     @BeforeEach
     void setUp() {
         answerRepository = mock(OnboardingAnswerRepository.class);
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZONE_JAPAN).plusHours(12).toInstant(), ZONE_JAPAN);
         service = new HearingBasicInfoService(answerRepository,
-                new HearingAnswerEditService(answerRepository, planRepository), clock);
+                new HearingAnswerEditService(answerRepository, new PlanAccessService(planRepository, userRepository)),
+                clock);
     }
 
     /** STEP1・STEP2 まで答えた回答を、いちばん新しい回答として返すようにする。 */
