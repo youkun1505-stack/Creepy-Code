@@ -86,6 +86,19 @@
             <div class="chat-notice" th:unless="${screen.plannerAssigned()}" role="status">
                 <p class="chat-notice__text">担当プランナーが決まるとチャットを使えます。</p>
             </div>
+
+            <!-- プランの合意（Issue #124）：お客様確認中のときだけ出す。押すと確認画面へ（ここではまだ合意しない） -->
+            <section class="chat-agree" th:if="${screen.agreeable()}" aria-labelledby="chatAgreeTitle">
+                <h2 class="chat-section-title" id="chatAgreeTitle">プランの合意</h2>
+                <p class="chat-form__hint">提案に納得できたら、合意してプランを確定します。</p>
+                <a class="chat-button chat-button--secondary" th:href="@{/chat/agree}">このプランで合意する</a>
+            </section>
+
+            <!-- 合意済みのとき：満足度評価（P-21）へ案内する -->
+            <div class="chat-notice" th:if="${screen.agreed()}" role="status">
+                <p class="chat-notice__text">このプランは合意済みです。
+                    <a th:href="@{/evaluation/planner}">満足度評価に進む</a></p>
+            </div>
         </div>
 
         <p class="chat-back"><a th:href="@{/}">トップに戻る</a></p>

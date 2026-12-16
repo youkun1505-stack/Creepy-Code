@@ -100,4 +100,17 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     int submitIfPreparing(@Param("planId") Long planId, @Param("plannerId") Long plannerId,
             @Param("preparing") PlanStatus preparing, @Param("reviewing") PlanStatus reviewing,
             @Param("now") LocalDateTime now);
+
+    /**
+     * その顧客の「お客様確認中」で担当が決まっているプランだけを、「合意済み」にする（条件付きの更新。P-14 の［このプランで合意する］。Issue #124）。
+     * 合意の日時（AGREED_AT）も記録する。予定金額の凍結とチャットの保持期間の起点になる。
+     * 状態が今の値のときだけ書き換えるので、二重に押したときや、ほかの操作と重なったときに2回合意しない。
+     * 戻り値は更新した件数（0 なら、ほかの操作で状態が変わっていた）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Plan p set p.status = :agreed, p.agreedAt = :now, p.updatedAt = :now "
+            + "where p.planId = :planId and p.userId = :userId and p.status = :reviewing and p.plannerId is not null")
+    int agreeIfReviewing(@Param("planId") Long planId, @Param("userId") Long userId,
+            @Param("reviewing") PlanStatus reviewing, @Param("agreed") PlanStatus agreed,
+            @Param("now") LocalDateTime now);
 }

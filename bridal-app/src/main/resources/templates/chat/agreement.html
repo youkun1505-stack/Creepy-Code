@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{common/layout}">
+<head>
+    <title>このプランで合意する</title>
+    <link rel="stylesheet" th:href="@{/css/chat.css}">
+</head>
+<body>
+    <!-- 合意の確認（P-14 の［このプランで合意する］のあと。Issue #124）：
+         未反映の価格改定があれば旧価格・新価格・差額を見せ、同意のチェックをもらってから合意する -->
+    <main layout:fragment="content" class="container chat-page">
+
+        <div class="chat-head">
+            <h1 class="chat-title">このプランで合意する</h1>
+        </div>
+
+        <!-- 合意できなかった理由（同意のチェックが無い・開いたあとで価格が変わった） -->
+        <div class="chat-notice chat-notice--error" th:if="${errorMessage}" role="alert">
+            <p class="chat-notice__text" th:text="${errorMessage}">価格改定の内容を確かめてください。</p>
+        </div>
+
+        <!-- 合意できない状態のとき（お客様確認中ではない・担当が未定） -->
+        <div class="chat-notice" th:unless="${screen.agreeable()}" role="status">
+            <p class="chat-notice__text">今のプランは、まだ合意できません。担当プランナーからの提案が届いてから合意できます。</p>
+        </div>
+
+        <form class="chat-agree-form" th:if="${screen.agreeable()}" th:action="@{/chat/agree}" method="post">
+            <p class="chat-lead">合意すると、プランの内容と予定金額が確定します。このあと価格が改定されても、合意したときの金額のままです。</p>
+
+            <!-- 未反映の価格改定（基本設計書 6-4：合意の前に必ず見せ、同意をもらう） -->
+            <section class="chat-revision" th:if="${screen.hasRevisions()}" aria-labelledby="revisionTitle">
+                <h2 class="chat-section-title" id="revisionTitle">価格改定のお知らせ</h2>
+                <p class="chat-form__hint">
+                    選んだオプションのうち <span th:text="${screen.revision().revisedItemCount}">1</span> 件の価格が変わっています。合意すると、新しい価格になります。
+                </p>
+                <div class="chat-revision__scroll">
+                    <table class="chat-revision__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">項目</th>
+                                <th scope="col" class="chat-revision__num">数量</th>
+                                <th scope="col" class="chat-revision__num">旧価格</th>
+                                <th scope="col" class="chat-revision__num">新価格</th>
+                                <th scope="col" class="chat-revision__num">差額</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="item : ${screen.revision().revisedItems}">
+                                <td data-label="項目" th:text="${item.itemName}">ブーケ</td>
+                                <td class="chat-revision__num" data-label="数量" th:text="${item.quantity}">1</td>
+                                <td class="chat-revision__num" data-label="旧価格"
+                                    th:text="${#numbers.formatInteger(item.oldUnitPrice, 1, 'COMMA')} + ' 円'">10,000 円</td>
+                                <td class="chat-revision__num" data-label="新価格"
+                                    th:text="${#numbers.formatInteger(item.newUnitPrice, 1, 'COMMA')} + ' 円'">12,000 円</td>
+                                <td class="chat-revision__num" data-label="差額"
+                                    th:text="${(item.subtotalDiff > 0 ? '+' : '') + #numbers.formatInteger(item.subtotalDiff, 1, 'COMMA')} + ' 円'">+2,000 円</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colspan="4">差額の合計</th>
+                                <td class="chat-revision__num"
+                                    th:text="${(screen.revision().totalDiffAmount > 0 ? '+' : '') + #numbers.formatInteger(screen.revision().totalDiffAmount, 1, 'COMMA')} + ' 円'">+2,000 円</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" colspan="4">合意後の予定金額（オプション）</th>
+                                <td class="chat-revision__num"
+                                    th:text="${#numbers.formatInteger(screen.revision().totalNewAmount, 1, 'COMMA')} + ' 円'">120,000 円</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <label class="chat-revision__confirm">
+                    <input type="checkbox" name="revisionConfirmed" value="true" required>
+                    内容を確認し、新しい価格で合意します
+                </label>
+            </section>
+
+            <!-- 画面に出した改定の中身。合意のときに、開いたあとで価格が変わっていないかを確かめる -->
+            <input type="hidden" name="revisionKey" th:value="${screen.revisionKey()}">
+
+            <div class="chat-back--buttons">
+                <button type="submit" class="chat-button chat-button--primary">合意する</button>
+                <a class="chat-button chat-button--secondary" th:href="@{/chat}">チャットに戻る</a>
+            </div>
+        </form>
+
+        <p class="chat-back" th:unless="${screen.agreeable()}"><a th:href="@{/chat}">チャットに戻る</a></p>
+    </main>
+</body>
+</html>
