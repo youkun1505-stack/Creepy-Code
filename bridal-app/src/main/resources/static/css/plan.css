@@ -419,6 +419,18 @@ main.plan-page {
     margin: 0;
 }
 
+/* 新しいお客様のメッセージがあるカードの目印（「新着」）。文字で示すので、色が見えなくても意味が分かる */
+.plan-dashboard__badge {
+    display: inline-block;
+    margin: 0 0 0.5rem;
+    padding: 0.15rem 0.75rem;
+    border-radius: var(--radius-button);
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+}
+
 .plan-dashboard__item {
     display: flex;
     flex-wrap: wrap;

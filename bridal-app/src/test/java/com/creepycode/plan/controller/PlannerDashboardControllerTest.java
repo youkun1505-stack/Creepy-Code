@@ -3,6 +3,7 @@ package com.creepycode.plan.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -67,8 +68,8 @@ class PlannerDashboardControllerTest {
     @BeforeEach
     void setUp() {
         when(plannerDashboardService.findPlans(2L)).thenReturn(List.of(
-                new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
-                new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30))));
+                new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0), false),
+                new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30), false)));
     }
 
     @Test
@@ -99,8 +100,8 @@ class PlannerDashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("plan/planner-dashboard"))
                 .andExpect(model().attribute("plans", List.of(
-                        new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0)),
-                        new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30)))));
+                        new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0), false),
+                        new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30), false))));
         verify(plannerDashboardService).findPlans(2L);
     }
 
@@ -182,5 +183,24 @@ class PlannerDashboardControllerTest {
                 .andExpect(content().string(not(containsString("<table"))))
                 .andExpect(content().string(containsString("plan-dashboard__cards")))
                 .andExpect(content().string(containsString("<li class=\"plan-dashboard__card\"")));
+    }
+
+    @Test
+    void 新着の目印があるカードには_新着と出し_ないカードには出さない() throws Exception {
+        when(plannerDashboardService.findPlans(2L)).thenReturn(List.of(
+                new PlannerPlanRow(10L, "山田 花子", "AI提案確認中", LocalDateTime.of(2026, 10, 30, 10, 0), true),
+                new PlannerPlanRow(11L, "佐藤 健", "プラン作成中", LocalDateTime.of(2026, 10, 1, 9, 30), false)));
+
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 先頭（カードより前）を除き、カードごとに分けて確かめる
+        String[] cards = html.split("<li class=\"plan-dashboard__card\"");
+        assertEquals(3, cards.length, "カードの数");
+        assertTrue(cards[1].contains("山田 花子"), "1枚目は山田 花子のカード");
+        assertTrue(cards[1].contains("新着"), "目印ありのカードに新着が出る");
+        assertTrue(cards[2].contains("佐藤 健"), "2枚目は佐藤 健のカード");
+        assertFalse(cards[2].contains("新着"), "目印なしのカードに新着は出ない");
     }
 }
