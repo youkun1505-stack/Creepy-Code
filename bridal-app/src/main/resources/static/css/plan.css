@@ -762,4 +762,9 @@ main.plan-page {
     .plan-ai__message {
         max-width: 100%;
     }
+
+    /* スマホ：編集欄の項目（見出しと入力欄）を1列に並べる */
+    .plan-edit__row {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
