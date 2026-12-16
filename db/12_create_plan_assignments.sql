@@ -1,5 +1,5 @@
 -- =========================================
--- 11_create_plan_assignments.sql
+-- 12_create_plan_assignments.sql
 -- 実行場所：Supabase の SQL Editor（管理担当が1回だけ実行する。全員共通のDBなので各自では実行しない）
 --          手元の Docker（local-db）でも、すでに初期化済みのときは同様に流す
 -- 内容：担当プランナー交代の履歴（PLAN_ASSIGNMENTS）を作成する

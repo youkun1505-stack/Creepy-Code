@@ -42,6 +42,9 @@ public class PlannerPlanDetailService {
 
     private static final String NOT_EDITABLE_MESSAGE = "担当プランナーが準備中のプランだけ編集できます";
 
+    /** 提出できないとき（準備中以外。二重に押したときを含む）の文言。 */
+    public static final String NOT_SUBMITTABLE_MESSAGE = "担当プランナーが準備中のプランだけ提出できます";
+
     // 修正履歴（PLAN_REVISIONS.FIELD_NAME）に入れる列名
     private static final String FIELD_AI_DRAFT = "AI_DRAFT";
     private static final String FIELD_VALUE_SUMMARY = "VALUE_SUMMARY";
@@ -54,11 +57,13 @@ public class PlannerPlanDetailService {
     private final MyPlanService myPlanService;
     private final AiChatService aiChatService;
     private final ConversationLogService conversationLogService;
+    private final SimilarCaseService similarCaseService;
     private final PlanDraftJson draftJson;
 
     public PlannerPlanDetailService(PlanAccessService planAccessService, PlanRepository planRepository,
             PlanRevisionRepository planRevisionRepository, UserRepository userRepository, MyPlanService myPlanService,
-            AiChatService aiChatService, ConversationLogService conversationLogService, PlanDraftJson draftJson) {
+            AiChatService aiChatService, ConversationLogService conversationLogService,
+            SimilarCaseService similarCaseService, PlanDraftJson draftJson) {
         this.planAccessService = planAccessService;
         this.planRepository = planRepository;
         this.planRevisionRepository = planRevisionRepository;
@@ -66,6 +71,7 @@ public class PlannerPlanDetailService {
         this.myPlanService = myPlanService;
         this.aiChatService = aiChatService;
         this.conversationLogService = conversationLogService;
+        this.similarCaseService = similarCaseService;
         this.draftJson = draftJson;
     }
 
@@ -81,6 +87,7 @@ public class PlannerPlanDetailService {
 
     /**
      * 担当プランの詳細を返す。担当外・存在しない・担当未定のプランは PlanNotFoundException（404）。
+     * 大枠と価値観の要点は、作業中の版があればそれを出す（プランナーが直した最新の内容。お客様には提出まで出さない）。
      * お客様が見つからないときは、名前を「（不明）」にする。
      * かんたん質問の答えと会話履歴は、担当が確かめられたあとに、そのプランのお客様（plan.userId）の分だけ読む。
      */
@@ -88,8 +95,9 @@ public class PlannerPlanDetailService {
     public PlannerPlanDetail findDetail(Long plannerId, Long planId) {
         Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         return new PlannerPlanDetail(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
-                plan.getUpdatedAt(), myPlanService.buildView(plan), aiChatService.findAnswerItems(plan.getUserId()),
-                chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()));
+                plan.getUpdatedAt(), myPlanService.buildPlannerView(plan), aiChatService.findAnswerItems(plan.getUserId()),
+                chatMessages(plan.getUserId()), conversationLogService.readContent(plan.getPlanId()),
+                similarCaseService.findForPlan(plan));
     }
 
     /**
@@ -114,21 +122,25 @@ public class PlannerPlanDetailService {
     /**
      * P-16 の編集欄に出す中身を返す。担当外・存在しないプランは PlanNotFoundException（404）。
      * editable は、担当プランナーが準備中のときだけ true。
+     * 大枠と価値観の要点は、作業中の版があればそれ、無ければお客様に見せている版（続きから直せるように）。
      */
     @Transactional(readOnly = true)
     public PlanEditView findEdit(Long plannerId, Long planId) {
         Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
-        return new PlanEditView(plan.getPlanId(), isEditable(plan), nullToEmpty(plan.getAiDraft()),
-                nullToEmpty(plan.getValueSummary()), nullToEmpty(plan.getPlannerPlan()));
+        return new PlanEditView(plan.getPlanId(), isEditable(plan), nullToEmpty(plan.plannerWorkingAiDraft()),
+                nullToEmpty(plan.plannerWorkingValueSummary()), nullToEmpty(plan.getPlannerPlan()));
     }
 
     /**
      * 担当プランの3項目（大枠・価値観の要点・詳細プラン）を保存する。
      * 担当外・存在しないプランは PlanNotFoundException（404）で、何も保存しない。
      * 準備中以外・上限超え・JSON の形が違うときは PlanEditException で、何も保存しない（先に全部確かめてから書く）。
-     * 大枠と価値観の要点は、読める形に直してから保存する（マイプランの画面で読めるように）。
+     * 大枠と価値観の要点は、読める形に直してから、作業中の版の列（EDITING_AI_DRAFT・EDITING_VALUE_SUMMARY）に保存する。
+     * お客様に見せている AI_DRAFT・VALUE_SUMMARY は書き換えない（提出のときに写す。Issue #203）。
+     * 詳細プラン（PLANNER_PLAN）はお客様の画面に出していないので、今までどおりその列に保存する。
      * 修正差分の記録（PLAN_REVISIONS）はこのメソッドの中で、同じトランザクションに入れる。
-     * 保存する直前の値（書き換える前の DB の値）と比べ、変わった項目だけを1行ずつ記録する。何も変わらなければ記録しない。
+     * 保存する直前に P-16 に出ていた値（作業中の版、無ければお客様に見せている版）と比べ、
+     * 変わった項目だけを1行ずつ記録する。何も変わらなければ記録しない。
      */
     @Transactional
     public void save(Long plannerId, Long planId, PlanEditInput input) {
@@ -145,19 +157,40 @@ public class PlannerPlanDetailService {
         // 書き換える前の値を、修正履歴の比べる材料にする
         List<PlanRevision> revisions = new ArrayList<>();
         addRevisionIfChanged(revisions, plan.getPlanId(), plannerId, FIELD_AI_DRAFT,
-                plan.getAiDraft(), aiDraft, now);
+                plan.plannerWorkingAiDraft(), aiDraft, now);
         addRevisionIfChanged(revisions, plan.getPlanId(), plannerId, FIELD_VALUE_SUMMARY,
-                plan.getValueSummary(), valueSummary, now);
+                plan.plannerWorkingValueSummary(), valueSummary, now);
         addRevisionIfChanged(revisions, plan.getPlanId(), plannerId, FIELD_PLANNER_PLAN,
                 plan.getPlannerPlan(), newPlannerPlan, now);
 
-        plan.setAiDraft(aiDraft);
-        plan.setValueSummary(valueSummary);
+        plan.setEditingAiDraft(aiDraft);
+        plan.setEditingValueSummary(valueSummary);
         plan.setPlannerPlan(newPlannerPlan);
         plan.setUpdatedAt(now);
         planRepository.save(plan);
         if (!revisions.isEmpty()) {
             planRevisionRepository.saveAll(revisions);
+        }
+    }
+
+    /**
+     * 担当プランをお客様に提出する（P-16 の［お客様に提出する］）。
+     * 作業中の版（無ければ今の内容）をお客様に見せる列に写し、状態を「お客様確認中」に進める。
+     * 担当外・存在しないプランは PlanNotFoundException（404）で、何も書き換えない。
+     * 準備中以外（二重に押した・すでに提出した）のときは PlanEditException で、何も書き換えない。
+     * 書き換えは、担当で準備中のときだけ行う条件付きの更新なので、同時に押されても1回だけになる。
+     */
+    @Transactional
+    public void submit(Long plannerId, Long planId) {
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
+        if (!isEditable(plan)) {
+            throw new PlanEditException(NOT_SUBMITTABLE_MESSAGE);
+        }
+        int updated = planRepository.submitIfPreparing(plan.getPlanId(), plannerId, PlanStatus.PLANNER_PREPARING,
+                PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.now());
+        if (updated == 0) {
+            // 確かめたあとに、ほかの操作（同時に押した・担当の交代）で状態が変わっていた
+            throw new PlanEditException(NOT_SUBMITTABLE_MESSAGE);
         }
     }
 

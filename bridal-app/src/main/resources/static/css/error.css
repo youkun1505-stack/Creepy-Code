@@ -1,0 +1,66 @@
+.error-page {
+    display: flex;
+    justify-content: center;
+    padding-top: 3rem;
+    padding-bottom: 4rem;
+}
+
+.error-card {
+    width: 100%;
+    max-width: 42rem;
+    padding: 2rem;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    text-align: center;
+}
+
+.error-card__code {
+    margin: 0 0 0.75rem;
+    color: var(--color-main-dark);
+    font-size: 1.25rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.error-card__title {
+    margin: 0 0 1rem;
+    color: var(--color-page-title);
+    font-size: var(--font-size-page-title);
+}
+
+.error-card__message {
+    margin: 0 0 1.5rem;
+    color: var(--color-text-sub);
+    overflow-wrap: anywhere;
+}
+
+.error-card__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: var(--button-padding);
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.error-card__link:hover {
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
+    color: var(--color-surface);
+}
+
+@media (max-width: 575.98px) {
+    .error-page {
+        padding-top: 1.5rem;
+    }
+
+    .error-card {
+        padding: 1.5rem 1rem;
+    }
+}

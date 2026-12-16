@@ -26,26 +26,28 @@
 
         <p th:if="${#lists.isEmpty(overview.rows())}">プランナーはまだいません</p>
 
-        <table class="table" th:unless="${#lists.isEmpty(overview.rows())}">
-            <thead>
-                <tr>
-                    <th scope="col">プランナーの名前</th>
-                    <th scope="col">担当中（準備中＋お客様確認中）</th>
-                    <th scope="col" th:each="status : ${overview.statusColumns()}" th:text="${status.label}">状態</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="row : ${overview.rows()}">
-                    <td>
-                        <!-- プランナー名から、担当プランの一覧（F-2 の詳細）へ移れる -->
-                        <a class="admin-members__link" th:href="@{/admin/planners/{id}(id=${row.plannerId()})}"
-                           th:text="${row.name()}">テスト プランナー</a>
-                    </td>
-                    <td th:text="${row.activeCount()}">0</td>
-                    <td th:each="status : ${overview.statusColumns()}" th:text="${row.countOf(status)}">0</td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(overview.rows())}">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">プランナーの名前</th>
+                        <th scope="col">担当中（準備中＋お客様確認中）</th>
+                        <th scope="col" th:each="status : ${overview.statusColumns()}" th:text="${status.label}">状態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${overview.rows()}">
+                        <td>
+                            <!-- プランナー名から、担当プランの一覧（F-2 の詳細）へ移れる -->
+                            <a class="admin-members__link" th:href="@{/admin/planners/{id}(id=${row.plannerId()})}"
+                               th:text="${row.name()}">テスト プランナー</a>
+                        </td>
+                        <td th:text="${row.activeCount()}">0</td>
+                        <td th:each="status : ${overview.statusColumns()}" th:text="${row.countOf(status)}">0</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </main>
 </body>
 </html>

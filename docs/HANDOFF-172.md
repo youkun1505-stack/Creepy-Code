@@ -56,7 +56,7 @@ Set-Location bridal-app
 
 ## 4. その後の作業
 1. 取得時点の origin/develop は 62b391c で分岐元から8コミット先です。MyPlanService、PlannerAiChatService、PlannerPlanDetailService と各テスト、db/01_create_tables.sql の計7ファイルが両側で変更されています。git fetch origin 後に差分を比較し、AGENTS.md の手順で取り込みを相談してください。今回の保存では統合していません。
-2. **担当割り当てを試す前に** 新規DBは db/01_create_tables.sql の定義を確認。既存ローカルDBは db/11_create_plan_assignments.sql を適用し、既存担当の移行、交代後に未終了の履歴が1件、元担当が閲覧不可となることを確認します。共有 Supabase は管理担当が一度だけ適用します。今回は SQL 実行・画面確認をしていません。
+2. **担当割り当てを試す前に** 新規DBは db/01_create_tables.sql の定義を確認。既存ローカルDBは db/12_create_plan_assignments.sql（2026-12-16 に 11 から付け直した。11 は #203 の 11_add_plans_editing_columns.sql） を適用し、既存担当の移行、交代後に未終了の履歴が1件、元担当が閲覧不可となることを確認します。共有 Supabase は管理担当が一度だけ適用します。今回は SQL 実行・画面確認をしていません。
 3. F-3 では本人の最新プランだけを使い、次の表を AiChatServiceTest・AiChatDeepDiveTest で検証します。
 
 |状態|AI に渡すプラン情報|

@@ -560,6 +560,47 @@ main.plan-page {
     overflow-wrap: anywhere;
 }
 
+/* プランナー用のプラン詳細（P-16）：個人を特定しない類似事例 */
+.plan-similar-cases {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--plan-color-rule);
+    border-radius: 0.5rem;
+}
+
+.plan-similar-cases__notice {
+    margin: 0;
+    color: var(--color-text-sub);
+}
+
+.plan-similar-cases__list {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.plan-similar-cases__item {
+    padding: 0.75rem;
+    border-radius: var(--plan-radius);
+    background-color: var(--plan-color-surface);
+    overflow-wrap: anywhere;
+}
+
+.plan-similar-cases__summary {
+    margin: 0;
+}
+
+.plan-similar-cases__title {
+    margin: 0.75rem 0 0.25rem;
+    font-size: 1rem;
+}
+
+.plan-similar-cases__questions {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
 /* 会話履歴 md は HTML に組み立てず、文字と改行だけをそのまま読む */
 .plan-conversation-log {
     margin: 1.5rem 0 0;
@@ -718,4 +759,10 @@ main.plan-page {
     .plan-ai__message {
         max-width: 100%;
     }
+}
+
+/* プランナー用のプラン詳細（P-16）：［お客様に提出する］のフォーム。ほかのボタンと同じ並びに置く */
+.plan-detail__submit {
+    display: inline-block;
+    margin: 0;
 }

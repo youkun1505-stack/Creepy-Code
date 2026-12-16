@@ -7,13 +7,13 @@
 
 .simulation-header {
     margin-bottom: 2rem;
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--color-border);
     padding-bottom: 1rem;
 }
 
 .simulation-header__eyebrow {
     font-size: 0.85rem;
-    color: #8b7355;
+    color: var(--color-main-dark);
     font-weight: 600;
     margin-bottom: 0.25rem;
     text-transform: uppercase;
@@ -23,13 +23,13 @@
 .simulation-header__title {
     font-size: 1.75rem;
     font-weight: 700;
-    color: #2c2c2c;
+    color: var(--color-text);
     margin-bottom: 0.5rem;
 }
 
 .simulation-header__lead {
     font-size: 0.95rem;
-    color: #666;
+    color: var(--color-text-sub);
     margin-bottom: 0;
 }
 
@@ -55,9 +55,9 @@
 .simulation-category__title {
     font-size: 1.25rem;
     font-weight: 700;
-    color: #333;
+    color: var(--color-text);
     padding-left: 0.75rem;
-    border-left: 4px solid #c5a880;
+    border-left: 4px solid var(--color-main);
     margin-bottom: 1rem;
 }
 
@@ -69,25 +69,23 @@
 }
 
 .simulation-card {
-    background: #fff;
-    border: 1px solid #e8e8e8;
-    border-radius: 8px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
     padding: 1.25rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out;
 }
 
 .simulation-card:hover {
-    border-color: #d1bfa7;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+    border-color: var(--color-main-dark);
 }
 
 .simulation-card--selected {
-    border-color: #c5a880;
-    background-color: #fdfcf9;
+    border-color: var(--color-main-dark);
+    background-color: var(--color-main-soft);
 }
 
 .simulation-card__header {
@@ -96,44 +94,48 @@
     align-items: flex-start;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+    min-width: 0;
 }
 
 .simulation-card__name {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #222;
+    color: var(--color-text);
     margin-bottom: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .simulation-card__desc {
     font-size: 0.85rem;
-    color: #777;
+    color: var(--color-text-sub);
     margin-bottom: 0.5rem;
 }
 
 .simulation-card__price {
     font-size: 0.95rem;
-    color: #444;
+    color: var(--color-text);
     font-weight: 600;
     margin-bottom: 0.75rem;
 }
 
 .simulation-card__price-num {
     font-size: 1.15rem;
-    color: #333;
+    color: var(--color-text);
 }
 
 /* バッジ */
 .simulation-badge--fixed {
-    background-color: #eee4d5;
-    color: #73532c;
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
     font-weight: 600;
     font-size: 0.75rem;
 }
 
 .simulation-badge--variable {
-    background-color: #e3effa;
-    color: #1f5f99;
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-background-sub);
+    color: var(--color-main-dark);
     font-weight: 600;
     font-size: 0.75rem;
 }
@@ -145,14 +147,28 @@
     justify-content: space-between;
     align-items: center;
     padding-top: 0.75rem;
-    border-top: 1px dashed #eee;
+    border-top: 1px dashed var(--color-rule);
     gap: 0.75rem;
 }
 
 .simulation-input--check {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
     cursor: pointer;
+}
+
+.simulation-card__control .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    margin: 0;
+}
+
+.simulation-card__control .form-check-input {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
 }
 
 .simulation-qty-box {
@@ -163,29 +179,40 @@
 
 .simulation-qty-box__label {
     font-size: 0.8rem;
-    color: #555;
+    color: var(--color-text-sub);
     margin-bottom: 0;
 }
 
 .simulation-qty-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
     max-width: 200px;
 }
 
+.simulation-qty-group .simulation-button {
+    padding: 0.5rem 0.75rem;
+}
+
 .simulation-input--qty {
+    width: 4rem;
     max-width: 60px;
+    min-height: 44px;
+    flex: 0 0 4rem;
     font-weight: 700;
 }
 
 .simulation-subtotal {
     font-size: 0.9rem;
     font-weight: 700;
-    color: #555;
+    color: var(--color-text-sub);
     margin-left: auto;
 }
 
 .simulation-subtotal__num {
     font-size: 1.1rem;
-    color: #b3884b;
+    color: var(--color-main-dark);
 }
 
 /* 集計パネル（スティッキー） */
@@ -195,18 +222,17 @@
 }
 
 .simulation-summary-card {
-    background: #fff;
-    border: 1px solid #dedede;
-    border-radius: 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
     padding: 1.5rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .simulation-summary-card__title {
     font-size: 1.15rem;
     font-weight: 700;
-    color: #2c2c2c;
-    border-bottom: 2px solid #c5a880;
+    color: var(--color-text);
+    border-bottom: 2px solid var(--color-main);
     padding-bottom: 0.75rem;
     margin-bottom: 1.25rem;
 }
@@ -216,37 +242,37 @@
     justify-content: space-between;
     align-items: baseline;
     padding: 0.6rem 0;
-    border-bottom: 1px solid #f2f2f2;
+    border-bottom: 1px solid var(--color-border);
 }
 
 .simulation-summary-row__label {
     font-size: 0.9rem;
-    color: #666;
+    color: var(--color-text-sub);
 }
 
 .simulation-summary-row__val {
     font-size: 1rem;
     font-weight: 600;
-    color: #333;
+    color: var(--color-text);
 }
 
 .simulation-summary-row--highlight {
-    background-color: #faf7f2;
+    background-color: var(--color-background-sub);
     padding: 0.75rem 0.5rem;
-    border-radius: 6px;
+    border-radius: var(--radius-card);
     border-bottom: none;
     margin: 0.5rem 0;
 }
 
 .simulation-summary-row--highlight .simulation-summary-row__label {
     font-weight: 700;
-    color: #333;
+    color: var(--color-text);
 }
 
 .simulation-total-num {
     font-size: 1.4rem;
     font-weight: 800;
-    color: #a8793b;
+    color: var(--color-main-dark);
 }
 
 .simulation-remaining-num {
@@ -255,22 +281,128 @@
 }
 
 .simulation-remaining-num--negative {
-    color: #dc3545 !important;
+    color: var(--color-danger) !important;
 }
 
 .simulation-alert {
     margin-top: 1rem;
-    border-radius: 6px;
+    border-radius: var(--radius-card);
 }
 
 /* 価格改定のお知らせボックス */
 .simulation-revision-box {
-    border-radius: 8px;
-    border: 1px solid #ffeeba;
-    background-color: #fffdf5;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-background-sub);
     padding: 1.25rem;
 }
 
+.simulation-revision-box__title {
+    color: var(--color-main-dark);
+}
+
+.simulation-revision-box__text {
+    color: var(--color-text-sub);
+}
+
 .simulation-revision-box .table {
-    font-size: 0.9rem;
+    font-size: 1rem;
+}
+
+.simulation-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: var(--button-padding);
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.simulation-button--primary {
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+}
+
+.simulation-button--primary:hover {
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
+    color: var(--color-surface);
+}
+
+.simulation-button--secondary {
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+}
+
+.simulation-button--secondary:hover {
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+}
+
+.simulation-button--block {
+    width: 100%;
+}
+
+@media (max-width: 991.98px) {
+    .simulation-summary-panel {
+        position: static;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .simulation-card {
+        padding: 1rem;
+    }
+
+    .simulation-card__control {
+        align-items: stretch;
+    }
+
+    .simulation-qty-box,
+    .simulation-qty-group {
+        width: 100%;
+        max-width: none;
+    }
+
+    .simulation-qty-box {
+        flex-wrap: wrap;
+    }
+
+    .simulation-summary-card {
+        padding: 1rem;
+    }
+
+    .simulation-summary-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .simulation-summary-row__val {
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .simulation-card__desc,
+    .simulation-card__price,
+    .simulation-badge--fixed,
+    .simulation-badge--variable,
+    .simulation-qty-box__label,
+    .simulation-subtotal,
+    .simulation-summary-card__title,
+    .simulation-summary-row__label {
+        font-size: 1rem;
+    }
+
+    .simulation-header__eyebrow,
+    .simulation-header__lead {
+        font-size: 1rem;
+    }
 }

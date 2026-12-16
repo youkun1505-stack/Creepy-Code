@@ -160,14 +160,27 @@ public class MyPlanService {
      */
     @Transactional(readOnly = true)
     public MyPlanView buildView(Plan plan) {
+        return buildView(plan, plan.getAiDraft(), plan.getValueSummary());
+    }
+
+    /**
+     * プランナーの画面（P-16 の見る画面）に出す中身を作る。作業中の版があればそれを、無ければお客様に見せている版を出す。
+     * お客様の画面では使わない（提出するまで作業中の版をお客様に見せないため。Issue #203）。
+     */
+    @Transactional(readOnly = true)
+    public MyPlanView buildPlannerView(Plan plan) {
+        return buildView(plan, plan.plannerWorkingAiDraft(), plan.plannerWorkingValueSummary());
+    }
+
+    private MyPlanView buildView(Plan plan, String aiDraft, String valueSummary) {
         boolean answersChanged = hasNewerAnswer(plan);
-        if (plan.getAiDraft() == null || plan.getValueSummary() == null) {
+        if (aiDraft == null || valueSummary == null) {
             LOGGER.error("プランの大枠か価値観の要点がありません（planId={}）", plan.getPlanId());
             return unreadable(plan, answersChanged);
         }
         try {
-            PlanDraft draft = draftJson.readDraft(plan.getAiDraft());
-            ValueSummary values = draftJson.readValues(plan.getValueSummary());
+            PlanDraft draft = draftJson.readDraft(aiDraft);
+            ValueSummary values = draftJson.readValues(valueSummary);
             List<MyPlanView.Item> items = draft.items().stream()
                     .map(item -> new MyPlanView.Item(item.item().getKey(), item.item().getLabel(), item.proposal(),
                             item.reason()))
