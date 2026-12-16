@@ -26,8 +26,10 @@ import com.creepycode.chat.dto.ChatScreen;
 import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.entity.MessageType;
+import com.creepycode.chat.entity.PlannerChatRead;
 import com.creepycode.chat.repository.ChatFileRepository;
 import com.creepycode.chat.repository.MessageRepository;
+import com.creepycode.chat.repository.PlannerChatReadRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.common.storage.FileStorageService;
@@ -55,9 +57,10 @@ class ChatServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ChatFileRepository chatFileRepository = mock(ChatFileRepository.class);
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
+    private final PlannerChatReadRepository plannerChatReadRepository = mock(PlannerChatReadRepository.class);
     private final PlanDraftJson planDraftJson = new PlanDraftJson(new ObjectMapper());
     private final ChatService service = new ChatService(planRepository, messageRepository, userRepository,
-            chatFileRepository, fileStorageService, planDraftJson);
+            chatFileRepository, fileStorageService, planDraftJson, plannerChatReadRepository);
 
     // ---- 顧客 ----
 
@@ -335,6 +338,64 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> service.findScreenForPlanner(PLANNER_ID, 99L))
                 .isInstanceOf(ChatPlanNotFoundException.class);
+    }
+
+    // ---- 「見た」の記録（P-17 を開いたとき） ----
+
+    @Test
+    void 担当プランナーがP17を開くと_記録が無ければ_プランと担当と今の時刻の行を作る() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+        when(plannerChatReadRepository.findById(PLAN_ID)).thenReturn(Optional.empty());
+        LocalDateTime before = LocalDateTime.now();
+
+        service.findScreenForPlanner(PLANNER_ID, PLAN_ID);
+
+        ArgumentCaptor<PlannerChatRead> saved = ArgumentCaptor.forClass(PlannerChatRead.class);
+        verify(plannerChatReadRepository).save(saved.capture());
+        assertThat(saved.getValue().getPlanId()).isEqualTo(PLAN_ID);
+        assertThat(saved.getValue().getPlannerId()).isEqualTo(PLANNER_ID);
+        assertThat(saved.getValue().getLastReadAt()).isBetween(before, LocalDateTime.now());
+    }
+
+    @Test
+    void 担当プランナーがP17を開くと_記録が有れば_担当と時刻を今のものに更新する() {
+        LocalDateTime old = LocalDateTime.of(2026, 12, 1, 8, 0);
+        PlannerChatRead existing = new PlannerChatRead(PLAN_ID, PLANNER_ID, old);
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+        when(plannerChatReadRepository.findById(PLAN_ID)).thenReturn(Optional.of(existing));
+        LocalDateTime before = LocalDateTime.now();
+
+        service.findScreenForPlanner(PLANNER_ID, PLAN_ID);
+
+        ArgumentCaptor<PlannerChatRead> saved = ArgumentCaptor.forClass(PlannerChatRead.class);
+        verify(plannerChatReadRepository).save(saved.capture());
+        assertThat(saved.getValue()).isSameAs(existing);
+        assertThat(saved.getValue().getPlannerId()).isEqualTo(PLANNER_ID);
+        assertThat(saved.getValue().getLastReadAt()).isAfter(old).isBetween(before, LocalDateTime.now());
+    }
+
+    @Test
+    void 担当が替わったあと_新しい担当がP17を開くと_記録の担当が新しい担当になる() {
+        PlannerChatRead existing = new PlannerChatRead(PLAN_ID, OTHER_PLANNER_ID,
+                LocalDateTime.of(2026, 12, 1, 8, 0));
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+        when(plannerChatReadRepository.findById(PLAN_ID)).thenReturn(Optional.of(existing));
+
+        service.findScreenForPlanner(PLANNER_ID, PLAN_ID);
+
+        ArgumentCaptor<PlannerChatRead> saved = ArgumentCaptor.forClass(PlannerChatRead.class);
+        verify(plannerChatReadRepository).save(saved.capture());
+        assertThat(saved.getValue().getPlannerId()).isEqualTo(PLANNER_ID);
+    }
+
+    @Test
+    void 担当外のプランナーがP17を開いても_記録は作らず_404の例外で拒む() {
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
+
+        assertThatThrownBy(() -> service.findScreenForPlanner(OTHER_PLANNER_ID, PLAN_ID))
+                .isInstanceOf(ChatPlanNotFoundException.class);
+        verify(plannerChatReadRepository, never()).findById(any());
+        verify(plannerChatReadRepository, never()).save(any());
     }
 
     // ---- 現在のプランを送る ----
