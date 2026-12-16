@@ -92,6 +92,12 @@ class PlannerPlanDetailServiceTest {
         activePlanner.setRole(UserRole.PLANNER);
         Mockito.lenient().when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
                 .thenReturn(Optional.of(activePlanner));
+        // 「担当外」のテストは、削除されていない別のプランナーが、担当 ID の違いで断られるところまで通す
+        // （削除済み・プランナー以外で断られる場合は PlanAccessServiceTest で確かめている）
+        User otherPlanner = new User();
+        otherPlanner.setRole(UserRole.PLANNER);
+        Mockito.lenient().when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(OTHER_PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(otherPlanner));
 
         plan = new Plan();
         plan.setPlanId(PLAN_ID);

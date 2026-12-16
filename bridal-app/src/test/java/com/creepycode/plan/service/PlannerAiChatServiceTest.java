@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -176,7 +177,9 @@ class PlannerAiChatServiceTest {
 
         service.sendMessage(PLANNER_ID, PLAN_ID, "相談", List.of());
 
-        verifyNoInteractions(userRepository);
+        // 利用者の表を読むのは、担当プランナーが有効かの確かめ（PlanAccessService）の1回だけ。顧客の行は読まない
+        verify(userRepository).findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER);
+        verifyNoMoreInteractions(userRepository);
         assertThat(capturedInstructions()).doesNotContain("@");
     }
 
