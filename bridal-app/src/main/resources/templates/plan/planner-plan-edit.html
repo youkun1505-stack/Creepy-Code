@@ -6,7 +6,7 @@
     <link rel="stylesheet" th:href="@{/css/plan.css}">
 </head>
 <body>
-    <!-- プランナー用のプラン編集（P-16 の編集画面）：準備中のプランだけ開ける。入力欄は JSON の文字のまま -->
+    <!-- プランナー用のプラン編集（P-16 の編集画面）：準備中のプランだけ開ける。項目ごとの入力欄で直し、保存時に JSON にする -->
     <main layout:fragment="content" class="container plan-page plan-detail">
 
         <div class="plan-myplan__head">
@@ -21,27 +21,76 @@
             更新日時：<span th:text="${#temporals.format(detail.updatedAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</span>
         </p>
 
-        <!-- 保存できなかった理由（入力の誤り）。入力した文字は下の欄に残してある -->
+        <!-- 保存できなかった理由（入力の誤り）。入力した内容は下の欄に残してある -->
         <p class="plan-notice plan-notice--error" th:if="${errorMessage != null}" role="alert">
             <span class="plan-notice__text" th:text="${errorMessage}">保存できませんでした</span>
         </p>
 
-        <!-- 編集欄。入力欄は JSON の文字のまま。項目ごとのフォームにするかは未決（#208） -->
         <section class="plan-edit" aria-label="プランの編集">
             <form class="plan-edit__form" method="post" th:action="@{/planner/plans/{id}/edit(id=${detail.planId()})}">
                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 
-                <label class="plan-edit__label" for="aiDraft">プランの大枠（JSON のまま編集します）</label>
-                <textarea class="plan-edit__input" id="aiDraft" name="aiDraft" rows="16"
-                          th:text="${edit.aiDraft()}"></textarea>
+                <!-- プランの大枠：11項目を、提案と理由の欄に分けて直す -->
+                <h2 class="plan-edit__section-title">プランの大枠</h2>
+                <p class="plan-edit__notice" th:if="${form.draftUnreadable}">保存されている大枠を読めなかったため、空の欄を出しています</p>
+                <div class="plan-edit__item" th:each="row, st : ${form.items}">
+                    <h3 class="plan-edit__item-title" th:text="${row.label}">コンセプト</h3>
 
-                <label class="plan-edit__label" for="valueSummary">お客様の価値観の要点（JSON のまま編集します）</label>
-                <textarea class="plan-edit__input" id="valueSummary" name="valueSummary" rows="10"
-                          th:text="${edit.valueSummary()}"></textarea>
+                    <label class="plan-edit__label" th:for="|items${st.index}-proposal|">提案</label>
+                    <textarea class="plan-edit__input plan-edit__input--text" rows="3"
+                              th:id="|items${st.index}-proposal|" th:name="|items[${st.index}].proposal|"
+                              th:text="${row.proposal}"></textarea>
 
+                    <label class="plan-edit__label" th:for="|items${st.index}-reason|">理由</label>
+                    <textarea class="plan-edit__input plan-edit__input--text" rows="2"
+                              th:id="|items${st.index}-reason|" th:name="|items[${st.index}].reason|"
+                              th:text="${row.reason}"></textarea>
+                </div>
+
+                <!-- お客様の価値観の要点 -->
+                <h2 class="plan-edit__section-title">お客様の価値観の要点</h2>
+                <p class="plan-edit__notice" th:if="${form.valuesUnreadable}">保存されている要点を読めなかったため、空の欄を出しています</p>
+
+                <h3 class="plan-edit__item-title">大事にしていること</h3>
+                <p class="plan-edit__hint">項目と理由を入れます。両方空の行は保存されません。</p>
+                <div class="plan-edit__row" th:each="row, st : ${form.important}">
+                    <label class="plan-edit__label" th:for="|important${st.index}-item|">項目</label>
+                    <input type="text" class="plan-edit__input plan-edit__input--text"
+                           th:id="|important${st.index}-item|" th:name="|important[${st.index}].item|"
+                           th:value="${row.item}">
+                    <label class="plan-edit__label" th:for="|important${st.index}-reason|">理由</label>
+                    <input type="text" class="plan-edit__input plan-edit__input--text"
+                           th:id="|important${st.index}-reason|" th:name="|important[${st.index}].reason|"
+                           th:value="${row.reason}">
+                </div>
+
+                <h3 class="plan-edit__item-title">削ってもよい部分</h3>
+                <p class="plan-edit__hint">項目と理由を入れます。両方空の行は保存されません。</p>
+                <div class="plan-edit__row" th:each="row, st : ${form.removable}">
+                    <label class="plan-edit__label" th:for="|removable${st.index}-item|">項目</label>
+                    <input type="text" class="plan-edit__input plan-edit__input--text"
+                           th:id="|removable${st.index}-item|" th:name="|removable[${st.index}].item|"
+                           th:value="${row.item}">
+                    <label class="plan-edit__label" th:for="|removable${st.index}-reason|">理由</label>
+                    <input type="text" class="plan-edit__input plan-edit__input--text"
+                           th:id="|removable${st.index}-reason|" th:name="|removable[${st.index}].reason|"
+                           th:value="${row.reason}">
+                </div>
+
+                <h3 class="plan-edit__item-title">削ってよい順</h3>
+                <p class="plan-edit__hint">上から順に削ります。空の行は保存されません。</p>
+                <div class="plan-edit__row" th:each="text, st : ${form.removalOrder}">
+                    <label class="plan-edit__label" th:for="|removalOrder${st.index}|" th:text="|${st.count}番目|">1番目</label>
+                    <input type="text" class="plan-edit__input plan-edit__input--text"
+                           th:id="|removalOrder${st.index}|" th:name="|removalOrder[${st.index}]|"
+                           th:value="${text}">
+                </div>
+
+                <!-- 詳細プラン：今までどおり1つの欄 -->
+                <h2 class="plan-edit__section-title">詳細プラン</h2>
                 <label class="plan-edit__label" for="plannerPlan">詳細プラン</label>
                 <textarea class="plan-edit__input" id="plannerPlan" name="plannerPlan" rows="10"
-                          th:text="${edit.plannerPlan()}"></textarea>
+                          th:text="${form.plannerPlan}"></textarea>
 
                 <p class="plan-edit__actions">
                     <button type="submit" class="btn plan-button plan-button--primary">保存する</button>

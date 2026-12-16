@@ -30,34 +30,44 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.service.LoginUser;
 import com.creepycode.common.config.SecurityConfig;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.dto.PlanEditForm;
+import com.creepycode.plan.dto.PlanEditForm.ItemRow;
 import com.creepycode.plan.dto.PlanEditInput;
 import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
 import com.creepycode.plan.dto.SimilarCaseResult;
 import com.creepycode.plan.dto.SimilarCaseView;
+import com.creepycode.plan.service.PlanDraft;
+import com.creepycode.plan.service.PlanDraftJson;
 import com.creepycode.plan.service.PlanEditException;
+import com.creepycode.plan.service.PlanEditFormConverter;
+import com.creepycode.plan.service.PlanItem;
 import com.creepycode.plan.service.PlanNotFoundException;
 import com.creepycode.plan.service.PlannerPlanDetailService;
+import com.creepycode.plan.service.ValueSummary;
 
 /**
  * プランナー用のプラン詳細（P-16）の Controller のテスト。DB は使わず、Service は偽物にする。
  * 見る画面（/planner/plans/{id}）と、編集画面（/planner/plans/{id}/edit）を両方確かめる。
  */
 @WebMvcTest(PlannerPlanDetailController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PlanEditFormConverter.class, PlanDraftJson.class})
 class PlannerPlanDetailControllerTest {
 
     private static final String PATH = "/planner/plans/10";
@@ -78,6 +88,9 @@ class PlannerPlanDetailControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private PlanDraftJson draftJson;
 
     @MockitoBean
     private PlannerPlanDetailService plannerPlanDetailService;
@@ -497,16 +510,45 @@ class PlannerPlanDetailControllerTest {
         mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("plan/planner-plan-edit"))
-                .andExpect(model().attributeExists("detail", "edit"))
+                .andExpect(model().attributeExists("detail", "form"))
                 .andExpect(content().string(containsString("<h1 class=\"plan-title\">プランを編集する</h1>")))
                 .andExpect(content().string(containsString("山田 花子")))
                 .andExpect(content().string(containsString("AI提案確認中")))
-                .andExpect(content().string(containsString("name=\"aiDraft\"")))
-                .andExpect(content().string(containsString("name=\"valueSummary\"")))
+                .andExpect(content().string(containsString("name=\"items[0].proposal\"")))
+                .andExpect(content().string(containsString("name=\"items[10].reason\"")))
+                .andExpect(content().string(containsString("name=\"important[0].item\"")))
+                .andExpect(content().string(containsString("name=\"removable[0].reason\"")))
+                .andExpect(content().string(containsString("name=\"removalOrder[0]\"")))
                 .andExpect(content().string(containsString("name=\"plannerPlan\"")))
                 .andExpect(content().string(containsString("詳細プランの文字")))
                 .andExpect(content().string(containsString("保存する")))
                 .andExpect(content().string(containsString("action=\"/planner/plans/10/edit\"")));
+    }
+
+    @Test
+    void 編集画面は_保存されている大枠と要点を_項目ごとの欄に入れて出す() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L)).thenReturn(new PlanEditView(10L, true,
+                draftJson.toDraftJson(draftWithAllItems()),
+                draftJson.toValuesJson(new ValueSummary(List.of(new ValueSummary.Point("写真", "思い出を残したい")),
+                        List.of(), List.of("引出物"))),
+                "詳細"));
+
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">提案0</textarea>")))
+                .andExpect(content().string(containsString(">理由10</textarea>")))
+                .andExpect(content().string(containsString("value=\"写真\"")))
+                .andExpect(content().string(containsString("value=\"思い出を残したい\"")))
+                .andExpect(content().string(containsString("value=\"引出物\"")))
+                .andExpect(content().string(not(containsString("保存されている大枠を読めなかった"))));
+    }
+
+    @Test
+    void 保存されている大枠が読めないときは_空の欄で開き_読めなかったことを出す() throws Exception {
+        mockMvc.perform(get(EDIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("保存されている大枠を読めなかったため、空の欄を出しています")))
+                .andExpect(content().string(containsString("保存されている要点を読めなかったため、空の欄を出しています")));
     }
 
     @Test
@@ -527,14 +569,22 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
-    void 編集画面に_保存できなかった理由と入力した文字を出す() throws Exception {
+    void 編集画面に_保存できなかった理由と入力した欄の中身を出す() throws Exception {
+        PlanEditForm form = new PlanEditForm();
+        ItemRow row = new ItemRow();
+        row.setLabel("会場");
+        row.setProposal("入力した提案");
+        row.setReason("入力した理由");
+        form.setItems(List.of(row));
+        form.setPlannerPlan("入力した詳細");
+
         mockMvc.perform(get(EDIT_PATH).with(user(PLANNER))
                         .flashAttr("errorMessage", "理由の文です")
-                        .flashAttr("edit", new PlanEditView(10L, true, "入力した大枠", "入力した要点", "入力した詳細")))
+                        .flashAttr("form", form))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("理由の文です")))
-                .andExpect(content().string(containsString("入力した大枠")))
-                .andExpect(content().string(containsString("入力した要点")))
+                .andExpect(content().string(containsString(">入力した提案</textarea>")))
+                .andExpect(content().string(containsString(">入力した理由</textarea>")))
                 .andExpect(content().string(containsString("入力した詳細")));
     }
 
@@ -560,30 +610,81 @@ class PlannerPlanDetailControllerTest {
     }
 
     @Test
-    void 担当プランナーの保存は_3項目を渡して_見る画面に戻り_保存しましたを出す() throws Exception {
-        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(PLANNER))
-                        .param("aiDraft", "大枠").param("valueSummary", "要点").param("plannerPlan", "詳細"))
+    void 担当プランナーの保存は_項目ごとの欄を今までの形のJSONにして渡し_見る画面に戻り_保存しましたを出す() throws Exception {
+        ArgumentCaptor<PlanEditInput> captor = ArgumentCaptor.forClass(PlanEditInput.class);
+
+        mockMvc.perform(全部の欄を送る(post(EDIT_PATH).with(csrf()).with(user(PLANNER))))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH))
                 .andExpect(flash().attribute("saved", true));
-        verify(plannerPlanDetailService).save(2L, 10L, new PlanEditInput("大枠", "要点", "詳細"));
+
+        verify(plannerPlanDetailService).save(eq(2L), eq(10L), captor.capture());
+        PlanEditInput saved = captor.getValue();
+        assertTrue(saved.aiDraft().startsWith("{\"items\":[{\"key\":\"concept\",\"proposal\":\"提案0\",\"reason\":\"理由0\"},"));
+        assertTrue(saved.aiDraft().contains("{\"key\":\"budget\",\"proposal\":\"提案10\",\"reason\":\"理由10\"}"));
+        assertEquals("{\"important\":[{\"item\":\"写真\",\"reason\":\"思い出を残したい\"}],"
+                + "\"removable\":[{\"item\":\"引出物\",\"reason\":\"\"}],\"removalOrder\":[\"引出物\"]}", saved.valueSummary());
+        assertEquals("詳細", saved.plannerPlan());
+        assertEquals(11, draftJson.readDraft(saved.aiDraft()).items().size());
+        assertEquals(1, draftJson.readValues(saved.valueSummary()).important().size());
     }
 
     @Test
-    void 保存できなかったときは_理由と入力を_編集画面に戻す() throws Exception {
-        PlanEditInput input = new PlanEditInput("新しい大枠", "新しい要点", "新しい詳細");
-        doThrow(new PlanEditException("プランの大枠を入力してください"))
-                .when(plannerPlanDetailService).save(2L, 10L, input);
-        when(plannerPlanDetailService.findEdit(2L, 10L))
-                .thenReturn(new PlanEditView(10L, true, "古い大枠", "古い要点", "古い詳細"));
-
-        mockMvc.perform(post(EDIT_PATH).with(csrf()).with(user(PLANNER))
-                        .param("aiDraft", "新しい大枠").param("valueSummary", "新しい要点").param("plannerPlan", "新しい詳細"))
+    void 入力の誤りは_何も保存せず_理由と入力した欄を付けて編集画面に戻す() throws Exception {
+        MvcResult result = mockMvc.perform(全部の欄を送る(post(EDIT_PATH).with(csrf()).with(user(PLANNER)), 2))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(EDIT_PATH))
-                .andExpect(flash().attribute("errorMessage", "プランの大枠を入力してください"))
-                .andExpect(flash().attribute("edit",
-                        new PlanEditView(10L, true, "新しい大枠", "新しい要点", "新しい詳細")));
+                .andExpect(flash().attribute("errorMessage", "会場の提案を入力してください"))
+                .andReturn();
+
+        verify(plannerPlanDetailService, never()).save(any(), any(), any());
+        PlanEditForm form = (PlanEditForm) result.getFlashMap().get("form");
+        assertEquals("提案0", form.getItems().get(0).getProposal());
+        assertEquals("コンセプト", form.getItems().get(0).getLabel());
+        assertEquals("詳細", form.getPlannerPlan());
+    }
+
+    @Test
+    void 保存のときに_サービスが上限などで断ったら_理由と入力した欄を付けて編集画面に戻す() throws Exception {
+        doThrow(new PlanEditException("プランの大枠は10000文字以内で入力してください"))
+                .when(plannerPlanDetailService).save(eq(2L), eq(10L), any(PlanEditInput.class));
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, true, "{}", "{}", ""));
+
+        MvcResult result = mockMvc.perform(全部の欄を送る(post(EDIT_PATH).with(csrf()).with(user(PLANNER))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(EDIT_PATH))
+                .andExpect(flash().attribute("errorMessage", "プランの大枠は10000文字以内で入力してください"))
+                .andReturn();
+
+        assertEquals("提案3", ((PlanEditForm) result.getFlashMap().get("form")).getItems().get(3).getProposal());
+    }
+
+    /** 11項目と要点と詳細プランを、画面の欄の名前どおりに送る（誤りの無い入力）。 */
+    private static MockHttpServletRequestBuilder 全部の欄を送る(MockHttpServletRequestBuilder request) {
+        return 全部の欄を送る(request, -1);
+    }
+
+    /** 同じ。blankIndex 番目の項目の提案だけ空で送る（-1 なら空にしない）。 */
+    private static MockHttpServletRequestBuilder 全部の欄を送る(MockHttpServletRequestBuilder request, int blankIndex) {
+        for (int i = 0; i < PlanItem.values().length; i++) {
+            request.param("items[" + i + "].proposal", i == blankIndex ? "" : "提案" + i)
+                    .param("items[" + i + "].reason", "理由" + i);
+        }
+        return request.param("important[0].item", "写真").param("important[0].reason", "思い出を残したい")
+                .param("removable[0].item", "引出物").param("removable[0].reason", "")
+                .param("removalOrder[0]", "引出物")
+                .param("plannerPlan", "詳細");
+    }
+
+    /** 11項目の大枠（テスト用。各項目は「提案n」「理由n」）。 */
+    private static PlanDraft draftWithAllItems() {
+        List<PlanDraft.Item> items = new ArrayList<>();
+        PlanItem[] all = PlanItem.values();
+        for (int i = 0; i < all.length; i++) {
+            items.add(new PlanDraft.Item(all[i], "提案" + i, "理由" + i));
+        }
+        return new PlanDraft(items);
     }
 
     @Test
