@@ -26,6 +26,7 @@ import com.creepycode.plan.service.PlannerPlanDetailService;
  * 担当外・存在しないプランは PlannerPlanDetailService が PlanNotFoundException を投げ、404 で返る。
  * 編集画面で準備中以外のプランを開く・保存するときは、何もせず見る画面に理由を出して戻す。
  * 保存に失敗したとき（入力の誤り）は、理由と入力した欄を付けて編集画面に戻す。
+ * 保存した内容は「提出」（/submit）するまでお客様には出ない（Issue #203）。
  */
 @Controller
 public class PlannerPlanDetailController {
@@ -100,6 +101,22 @@ public class PlannerPlanDetailController {
             redirectAttributes.addFlashAttribute("form", planEditFormConverter.withItemNames(form));
             return "redirect:/planner/plans/" + planId + "/edit";
         }
+    }
+
+    /**
+     * お客様に提出する。成功なら見る画面に戻して「提出しました」、準備中以外（二重に押したときを含む）なら理由を出して戻す。
+     * 担当外・存在しないプランは PlanNotFoundException（404）になり、何も書き換えない。
+     */
+    @PostMapping("/planner/plans/{planId}/submit")
+    public String submit(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            plannerPlanDetailService.submit(loginUser.getUserId(), planId);
+            redirectAttributes.addFlashAttribute("submitted", true);
+        } catch (PlanEditException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return redirectToDetail(planId);
     }
 
     @InitBinder("form")

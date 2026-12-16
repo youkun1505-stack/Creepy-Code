@@ -64,7 +64,7 @@
                     <h2 class="admin-panel__title"><span class="admin-hub__code">P-23</span>プランナー管理</h2>
                     <p class="admin-hub__desc" id="adminDescP23">担当件数と稼働状況をプランナーごとに一覧表示し、担当未定のプランに担当を割り当てます。</p>
                     <p class="admin-hub__count" id="adminCountP23">担当未定のプラン <strong th:text="${summary.unassignedPlanCount}">--</strong> 件</p>
-                    <a class="btn btn-outline-primary btn-sm" th:href="@{/admin/planners}">プランナー管理を開く</a>
+                    <a class="admin-action-button admin-action-button--secondary" th:href="@{/admin/planners}">プランナー管理を開く</a>
                 </section>
 
                 <section class="admin-panel" role="tabpanel" id="adminPanelP24" aria-labelledby="adminTabP24">

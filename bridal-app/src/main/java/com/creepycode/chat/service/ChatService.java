@@ -28,10 +28,11 @@ import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.common.storage.StoredFile;
 import com.creepycode.common.storage.StoredFileType;
 import com.creepycode.plan.entity.Plan;
-import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 import com.creepycode.plan.service.PlanDraft;
 import com.creepycode.plan.service.PlanDraftFormatException;
 import com.creepycode.plan.service.PlanDraftJson;
+import com.creepycode.plan.service.PlanNotFoundException;
 
 /**
  * チャット（P-14 顧客・P-17 プランナー）のメッセージと添付ファイルの一覧・送信・ダウンロード。権限の確認もここで行う。
@@ -64,17 +65,17 @@ public class ChatService {
     /** プランの送信で、大枠の提案を切る文字数（この文字数までを送る）。 */
     private static final int MAX_PROPOSAL_LENGTH = 40;
 
-    private final PlanRepository planRepository;
+    private final PlanAccessService planAccessService;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final ChatFileRepository chatFileRepository;
     private final FileStorageService fileStorageService;
     private final PlanDraftJson planDraftJson;
 
-    public ChatService(PlanRepository planRepository, MessageRepository messageRepository,
+    public ChatService(PlanAccessService planAccessService, MessageRepository messageRepository,
             UserRepository userRepository, ChatFileRepository chatFileRepository,
             FileStorageService fileStorageService, PlanDraftJson planDraftJson) {
-        this.planRepository = planRepository;
+        this.planAccessService = planAccessService;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.chatFileRepository = chatFileRepository;
@@ -187,20 +188,19 @@ public class ChatService {
     }
 
     private Plan findCustomerPlan(Long userId) {
-        if (userId == null) {
+        try {
+            return planAccessService.requireCustomerLatestPlan(userId);
+        } catch (PlanNotFoundException e) {
             throw new ChatPlanNotFoundException();
         }
-        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
-                .orElseThrow(ChatPlanNotFoundException::new);
     }
 
     private Plan findAssignedPlan(Long plannerId, Long planId) {
-        if (plannerId == null || planId == null) {
+        try {
+            return planAccessService.requireAssignedPlan(plannerId, planId);
+        } catch (PlanNotFoundException e) {
             throw new ChatPlanNotFoundException();
         }
-        return planRepository.findById(planId)
-                .filter(plan -> plannerId.equals(plan.getPlannerId()))
-                .orElseThrow(ChatPlanNotFoundException::new);
     }
 
     /**

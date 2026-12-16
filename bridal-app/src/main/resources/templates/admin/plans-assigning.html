@@ -17,27 +17,29 @@
 
         <p th:if="${#lists.isEmpty(plans)}">いま、担当プランナーを待っているプランはありません。</p>
 
-        <table class="table" th:unless="${#lists.isEmpty(plans)}">
-            <thead>
-                <tr>
-                    <th scope="col">プラン番号</th>
-                    <th scope="col">お客様</th>
-                    <th scope="col">アサイン中になった日時</th>
-                    <th scope="col">操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="plan : ${plans}">
-                    <td th:text="${plan.planId()}">1</td>
-                    <td th:text="${plan.customerName()}">テスト 顧客</td>
-                    <td th:text="${#temporals.format(plan.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/12/01 10:00</td>
-                    <td>
-                        <a class="btn btn-outline-primary btn-sm" th:href="@{/admin/plans/{id}/assign(id=${plan.planId()})}">開いて割り当てる</a>
-                        <a class="admin-assign__link" th:href="@{/admin/plans/{id}(id=${plan.planId()})}">プラン詳細を見る</a>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(plans)}">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">プラン番号</th>
+                        <th scope="col">お客様</th>
+                        <th scope="col">アサイン中になった日時</th>
+                        <th scope="col">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="plan : ${plans}">
+                        <td th:text="${plan.planId()}">1</td>
+                        <td th:text="${plan.customerName()}">テスト 顧客</td>
+                        <td th:text="${#temporals.format(plan.sentAt(), 'yyyy/MM/dd HH:mm')}">2026/12/01 10:00</td>
+                        <td>
+                            <a class="admin-action-button admin-action-button--secondary" th:href="@{/admin/plans/{id}/assign(id=${plan.planId()})}">開いて割り当てる</a>
+                            <a class="admin-assign__link" th:href="@{/admin/plans/{id}(id=${plan.planId()})}">プラン詳細を見る</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
         <p><a th:href="@{/admin/planners}">プランナー管理に戻る</a></p>
     </main>

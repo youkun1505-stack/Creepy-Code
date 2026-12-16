@@ -1,7 +1,6 @@
 /* 満足度評価の画面（P-21・P-22）用。色・文字の大きさ・角の丸さは common.css の変数を使う */
 
 .evaluation-page {
-    max-width: 720px;
     padding-top: 2rem;
     padding-bottom: 2rem;
 }

@@ -12,6 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.plan.dto.HubState;
@@ -29,10 +32,16 @@ class HubStateServiceTest {
 
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final PlanRepository planRepository = mock(PlanRepository.class);
-    private final HubStateService service = new HubStateService(answerRepository, planRepository);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
+    private final HubStateService service = new HubStateService(answerRepository, planAccessService);
 
     @BeforeEach
     void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
         when(answerRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
     }

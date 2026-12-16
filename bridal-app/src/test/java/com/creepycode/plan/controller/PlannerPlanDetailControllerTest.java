@@ -51,6 +51,8 @@ import com.creepycode.plan.dto.PlanEditInput;
 import com.creepycode.plan.dto.PlanEditView;
 import com.creepycode.plan.dto.PlannerChatMessageView;
 import com.creepycode.plan.dto.PlannerPlanDetail;
+import com.creepycode.plan.dto.SimilarCaseResult;
+import com.creepycode.plan.dto.SimilarCaseView;
 import com.creepycode.plan.service.PlanDraft;
 import com.creepycode.plan.service.PlanDraftJson;
 import com.creepycode.plan.service.PlanEditException;
@@ -148,6 +150,23 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(content().string(containsString("写真")))
                 .andExpect(content().string(containsString("思い出を残したい")))
                 .andExpect(content().string(containsString("削ってよい順")));
+    }
+
+    @Test
+    void 類似事例の要約と質問案は文字として表示しHTMLは実行できない() throws Exception {
+        PlannerPlanDetail original = new PlannerPlanDetail(10L, "山田 花子", "AI提案確認中", UPDATED_AT,
+                unreadableView(), List.of(), List.of(), "",
+                new SimilarCaseResult(true, "", List.of(new SimilarCaseView(
+                        "<script>alert(1)</script>要約", List.of("<img src=x onerror=alert(1)>質問")))));
+        when(plannerPlanDetailService.findDetail(2L, 10L)).thenReturn(original);
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("似た条件の事例")))
+                .andExpect(content().string(containsString("&lt;script&gt;alert(1)&lt;/script&gt;要約")))
+                .andExpect(content().string(containsString("&lt;img src=x onerror=alert(1)&gt;質問")))
+                .andExpect(content().string(not(containsString("<script>alert(1)</script>"))))
+                .andExpect(content().string(not(containsString("<img src=x onerror=alert(1)>"))));
     }
 
     @Test
@@ -376,6 +395,93 @@ class PlannerPlanDetailControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("プランを編集する"))))
                 .andExpect(content().string(not(containsString("/planner/plans/10/edit"))));
+    }
+
+    // ---- ［お客様に提出する］（Issue #203） ----
+
+    private static final String SUBMIT_PATH = "/planner/plans/10/submit";
+    private static final String OTHER_SUBMIT_PATH = "/planner/plans/99/submit";
+
+    @Test
+    void 見る画面は_準備中のプランだけ_提出のフォームをCSRFの印つきで塗りのボタンで出す() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/planner/plans/10/submit\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andReturn().getResponse().getContentAsString();
+
+        Matcher button = Pattern.compile("<button\\b([^>]*)>お客様に提出する</button>").matcher(html);
+        assertTrue(button.find(), "提出のボタンがある");
+        assertTrue(button.group(1).contains("plan-button--primary"), "提出は塗りのボタン");
+        // 提出すると編集できなくなるので、送る前に確認を出す
+        assertTrue(html.contains("window.confirm("), "送る前に確認を出す");
+    }
+
+    @Test
+    void 準備中以外のプランは_見る画面に_提出のフォームを出さない() throws Exception {
+        when(plannerPlanDetailService.findEdit(2L, 10L))
+                .thenReturn(new PlanEditView(10L, false, "{}", "{}", "詳細"));
+
+        mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("お客様に提出する"))))
+                .andExpect(content().string(not(containsString("/planner/plans/10/submit"))));
+    }
+
+    @Test
+    void 提出すると_見る画面に戻して提出しましたと出す() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("submitted", true));
+
+        verify(plannerPlanDetailService).submit(2L, 10L);
+    }
+
+    @Test
+    void 提出したあとの見る画面に_提出しましたと出す() throws Exception {
+        mockMvc.perform(get(PATH).with(user(PLANNER)).flashAttr("submitted", true))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("お客様に提出しました")));
+    }
+
+    @Test
+    void 準備中以外や二重に押したときは_何もせず見る画面に理由を出す() throws Exception {
+        doThrow(new PlanEditException("担当プランナーが準備中のプランだけ提出できます"))
+                .when(plannerPlanDetailService).submit(2L, 10L);
+
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH))
+                .andExpect(flash().attribute("errorMessage", "担当プランナーが準備中のプランだけ提出できます"))
+                .andExpect(flash().attributeCount(1));
+    }
+
+    @Test
+    void 担当外や存在しないプランの提出は_404になる() throws Exception {
+        doThrow(new PlanNotFoundException()).when(plannerPlanDetailService).submit(2L, 99L);
+
+        mockMvc.perform(post(OTHER_SUBMIT_PATH).with(user(PLANNER)).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void CSRFの印が無い提出は_403になり_提出しない() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(user(PLANNER)))
+                .andExpect(status().isForbidden());
+
+        verify(plannerPlanDetailService, never()).submit(any(), any());
+    }
+
+    @Test
+    void 提出は_ログインと役割を守り_お客様と管理者は403で提出しない() throws Exception {
+        mockMvc.perform(post(SUBMIT_PATH).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/auth/login"));
+        mockMvc.perform(post(SUBMIT_PATH).with(user(CUSTOMER)).with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post(SUBMIT_PATH).with(user(ADMIN)).with(csrf())).andExpect(status().isForbidden());
+
+        verify(plannerPlanDetailService, never()).submit(any(), any());
     }
 
     @Test

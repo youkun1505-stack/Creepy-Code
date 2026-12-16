@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +28,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatAttachment;
 import com.creepycode.chat.dto.ChatFileDownload;
@@ -40,6 +43,7 @@ import com.creepycode.common.storage.StoredFileType;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 import com.creepycode.plan.service.PlanDraftJson;
 
 /**
@@ -67,6 +71,18 @@ class ChatAttachmentServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ChatFileRepository chatFileRepository = mock(ChatFileRepository.class);
 
+    @BeforeEach
+    void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(CUSTOMER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+        User planner = new User();
+        planner.setRole(UserRole.PLANNER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(planner));
+    }
+
     private Path storageRoot() throws IOException {
         Path root = tempDir.resolve("uploads");
         Files.createDirectories(root);
@@ -74,8 +90,9 @@ class ChatAttachmentServiceTest {
     }
 
     private ChatService service() throws IOException {
-        return new ChatService(planRepository, messageRepository, userRepository, chatFileRepository,
-                new FileStorageService(storageRoot().toString()), new PlanDraftJson(new ObjectMapper()));
+        return new ChatService(new PlanAccessService(planRepository, userRepository), messageRepository, userRepository,
+                chatFileRepository, new FileStorageService(storageRoot().toString()),
+                new PlanDraftJson(new ObjectMapper()));
     }
 
     // ---- 送信 ----

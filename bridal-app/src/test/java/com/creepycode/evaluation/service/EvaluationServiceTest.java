@@ -12,11 +12,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.evaluation.dto.EvaluationTarget;
 import com.creepycode.evaluation.dto.LatestPlannerEvaluation;
 import com.creepycode.evaluation.entity.AppEvaluation;
@@ -28,6 +32,7 @@ import com.creepycode.evaluation.repository.PlannerEvaluationRepository;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * 顧客の満足度評価の保存（EvaluationService）のテスト。DB は使わず、Repository は偽物にする。
@@ -40,11 +45,21 @@ class EvaluationServiceTest {
     private static final String NO_COMMENT = null;
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
     private final PlannerEvaluationRepository plannerEvaluationRepository = mock(PlannerEvaluationRepository.class);
     private final AppEvaluationRepository appEvaluationRepository = mock(AppEvaluationRepository.class);
     private final EvalCommentRepository evalCommentRepository = mock(EvalCommentRepository.class);
-    private final EvaluationService service = new EvaluationService(planRepository, plannerEvaluationRepository,
+    private final EvaluationService service = new EvaluationService(planAccessService, plannerEvaluationRepository,
             appEvaluationRepository, evalCommentRepository);
+
+    @BeforeEach
+    void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+    }
 
     @Test
     void 初回のプランナー評価は_枝番1で保存される() {

@@ -1,7 +1,6 @@
 /* チャット画面（P-14・P-17）用。色と文字の大きさは common.css の変数を使う */
 
 .chat-page {
-    max-width: 720px;
     padding-top: 2rem;
     padding-bottom: 2rem;
 }

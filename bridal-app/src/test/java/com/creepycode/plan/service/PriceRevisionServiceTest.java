@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,6 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 
 import com.creepycode.plan.dto.PriceRevisionSummaryDto;
 import com.creepycode.plan.entity.Plan;
@@ -41,6 +47,9 @@ class PriceRevisionServiceTest {
     private PlanRepository planRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private PlanOptionRepository planOptionRepository;
 
     @Mock
@@ -50,7 +59,13 @@ class PriceRevisionServiceTest {
 
     @BeforeEach
     void setUp() {
-        priceRevisionService = new PriceRevisionService(planRepository, planOptionRepository, priceMasterRepository);
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        lenient().when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(1L, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+        priceRevisionService = new PriceRevisionService(
+                new PlanAccessService(planRepository, userRepository),
+                planRepository, planOptionRepository, priceMasterRepository);
     }
 
     @Test
@@ -61,7 +76,7 @@ class PriceRevisionServiceTest {
         plan.setPlanId(10L);
         plan.setUserId(1L);
         plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
-        when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
+        when(planRepository.findByPlanIdAndUserId(10L, 1L)).thenReturn(Optional.of(plan));
 
         // オプション準備（旧単価: チャペル 180,000円, コース 12,000円）
         PlanOption opt1 = new PlanOption(10L, 1L, 1, 180000, false);
@@ -87,7 +102,7 @@ class PriceRevisionServiceTest {
 
         when(priceMasterRepository.findAllByDeletedAtIsNullOrderByItemIdAsc()).thenReturn(List.of(pm1, pm2));
 
-        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L);
+        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L, 1L);
 
         assertTrue(result.isHasRevisions(), "改定ありと判定されること");
         assertEquals(1, result.getRevisedItemCount(), "改定対象アイテムは1件であること");
@@ -103,7 +118,7 @@ class PriceRevisionServiceTest {
         plan.setPlanId(10L);
         plan.setUserId(1L);
         plan.setStatus(PlanStatus.CUSTOMER_DRAFT_REVIEW);
-        when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
+        when(planRepository.findByPlanIdAndUserId(10L, 1L)).thenReturn(Optional.of(plan));
 
         PlanOption opt1 = new PlanOption(10L, 1L, 1, 200000, false);
         opt1.setOptionId(101L);
@@ -118,7 +133,7 @@ class PriceRevisionServiceTest {
 
         when(priceMasterRepository.findAllByDeletedAtIsNullOrderByItemIdAsc()).thenReturn(List.of(pm1));
 
-        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L);
+        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L, 1L);
 
         assertFalse(result.isHasRevisions(), "改定なしと判定されること");
         assertEquals(0, result.getRevisedItemCount());
@@ -133,7 +148,7 @@ class PriceRevisionServiceTest {
         plan.setUserId(1L);
         plan.setStatus(PlanStatus.AGREED);
         plan.setAgreedAt(LocalDateTime.now().minusDays(1));
-        when(planRepository.findById(10L)).thenReturn(Optional.of(plan));
+        when(planRepository.findByPlanIdAndUserId(10L, 1L)).thenReturn(Optional.of(plan));
 
         PlanOption opt1 = new PlanOption(10L, 1L, 1, 150000, false); // 旧単価
         opt1.setOptionId(101L);
@@ -148,7 +163,7 @@ class PriceRevisionServiceTest {
 
         when(priceMasterRepository.findAllByDeletedAtIsNullOrderByItemIdAsc()).thenReturn(List.of(pm1));
 
-        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L);
+        PriceRevisionSummaryDto result = priceRevisionService.checkRevisions(10L, 1L);
 
         assertTrue(result.isAgreed(), "合意済みであること");
         assertFalse(result.isHasRevisions(), "合意済みのため価格改定対象外（false）となること");

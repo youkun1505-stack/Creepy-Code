@@ -37,6 +37,7 @@ import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.hearing.service.AiChatService.DeepDiveState;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.plan.service.MyPlanService;
 
 /**
@@ -386,6 +387,37 @@ class AiChatDeepDiveTest {
     }
 
     @Test
+    void 担当プランナーが準備中のときは_深掘りの指示にプランを入れない() {
+        Plan plan = mock(Plan.class);
+        when(plan.getStatus()).thenReturn(PlanStatus.PLANNER_PREPARING);
+        when(myPlanService.findPlan(USER_ID)).thenReturn(Optional.of(plan));
+        givenHistory(round(1));
+        List<String> instructions = captureInstructions("次の質問");
+
+        liveService.answerDeepDive(USER_ID, "答え", null);
+
+        assertThat(instructions.get(0)).doesNotContain("今のプラン");
+        verify(myPlanService, never()).buildView(any());
+    }
+
+    @Test
+    void 合意済みのときは_深掘りの指示に詳細プランだけを入れる() {
+        Plan plan = mock(Plan.class);
+        when(plan.getStatus()).thenReturn(PlanStatus.AGREED);
+        when(plan.getPlannerPlan()).thenReturn("担当プランナーの詳細プラン（深掘り）");
+        when(myPlanService.findPlan(USER_ID)).thenReturn(Optional.of(plan));
+        givenHistory(round(1));
+        List<String> instructions = captureInstructions("次の質問");
+
+        liveService.answerDeepDive(USER_ID, "答え", null);
+
+        assertThat(instructions.get(0))
+                .contains("【今のプラン（担当プランナーの詳細プラン）】", "担当プランナーの詳細プラン（深掘り）")
+                .doesNotContain("【今のプラン（AI が作った提案）】");
+        verify(myPlanService, never()).buildView(any());
+    }
+
+    @Test
     void プランが無ければ_深掘りの指示にプランを入れず_仮のプランも作らない() {
         givenHistory(round(1));
         List<String> instructions = captureInstructions("次の質問");
@@ -570,6 +602,8 @@ class AiChatDeepDiveTest {
 
     private void givenPlan() {
         Plan plan = mock(Plan.class);
+        // AI の大枠と価値観の要点を AI に渡す状態（AI提案確認中）にする（#234：渡す中身は状態で変わる）
+        when(plan.getStatus()).thenReturn(PlanStatus.CUSTOMER_DRAFT_REVIEW);
         when(myPlanService.findPlan(USER_ID)).thenReturn(Optional.of(plan));
         MyPlanView view = new MyPlanView("AI提案の確認中", true,
                 List.of(new MyPlanView.Item("food", "料理", "和食中心の提案", "季節の素材を使うため")),
