@@ -250,3 +250,108 @@
     margin: 0.25rem 0 0;
     font-size: var(--font-size-small);
 }
+
+/* プランの合意（Issue #124）：P-14 の合意の欄と、確認画面の価格改定の表 */
+.chat-agree {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.chat-agree-form {
+    margin-bottom: 1.5rem;
+}
+
+.chat-revision {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+}
+
+/* 表が画面の幅より広いときは、表の中だけ横に動かす（375px で画面ごと横に動かさない） */
+.chat-revision__scroll {
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+
+.chat-revision__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.chat-revision__table th,
+.chat-revision__table td {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.chat-revision__table tfoot th,
+.chat-revision__table tfoot td {
+    font-weight: 700;
+}
+
+.chat-revision__table .chat-revision__num {
+    text-align: right;
+}
+
+/* 同意のチェック：押すところを高さ 44px 以上にする */
+.chat-revision__confirm {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.chat-revision__confirm input {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+/* スマホの幅では、価格改定の表を1項目ずつの縦並びにする（横に動かさなくても、差額と合計まで見えるように） */
+@media (max-width: 575.98px) {
+    .chat-revision__table thead {
+        display: none;
+    }
+
+    .chat-revision__table tbody tr {
+        display: block;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--color-rule);
+    }
+
+    .chat-revision__table tbody td {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.25rem 0;
+        border-bottom: none;
+        white-space: normal;
+    }
+
+    .chat-revision__table tbody td::before {
+        content: attr(data-label);
+        color: var(--color-text-sub);
+        font-size: var(--font-size-small);
+    }
+
+    .chat-revision__table tfoot tr {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: 1px solid var(--color-rule);
+    }
+
+    .chat-revision__table tfoot th,
+    .chat-revision__table tfoot td {
+        padding: 0.5rem 0;
+        border-bottom: none;
+        white-space: normal;
+    }
+}

@@ -93,13 +93,15 @@ public class ChatService {
     }
 
     /**
-     * 顧客のチャット画面の中身を作る（担当プランナーが決まっているか・メッセージ一覧）。
+     * 顧客のチャット画面の中身を作る（担当プランナーが決まっているか・メッセージ一覧・合意できるか・合意済みか）。
      * プランが無いときは ChatPlanNotFoundException（画面では説明に変える）。担当未定でも一覧は返す。
+     * 合意できるかの決まりは PlanAgreementService.isAgreeable と同じ（お客様確認中で、担当が決まっている）。
      */
     @Transactional(readOnly = true)
     public ChatScreen findScreenForCustomer(Long userId) {
         Plan plan = findCustomerPlan(userId);
-        return new ChatScreen(plan.getPlannerId() != null, toRows(plan.getPlanId(), userId));
+        return new ChatScreen(plan.getPlannerId() != null, toRows(plan.getPlanId(), userId),
+                PlanAgreementService.isAgreeable(plan), plan.isAgreed());
     }
 
     /**

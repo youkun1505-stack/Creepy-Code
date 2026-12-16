@@ -131,6 +131,34 @@ class ChatControllerTest {
                 .andExpect(content().string(not(containsString("action=\"/chat/messages\""))));
     }
 
+    // ---- プランの合意（Issue #124） ----
+
+    @Test
+    void 合意できるときだけ_このプランで合意するのリンクを出す() throws Exception {
+        when(chatService.findScreenForCustomer(1L)).thenReturn(new ChatScreen(true, List.of(), true, false));
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/chat/agree\"")))
+                .andExpect(content().string(containsString("このプランで合意する")))
+                .andExpect(content().string(not(containsString("このプランは合意済みです"))));
+
+        when(chatService.findScreenForCustomer(1L)).thenReturn(new ChatScreen(true, List.of(), false, false));
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("href=\"/chat/agree\""))));
+    }
+
+    @Test
+    void 合意済みなら_合意のリンクは出さず_満足度評価への案内を出す() throws Exception {
+        when(chatService.findScreenForCustomer(1L)).thenReturn(new ChatScreen(true, List.of(), false, true));
+
+        mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("このプランは合意済みです")))
+                .andExpect(content().string(containsString("href=\"/evaluation/planner\"")))
+                .andExpect(content().string(not(containsString("href=\"/chat/agree\""))));
+    }
+
     // ---- 送信 ----
 
     @Test

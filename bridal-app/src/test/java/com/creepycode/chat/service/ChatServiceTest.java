@@ -105,6 +105,38 @@ class ChatServiceTest {
     }
 
     @Test
+    void 顧客の画面は_お客様確認中で担当が決まっていれば合意できると返す() {
+        Plan plan = plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID);
+        plan.setStatus(PlanStatus.CUSTOMER_REVIEWING);
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan));
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
+
+        ChatScreen screen = service.findScreenForCustomer(CUSTOMER_ID);
+
+        assertThat(screen.agreeable()).isTrue();
+        assertThat(screen.agreed()).isFalse();
+    }
+
+    @Test
+    void 顧客の画面は_準備中なら合意できず_合意済みなら合意済みと返す() {
+        Plan preparing = plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID);
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(preparing));
+        when(messageRepository.findByPlanIdOrderBySentAtAscMessageIdAsc(PLAN_ID)).thenReturn(List.of());
+
+        ChatScreen preparingScreen = service.findScreenForCustomer(CUSTOMER_ID);
+        assertThat(preparingScreen.agreeable()).isFalse();
+        assertThat(preparingScreen.agreed()).isFalse();
+
+        Plan agreed = plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID);
+        agreed.setStatus(PlanStatus.AGREED);
+        when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(agreed));
+
+        ChatScreen agreedScreen = service.findScreenForCustomer(CUSTOMER_ID);
+        assertThat(agreedScreen.agreeable()).isFalse();
+        assertThat(agreedScreen.agreed()).isTrue();
+    }
+
+    @Test
     void 顧客の送信は_送信者を顧客本人にして_前後の空白を取った本文を保存する() {
         when(planRepository.findFirstByUserIdOrderByCreatedAtDesc(CUSTOMER_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
