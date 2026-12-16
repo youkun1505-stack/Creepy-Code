@@ -14,6 +14,7 @@
     --color-main-soft: #f3e8ea;
     --color-rule: #eadcdf;
     --color-surface: #ffffff;
+    --color-danger: #b02a37;
     /* 全画面共通のフォント。見出しは明朝、本文・ボタンはゴシック（layout.html で読み込む） */
     --font-heading: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
     --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
@@ -29,6 +30,42 @@
 body {
     color: var(--color-text);
     font-family: var(--font-body);
+}
+
+@media (max-width: 575.98px) {
+    :root {
+        --font-size-small: 1rem;
+    }
+
+    body :is(small, .small) {
+        font-size: 1rem;
+    }
+}
+
+body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, textarea) {
+    font-size: 1rem;
+    min-height: 44px;
+}
+
+button:not(.btn-close),
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+a.btn,
+.btn {
+    min-height: 44px;
+}
+
+.btn-close {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+:where(a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]),
+select:not(:disabled), textarea:not(:disabled), summary,
+[tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid var(--color-main-dark);
+    outline-offset: 3px;
 }
 
 h1,
@@ -60,7 +97,7 @@ h3 {
     font-weight: 700;
     letter-spacing: 0.04em;
     text-decoration: none;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .site-header__title:hover {
@@ -71,6 +108,7 @@ h3 {
 
 .site-header__member {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
     margin-left: auto;
@@ -78,7 +116,7 @@ h3 {
 
 .site-header__name {
     font-weight: 700;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .site-header__logout {
@@ -127,7 +165,7 @@ h3 {
     }
 }
 
-/* スマホでは会員名を少し小さくして、1行に収める */
+/* スマホでは会員名を少し小さくし、長い名前は折り返す */
 @media (max-width: 575.98px) {
     .site-header__title {
         font-size: 1.125rem;
@@ -143,7 +181,6 @@ h3 {
 }
 
 .site-main {
-    max-width: 720px;
     padding-top: 2rem;
     padding-bottom: 3rem;
 }

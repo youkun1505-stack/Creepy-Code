@@ -27,7 +27,9 @@ import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.plan.entity.Plan;
+import com.creepycode.plan.entity.PlanAssignment;
 import com.creepycode.plan.entity.PlanStatus;
+import com.creepycode.plan.repository.PlanAssignmentRepository;
 import com.creepycode.plan.repository.PlanRepository;
 import com.creepycode.plan.service.PlanDraftJson;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,13 +47,15 @@ class AdminPlanAssignServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC);
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final PlanAssignmentRepository planAssignmentRepository = mock(PlanAssignmentRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AiChatService aiChatService = mock(AiChatService.class);
     private final AdminPlanAssignService service = new AdminPlanAssignService(
-            planRepository, userRepository, new PlanDraftJson(new ObjectMapper()), aiChatService, CLOCK);
+            planRepository, planAssignmentRepository, userRepository, new PlanDraftJson(new ObjectMapper()),
+            aiChatService, CLOCK);
 
     @Test
-    void 正常_プランナーアサイン中のプランに割り当てると_担当と状態と日時が入る() {
+    void 正常_プランナーアサイン中のプランに割り当てると_担当と状態と日時と履歴が入る() {
         Plan plan = plan(PLAN_ID, PlanStatus.PLANNER_ASSIGNING);
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
@@ -65,6 +69,12 @@ class AdminPlanAssignServiceTest {
         // 保存内容は、条件付き更新に渡した引数で確かめる（担当・状態・割り当て日時・更新日時）
         verify(planRepository).assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
                 PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW);
+        verify(planAssignmentRepository).closeActiveAssignments(PLAN_ID, NOW);
+        verify(planAssignmentRepository).save(org.mockito.ArgumentMatchers.argThat(history ->
+                PLAN_ID.equals(history.getPlanId())
+                        && PLANNER_ID.equals(history.getPlannerId())
+                        && NOW.equals(history.getAssignedAt())
+                        && history.getUnassignedAt() == null));
     }
 
     @Test
@@ -81,6 +91,7 @@ class AdminPlanAssignServiceTest {
         assertThat(status).isEqualTo(AssignStatus.NOT_ASSIGNING);
         verify(planRepository).assignPlannerIfAssigning(PLAN_ID, PLANNER_ID,
                 PlanStatus.PLANNER_ASSIGNING, PlanStatus.PLANNER_PREPARING, NOW);
+        verify(planAssignmentRepository, never()).save(any(PlanAssignment.class));
     }
 
     @Test

@@ -11,10 +11,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.entity.PlannerChatRead;
 import com.creepycode.chat.repository.MessageRepository;
@@ -35,8 +37,17 @@ class PlannerDashboardServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final MessageRepository messageRepository = mock(MessageRepository.class);
     private final PlannerChatReadRepository plannerChatReadRepository = mock(PlannerChatReadRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
     private final PlannerDashboardService service = new PlannerDashboardService(
-            planRepository, userRepository, messageRepository, plannerChatReadRepository);
+            planAccessService, userRepository, messageRepository, plannerChatReadRepository);
+
+    @BeforeEach
+    void setUp() {
+        User planner = new User();
+        planner.setRole(UserRole.PLANNER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(planner));
+    }
 
     @Test
     void 担当プランを_お客様の名前とステータスの表示名と更新日時にして返す() throws Exception {

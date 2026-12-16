@@ -44,13 +44,13 @@ public class PlannerAiChatService {
             ・返事は本文の文章だけを書く（見出しや JSON は付けない）
             """;
 
-    private final PlannerPlanDetailService plannerPlanDetailService;
+    private final PlanAccessService planAccessService;
     private final AiClient aiClient;
     private final AiChatService aiChatService;
 
-    public PlannerAiChatService(PlannerPlanDetailService plannerPlanDetailService, AiClient aiClient,
+    public PlannerAiChatService(PlanAccessService planAccessService, AiClient aiClient,
             AiChatService aiChatService) {
-        this.plannerPlanDetailService = plannerPlanDetailService;
+        this.planAccessService = planAccessService;
         this.aiClient = aiClient;
         this.aiChatService = aiChatService;
     }
@@ -68,7 +68,7 @@ public class PlannerAiChatService {
      * @return AI の返事（前後の空白を取った文章）
      */
     public String sendMessage(Long plannerId, Long planId, String rawContent, List<ChatTurn> history) {
-        Plan plan = plannerPlanDetailService.findAssignedPlan(plannerId, planId);
+        Plan plan = planAccessService.requireAssignedPlan(plannerId, planId);
         String content = validate(rawContent);
         List<ChatTurn> past = checkHistory(history);
 
@@ -138,8 +138,9 @@ public class PlannerAiChatService {
         StringBuilder text = new StringBuilder(INSTRUCTIONS);
         text.append("\n【プランの材料】\n");
         text.append("・今の状態：").append(plan.getStatus().getPlannerLabel()).append("\n");
-        text.append("・AI 雛形の大枠：").append(orNone(plan.getAiDraft())).append("\n");
-        text.append("・お客様の価値観の要点：").append(orNone(plan.getValueSummary())).append("\n");
+        // 大枠と価値観の要点は、担当プランナーの作業中の版があればそれを渡す（プランナー向けは準備中の下書きも渡す。#170・#203）
+        text.append("・AI 雛形の大枠：").append(orNone(plan.plannerWorkingAiDraft())).append("\n");
+        text.append("・お客様の価値観の要点：").append(orNone(plan.plannerWorkingValueSummary())).append("\n");
         text.append("・詳細プラン（担当プランナーの作成中の案）：").append(orNone(plan.getPlannerPlan())).append("\n");
 
         text.append("\n【お客様のかんたん質問の回答】\n");

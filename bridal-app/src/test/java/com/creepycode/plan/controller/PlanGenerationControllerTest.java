@@ -98,10 +98,9 @@ class PlanGenerationControllerTest {
     }
 
     @Test
-    void 顧客でなければ画面を出さずトップへ戻し_生成も断る() throws Exception {
+    void 顧客でなければ画面も生成も権限エラーで断る() throws Exception {
         mockMvc.perform(get(PATH).with(user(PLANNER)))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(status().isForbidden());
         mockMvc.perform(post(PATH).with(user(PLANNER)).with(csrf()))
                 .andExpect(status().isForbidden());
         verify(generationService, never()).generate(anyLong());
@@ -280,8 +279,7 @@ class PlanGenerationControllerTest {
     @Test
     void 反映は顧客だけ_CSRFの値が無いものは断る() throws Exception {
         mockMvc.perform(post(PATH + "/reflect").with(user(PLANNER)).with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(status().isForbidden());
         mockMvc.perform(post(PATH + "/reflect").with(user(CUSTOMER)))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(PATH).param("mode", "reflect").with(user(PLANNER)).with(csrf()))

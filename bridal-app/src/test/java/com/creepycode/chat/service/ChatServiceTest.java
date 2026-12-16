@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
 import com.creepycode.chat.dto.ChatMessageRow;
 import com.creepycode.chat.dto.ChatScreen;
@@ -34,6 +36,7 @@ import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
 import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 import com.creepycode.plan.service.PlanDraft;
 import com.creepycode.plan.service.PlanDraftJson;
 import com.creepycode.plan.service.PlanItem;
@@ -59,8 +62,17 @@ class ChatServiceTest {
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final PlannerChatReadRepository plannerChatReadRepository = mock(PlannerChatReadRepository.class);
     private final PlanDraftJson planDraftJson = new PlanDraftJson(new ObjectMapper());
-    private final ChatService service = new ChatService(planRepository, messageRepository, userRepository,
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
+    private final ChatService service = new ChatService(planAccessService, messageRepository, userRepository,
             chatFileRepository, fileStorageService, planDraftJson, plannerChatReadRepository);
+
+    @BeforeEach
+    void setUp() {
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(CUSTOMER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(user(CUSTOMER_ID, "山田 花子", null)));
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.of(user(PLANNER_ID, "担当 太郎", null)));
+    }
 
     // ---- 顧客 ----
 
@@ -218,6 +230,19 @@ class ChatServiceTest {
     @Test
     void 担当未定のプランは_プランナーにとっても担当外として拒む() {
         when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, null)));
+
+        assertThatThrownBy(() -> service.findMessagesForPlanner(PLANNER_ID, PLAN_ID))
+                .isInstanceOf(ChatPlanNotFoundException.class);
+        assertThatThrownBy(() -> service.sendByPlanner(PLANNER_ID, PLAN_ID, "こんにちは", null))
+                .isInstanceOf(ChatPlanNotFoundException.class);
+        verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void 削除されたプランナーは_PLANNER_IDが一致しても404の例外で拒み_保存しない() {
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(PLANNER_ID, UserRole.PLANNER))
+                .thenReturn(Optional.empty());
+        when(planRepository.findById(PLAN_ID)).thenReturn(Optional.of(plan(PLAN_ID, CUSTOMER_ID, PLANNER_ID)));
 
         assertThatThrownBy(() -> service.findMessagesForPlanner(PLANNER_ID, PLAN_ID))
                 .isInstanceOf(ChatPlanNotFoundException.class);

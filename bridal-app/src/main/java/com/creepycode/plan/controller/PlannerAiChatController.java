@@ -53,7 +53,7 @@ public class PlannerAiChatController {
     @GetMapping("/planner/plans/{planId}/ai")
     public String show(@AuthenticationPrincipal LoginUser loginUser, @PathVariable("planId") Long planId,
             Model model) {
-        model.addAttribute("detail", plannerPlanDetailService.findDetail(loginUser.getUserId(), planId));
+        model.addAttribute("detail", plannerPlanDetailService.findSummary(loginUser.getUserId(), planId));
         model.addAttribute("maxChatLength", AiChatService.MAX_LENGTH);
         return VIEW;
     }

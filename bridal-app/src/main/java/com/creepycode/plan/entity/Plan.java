@@ -42,6 +42,13 @@ public class Plan {
     // プランナーが作った詳細プラン
     private String plannerPlan;
 
+    // 担当プランナーが P-16 で直している大枠（作業中の版。JSON）。お客様には出さない。
+    // 保存する前と、提出したあとは NULL（提出のときに aiDraft へ写して空に戻す）
+    private String editingAiDraft;
+
+    // 担当プランナーが P-16 で直している価値観の要点（作業中の版。JSON）。扱いは editingAiDraft と同じ
+    private String editingValueSummary;
+
     // 合意済みになった日時（未合意は NULL）
     private LocalDateTime agreedAt;
 
@@ -129,6 +136,35 @@ public class Plan {
 
     public void setPlannerPlan(String plannerPlan) {
         this.plannerPlan = plannerPlan;
+    }
+
+    public String getEditingAiDraft() {
+        return editingAiDraft;
+    }
+
+    public void setEditingAiDraft(String editingAiDraft) {
+        this.editingAiDraft = editingAiDraft;
+    }
+
+    public String getEditingValueSummary() {
+        return editingValueSummary;
+    }
+
+    public void setEditingValueSummary(String editingValueSummary) {
+        this.editingValueSummary = editingValueSummary;
+    }
+
+    /**
+     * プランナー側で見る大枠を返す。作業中の版があればそれ、無ければお客様に見せている aiDraft。
+     * お客様の画面では使わない（お客様には、提出するまで作業中の版を見せない。Issue #203）。
+     */
+    public String plannerWorkingAiDraft() {
+        return editingAiDraft != null ? editingAiDraft : aiDraft;
+    }
+
+    /** プランナー側で見る価値観の要点を返す。作業中の版があればそれ、無ければ valueSummary。 */
+    public String plannerWorkingValueSummary() {
+        return editingValueSummary != null ? editingValueSummary : valueSummary;
     }
 
     public LocalDateTime getAgreedAt() {

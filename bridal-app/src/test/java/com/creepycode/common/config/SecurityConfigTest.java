@@ -230,6 +230,14 @@ class SecurityConfigTest {
     }
 
     @Test
+    void プランナーと管理者は顧客専用のプラン画面を開けない() throws Exception {
+        mockMvc.perform(get("/plan/myplan").with(user(PLANNER))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/plan/myplan").with(user(ADMIN))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/plan/generating").with(user(PLANNER))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/plan/generating").with(user(ADMIN))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void ログインしていない人が_ほかの守られたページを開いても_ログイン画面へ送られる() throws Exception {
         mockMvc.perform(get("/plan/myplan"))
                 .andExpect(status().is3xxRedirection())

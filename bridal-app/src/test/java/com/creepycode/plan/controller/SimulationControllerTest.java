@@ -197,4 +197,14 @@ class SimulationControllerTest {
                 .andExpect(view().name("plan/simulation"))
                 .andExpect(model().attribute("budget", 3000000));
     }
+
+    @Test
+    @DisplayName("プランナーと管理者は最新価格への更新を実行できないこと")
+    void updateToLatestPrices_whenNotCustomer_returnsForbidden() throws Exception {
+        mockMvc.perform(post("/plan/simulation/price-revision/update")
+                .with(user(PLANNER))
+                .with(csrf())
+                .param("planId", "10"))
+                .andExpect(status().isForbidden());
+    }
 }

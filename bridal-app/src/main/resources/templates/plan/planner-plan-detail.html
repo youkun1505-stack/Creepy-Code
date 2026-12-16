@@ -25,18 +25,28 @@
         <p class="plan-notice plan-notice--success" th:if="${saved}" role="status">
             <span class="plan-notice__text">保存しました</span>
         </p>
+        <p class="plan-notice plan-notice--success" th:if="${submitted}" role="status">
+            <span class="plan-notice__text">お客様に提出しました</span>
+        </p>
         <p class="plan-notice plan-notice--error" th:if="${errorMessage != null}" role="alert">
             <span class="plan-notice__text" th:text="${errorMessage}">保存できませんでした</span>
         </p>
 
-        <p class="plan-detail__nav">
+        <div class="plan-detail__nav">
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/chat(id=${detail.planId()})}">お客様とのチャット</a>
             <a class="btn plan-button plan-button--secondary"
                th:href="@{/planner/plans/{id}/ai(id=${detail.planId()})}">AIと相談する</a>
             <a class="btn plan-button plan-button--secondary" th:if="${editable}"
                th:href="@{/planner/plans/{id}/edit(id=${detail.planId()})}">プランを編集する</a>
-        </p>
+            <!-- 提出（準備中のときだけ）。お客様の画面には、提出するまで保存した内容を出さない（Issue #203）。
+                 提出すると編集できなくなるので、送る前に確認を出す -->
+            <form class="plan-detail__submit" th:if="${editable}" method="post"
+                  th:action="@{/planner/plans/{id}/submit(id=${detail.planId()})}"
+                  onsubmit="return window.confirm('いまの内容をお客様に提出します。提出すると、このプランは編集できなくなります。よろしいですか？');">
+                <button type="submit" class="btn plan-button plan-button--primary">お客様に提出する</button>
+            </form>
+        </div>
 
         <!-- 保存されたプランを読めなかったとき（大枠のあった位置に出す） -->
         <div class="plan-notice plan-notice--error" th:unless="${detail.draft().readable()}" role="alert">
@@ -125,6 +135,23 @@
                               th:text="${#temporals.format(message.createdAt(), 'yyyy/MM/dd HH:mm')}">2026/10/30 10:00</time>
                     </p>
                     <p class="plan-history__content" th:text="${message.content()}">本文</p>
+                </li>
+            </ol>
+        </section>
+
+        <!-- 類似事例は別のお客様の会話や個人情報を含めず、構造化情報から作った要約だけを表示 -->
+        <section class="plan-similar-cases" aria-labelledby="planSimilarCasesTitle">
+            <h2 class="plan-section-title" id="planSimilarCasesTitle">似た条件の事例</h2>
+            <p class="plan-similar-cases__notice" th:if="${!detail.similarCases().available() or #lists.isEmpty(detail.similarCases().cases())}"
+               th:text="${detail.similarCases().message()}">類似事例はありません</p>
+            <ol class="plan-similar-cases__list"
+                th:if="${detail.similarCases().available() and !#lists.isEmpty(detail.similarCases().cases())}">
+                <li class="plan-similar-cases__item" th:each="caseView : ${detail.similarCases().cases()}">
+                    <p class="plan-similar-cases__summary" th:text="${caseView.summary()}">事例の要約</p>
+                    <h3 class="plan-similar-cases__title">お客様への質問案</h3>
+                    <ul class="plan-similar-cases__questions">
+                        <li th:each="question : ${caseView.suggestedQuestions()}" th:text="${question}">質問</li>
+                    </ul>
                 </li>
             </ol>
         </section>

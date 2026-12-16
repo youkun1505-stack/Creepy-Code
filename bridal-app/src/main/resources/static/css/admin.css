@@ -19,6 +19,40 @@
     color: var(--color-text-sub);
 }
 
+.admin-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: var(--button-padding);
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.admin-action-button:hover {
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
+    color: var(--color-surface);
+}
+
+.admin-action-button--secondary {
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+}
+
+.admin-action-button--secondary:hover {
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+}
+
 /* タブの全体。JavaScript が動かないときは、タブの一覧を出さず4つの中身を縦に並べるだけにする（中身は隠さない） */
 .admin-tabs {
     display: block;
@@ -30,15 +64,15 @@
 }
 
 /* JavaScript が動いたとき、タブの一覧は縦1列にする（PC 幅の既定）。
-   スマホ幅の2列は下の @media (max-width: 767px) でだけ上書きする。
+   タブレット・スマホ幅の2列は下の @media (max-width: 991.98px) でだけ上書きする。
    こうして、PC 幅で2列の指定が残って左の列が縮まないようにする */
 .admin-tabs.is-ready .admin-tabs__list {
     display: flex;
     flex-direction: column;
 }
 
-/* PC 幅（768px 以上）：左に縦1列のタブ、右に選んだ中身を並べる */
-@media (min-width: 768px) {
+/* PC 幅（992px 以上）：左に縦1列のタブ、右に選んだ中身を並べる */
+@media (min-width: 992px) {
     .admin-tabs.is-ready {
         display: grid;
         grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
@@ -51,9 +85,8 @@
     }
 }
 
-/* スマホ幅（767.98px 以下）：タブを中身の上に2列で並べ、横にはみ出さないようにする。
-   768px 未満の小数の幅（767.5px など）でも抜けないよう、top.css の 991.98px と同じ書き方にする */
-@media (max-width: 767.98px) {
+/* タブレット・スマホ（991.98px 以下）：タブを中身の上に2列で並べる */
+@media (max-width: 991.98px) {
     .admin-tabs.is-ready .admin-tabs__list {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -258,7 +291,7 @@
 .admin-members__button {
     padding: 0.5rem 1.25rem;
     border: 1px solid var(--color-main-dark);
-    border-radius: 0.25rem;
+    border-radius: var(--radius-button);
     background-color: var(--color-main-dark);
     color: var(--color-surface);
     font: inherit;
@@ -277,12 +310,15 @@
 
 /* 開ける行き先へのリンク（P-24）。押せるので、枠は実線・文字は濃いメインカラーにする */
 .admin-hub__open {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     max-width: 100%;
     margin-top: 0.75rem;
+    min-height: 44px;
     padding: 0.5rem 1rem;
     border: 1px solid var(--color-main-dark);
-    border-radius: 0.25rem;
+    border-radius: var(--radius-button);
     background-color: var(--color-surface);
     color: var(--color-main-dark);
     font-weight: 700;
@@ -487,7 +523,7 @@
 .admin-member-detail__delete-button {
     padding: 0.5rem 1.25rem;
     border: 2px solid var(--color-text-sub);
-    border-radius: 0.25rem;
+    border-radius: var(--radius-button);
     background-color: var(--color-background-sub);
     color: var(--color-text);
     font: inherit;
@@ -529,8 +565,9 @@
 /* 削除のボタン。誤って押しにくいよう、枠だけの控えめな見た目にする */
 .admin-price__delete {
     padding: 0.25rem 0.75rem;
+    min-height: 44px;
     border: 1px solid var(--color-text-sub);
-    border-radius: 0.25rem;
+    border-radius: var(--radius-button);
     background-color: var(--color-surface);
     color: var(--color-text-sub);
     font-size: var(--font-size-small);
@@ -601,7 +638,7 @@
     min-height: 44px;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
     .admin-members__search {
         align-items: stretch;
         flex-direction: column;

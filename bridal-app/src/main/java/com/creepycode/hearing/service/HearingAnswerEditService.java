@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.creepycode.hearing.entity.OnboardingAnswer;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.plan.entity.Plan;
-import com.creepycode.plan.repository.PlanRepository;
+import com.creepycode.plan.service.PlanAccessService;
 
 /**
  * かんたん質問（STEP1〜4）の回答を書き換えてよいかを決める。プランを作った後も、プランの元になった回答は書き換えない。
@@ -25,17 +25,17 @@ public class HearingAnswerEditService {
     public static final String LOCKED_MESSAGE = "プランナーに送った後の変更は、担当プランナーにお伝えください。";
 
     private final OnboardingAnswerRepository answerRepository;
-    private final PlanRepository planRepository;
+    private final PlanAccessService planAccessService;
 
-    public HearingAnswerEditService(OnboardingAnswerRepository answerRepository, PlanRepository planRepository) {
+    public HearingAnswerEditService(OnboardingAnswerRepository answerRepository, PlanAccessService planAccessService) {
         this.answerRepository = answerRepository;
-        this.planRepository = planRepository;
+        this.planAccessService = planAccessService;
     }
 
     /** プランナーに送った後で、かんたん質問を開き直せないかを返す。 */
     @Transactional(readOnly = true)
     public boolean isLocked(Long userId) {
-        return planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+        return planAccessService.findCustomerLatestPlan(userId)
                 .map(plan -> plan.getStatus().isSentToPlanner())
                 .orElse(false);
     }
@@ -52,7 +52,7 @@ public class HearingAnswerEditService {
         if (latest.isEmpty()) {
             return latest;
         }
-        Optional<Plan> plan = planRepository.findFirstByUserIdOrderByCreatedAtDesc(userId);
+        Optional<Plan> plan = planAccessService.findCustomerLatestPlan(userId);
         if (plan.isPresent() && plan.get().getStatus().isSentToPlanner()) {
             // 画面（Controller）で止めているので、ここに来るのはプログラムの誤り。プランの元の回答を書き換えないよう止める
             throw new IllegalStateException("プランナーに送った後の回答は書き換えられません。");

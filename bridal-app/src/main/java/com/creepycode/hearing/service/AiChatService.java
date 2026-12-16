@@ -28,6 +28,7 @@ import com.creepycode.hearing.repository.AiChatMessageRepository;
 import com.creepycode.hearing.repository.ArchetypeMasterRepository;
 import com.creepycode.hearing.repository.OnboardingAnswerRepository;
 import com.creepycode.plan.dto.MyPlanView;
+import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.service.MyPlanService;
 
 /**
@@ -88,6 +89,15 @@ public class AiChatService {
     private static final String TASK_NEXT = "お客様の最後の発言をひとこと受け止めてから、次の質問を1つだけ作ってください。聞き返しなら、短く答えてから続けてください。";
     private static final String TASK_SKIP = "お客様は今の質問を飛ばしました。同じ話題は聞かず、別の話題の質問を1つだけ作ってください。";
     private static final String TASK_SUMMARY = "ここまでで分かったお客様の希望を、短くまとめてください。新しい質問はしないでください。";
+
+    /**
+     * AI に渡す詳細プラン（PLANNER_PLAN）の上限（文字数。コードポイント数）。超えた分は切って、切ったことを書き添える。
+     * P-16 の入力欄の上限（10000字）より短くし、会話の履歴（8000字まで）と合わせても指示が長くなりすぎないようにした。
+     */
+    static final int MAX_PLANNER_PLAN_CHARS = 4000;
+
+    /** 詳細プランを上限で切ったときに書き添える文。 */
+    static final String PLANNER_PLAN_CUT_NOTE = "（詳細プランが長いため、ここまでを渡しています）";
 
     /** 深掘りの「次の質問へ」で保存する、お客様の発言の文。答え1件として数える。 */
     public static final String SKIP_TEXT = "（この質問は飛ばす）";
@@ -366,17 +376,34 @@ public class AiChatService {
     }
 
     /**
-     * 今のプラン（11項目の提案と、価値観の要点）を、AI に渡す文章にする。
-     * プランが無いとき、読めないときは空の文字列を返す（仮のプランは作らない）。
+     * お客様本人の今のプランを、状態に合わせて AI に渡す文章にする（#170 の決定・#234）。
+     * プランは MyPlanService.findPlan（中で PlanAccessService の確かめを通る）で、ログイン中のお客様本人の分だけ読む。
+     * <ul>
+     * <li>AI提案確認中・担当プランナーを決めています：AI の大枠と価値観の要点</li>
+     * <li>プランナーの提案を確認中・合意済み：担当プランナーの詳細プラン（上限 MAX_PLANNER_PLAN_CHARS 字）</li>
+     * <li>作成中・担当プランナーが準備中・プランが無い：渡さない（準備中はプランナーが直している途中のため）</li>
+     * </ul>
+     * 渡すものが無いとき・読めないときは空の文字列を返す（仮のプランは作らない）。氏名・メールアドレスは入れない。
      */
     private String describePlan(Long userId) {
-        Optional<MyPlanView> found = myPlanService.findPlan(userId)
-                .map(myPlanService::buildView)
-                .filter(MyPlanView::readable);
+        Optional<Plan> found = myPlanService.findPlan(userId);
         if (found.isEmpty()) {
             return "";
         }
-        MyPlanView plan = found.get();
+        Plan plan = found.get();
+        return switch (plan.getStatus()) {
+            case CUSTOMER_DRAFT_REVIEW, PLANNER_ASSIGNING -> describeDraft(plan);
+            case CUSTOMER_REVIEWING, AGREED -> describePlannerPlan(plan.getPlannerPlan());
+            case CREATING, PLANNER_PREPARING -> "";
+        };
+    }
+
+    /** AI の大枠（11項目の提案）と価値観の要点を、AI に渡す文章にする。読めないときは空の文字列。 */
+    private String describeDraft(Plan source) {
+        MyPlanView plan = myPlanService.buildView(source);
+        if (!plan.readable()) {
+            return "";
+        }
         StringBuilder text = new StringBuilder("【今のプラン（AI が作った提案）】\n");
         for (MyPlanView.Item item : plan.items()) {
             text.append("・").append(item.label()).append("：").append(item.proposal()).append("\n");
@@ -392,6 +419,25 @@ public class AiChatService {
             text.append("・削ってよい順：").append(String.join("、", plan.removalOrder())).append("\n");
         }
         return text.toString();
+    }
+
+    /**
+     * 担当プランナーの詳細プランを、AI に渡す文章にする。空のときは空の文字列。
+     * 上限（MAX_PLANNER_PLAN_CHARS 字）を超えた分は切り、切ったことを書き添える。
+     */
+    static String describePlannerPlan(String plannerPlan) {
+        if (plannerPlan == null || plannerPlan.isBlank()) {
+            return "";
+        }
+        String text = plannerPlan.strip();
+        StringBuilder result = new StringBuilder("【今のプラン（担当プランナーの詳細プラン）】\n");
+        if (text.codePointCount(0, text.length()) > MAX_PLANNER_PLAN_CHARS) {
+            result.append(text, 0, text.offsetByCodePoints(0, MAX_PLANNER_PLAN_CHARS)).append("\n")
+                    .append(PLANNER_PLAN_CUT_NOTE).append("\n");
+        } else {
+            result.append(text).append("\n");
+        }
+        return result.toString();
     }
 
     /**

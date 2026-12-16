@@ -16,9 +16,14 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import com.creepycode.auth.entity.User;
+import com.creepycode.auth.entity.UserRole;
+import com.creepycode.auth.repository.UserRepository;
 
 import com.creepycode.common.ai.DummyAiClient;
 import com.creepycode.hearing.entity.OnboardingAnswer;
@@ -38,11 +43,22 @@ class MyPlanServiceTest {
     private static final Long USER_ID = 1L;
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
     private final OnboardingAnswerRepository answerRepository = mock(OnboardingAnswerRepository.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlanDraftJson draftJson = new PlanDraftJson(objectMapper);
     private final PlanUserLock userLock = new PlanUserLock();
-    private final MyPlanService service = new MyPlanService(planRepository, answerRepository, draftJson, userLock);
+    private final MyPlanService service = new MyPlanService(planAccessService, planRepository, answerRepository,
+            draftJson, userLock);
+
+    @BeforeEach
+    void setUp() {
+        User customer = new User();
+        customer.setRole(UserRole.CUSTOMER);
+        when(userRepository.findByUserIdAndRoleAndDeletedAtIsNull(USER_ID, UserRole.CUSTOMER))
+                .thenReturn(Optional.of(customer));
+    }
 
     @Test
     void 大枠の11項目を順に_価値観の要点と一緒に画面の形にする() {
@@ -96,6 +112,29 @@ class MyPlanServiceTest {
     }
 
     @Test
+    void お客様の画面は_プランナーの作業中の版があっても_お客様に見せている版を出す() {
+        // Issue #203：準備中にプランナーが保存しても、提出するまでお客様の P-12・P-10 は変わらない
+        Plan plan = savedPlan(10L, PlanStatus.PLANNER_PREPARING);
+        plan.setEditingAiDraft(editedDraftJson("プランナーが直した提案"));
+
+        MyPlanView view = service.buildView(plan);
+
+        assertThat(view.items().get(0).proposal()).startsWith("【ダミー】");
+    }
+
+    @Test
+    void プランナーの画面は_作業中の版があればそれを出し_無ければお客様に見せている版を出す() {
+        Plan plan = savedPlan(10L, PlanStatus.PLANNER_PREPARING);
+        assertThat(service.buildPlannerView(plan).items().get(0).proposal()).startsWith("【ダミー】");
+
+        plan.setEditingAiDraft(editedDraftJson("プランナーが直した提案"));
+        MyPlanView view = service.buildPlannerView(plan);
+
+        assertThat(view.readable()).isTrue();
+        assertThat(view.items().get(0).proposal()).isEqualTo("プランナーが直した提案");
+    }
+
+    @Test
     void 大枠か価値観の要点が無ければ_読めないことを返す() {
         latestAnswer(10L);
         Plan noValues = savedPlan(10L, PlanStatus.CUSTOMER_DRAFT_REVIEW);
@@ -129,6 +168,16 @@ class MyPlanServiceTest {
         when(answerRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(answer));
     }
 
+    /** ダミーの大枠の、最初の項目（コンセプト）の提案だけを変えた JSON（プランナーの作業中の版の代わり）。 */
+    private String editedDraftJson(String firstProposal) {
+        String dummy = new PlanDraftAiService(new DummyAiClient(), objectMapper).dummyDraft();
+        PlanDraft draft = draftJson.parseAiResponse(dummy).draft();
+        List<PlanDraft.Item> items = new java.util.ArrayList<>(draft.items());
+        PlanDraft.Item first = items.get(0);
+        items.set(0, new PlanDraft.Item(first.item(), firstProposal, first.reason()));
+        return draftJson.toDraftJson(new PlanDraft(items));
+    }
+
     /** ダミーのプランを読み取って保存した形（AI_DRAFT・VALUE_SUMMARY）にしたプラン。 */
     private Plan savedPlan(Long answerId, PlanStatus status) {
         String dummy = new PlanDraftAiService(new DummyAiClient(), objectMapper).dummyDraft();
@@ -149,7 +198,7 @@ class MyPlanServiceTest {
     private final Clock fixedClock = Clock.fixed(ZonedDateTime.of(NOW, ZoneId.of("Asia/Tokyo")).toInstant(),
             ZoneId.of("Asia/Tokyo"));
     private final MyPlanService sendService =
-            new MyPlanService(planRepository, answerRepository, draftJson, userLock, fixedClock);
+            new MyPlanService(planAccessService, planRepository, answerRepository, draftJson, userLock, fixedClock);
 
     @Test
     void AI提案確認中のプランは_条件付きの更新でプランナーアサイン中にする() {
