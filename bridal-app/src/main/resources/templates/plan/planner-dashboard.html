@@ -19,6 +19,7 @@
             <h2 class="plan-section-title" id="plannerPlansTitle">担当のプラン</h2>
             <ul class="plan-dashboard__cards">
                 <li class="plan-dashboard__card" th:each="row : ${plans}">
+                    <p class="plan-dashboard__badge" th:if="${row.hasNewMessage()}">新着</p>
                     <dl class="plan-dashboard__info">
                         <div class="plan-dashboard__item">
                             <dt>お客様の名前</dt>

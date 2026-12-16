@@ -1,7 +1,10 @@
 package com.creepycode.plan.service;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.chat.entity.PlannerChatRead;
+import com.creepycode.chat.repository.MessageRepository;
+import com.creepycode.chat.repository.PlannerChatReadRepository;
 import com.creepycode.plan.dto.PlannerPlanRow;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -26,10 +32,15 @@ public class PlannerDashboardService {
 
     private final PlanAccessService planAccessService;
     private final UserRepository userRepository;
+    private final MessageRepository messageRepository;
+    private final PlannerChatReadRepository plannerChatReadRepository;
 
-    public PlannerDashboardService(PlanAccessService planAccessService, UserRepository userRepository) {
+    public PlannerDashboardService(PlanAccessService planAccessService, UserRepository userRepository,
+            MessageRepository messageRepository, PlannerChatReadRepository plannerChatReadRepository) {
         this.planAccessService = planAccessService;
         this.userRepository = userRepository;
+        this.messageRepository = messageRepository;
+        this.plannerChatReadRepository = plannerChatReadRepository;
     }
 
     /**
@@ -46,7 +57,32 @@ public class PlannerDashboardService {
     }
 
     private PlannerPlanRow toRow(Plan plan) {
-        return new PlannerPlanRow(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(), plan.getUpdatedAt());
+        return new PlannerPlanRow(plan.getPlanId(), customerName(plan), plan.getStatus().getPlannerLabel(),
+                plan.getUpdatedAt(), hasNewMessage(plan));
+    }
+
+    /**
+     * お客様から新しいメッセージが来ているか（「新着」の目印）。
+     * 今の担当プランナーがチャットを最後に開いた日時より後のお客様のメッセージがあれば true。
+     * 記録が無い（一度も開いていない・担当が替わった）ときは、お客様のメッセージが1件でもあれば true。
+     */
+    private boolean hasNewMessage(Plan plan) {
+        Long customerId = plan.getUserId();
+        if (customerId == null) {
+            return false;
+        }
+        Optional<LocalDateTime> lastReadAt = lastReadAt(plan);
+        if (lastReadAt.isPresent()) {
+            return messageRepository.existsByPlanIdAndSenderIdAndSentAtAfter(plan.getPlanId(), customerId, lastReadAt.get());
+        }
+        return messageRepository.existsByPlanIdAndSenderId(plan.getPlanId(), customerId);
+    }
+
+    /** 今の担当プランナーがそのプランのチャットを最後に開いた日時。記録が無いとき、記録の担当が今の担当と違うときは空。 */
+    private Optional<LocalDateTime> lastReadAt(Plan plan) {
+        return plannerChatReadRepository.findById(plan.getPlanId())
+                .filter(read -> Objects.equals(read.getPlannerId(), plan.getPlannerId()))
+                .map(PlannerChatRead::getLastReadAt);
     }
 
     private String customerName(Plan plan) {

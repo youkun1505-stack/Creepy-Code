@@ -22,8 +22,10 @@ import com.creepycode.chat.dto.PlannerChatScreen;
 import com.creepycode.chat.entity.ChatFile;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.entity.MessageType;
+import com.creepycode.chat.entity.PlannerChatRead;
 import com.creepycode.chat.repository.ChatFileRepository;
 import com.creepycode.chat.repository.MessageRepository;
+import com.creepycode.chat.repository.PlannerChatReadRepository;
 import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.common.storage.StoredFile;
 import com.creepycode.common.storage.StoredFileType;
@@ -71,16 +73,19 @@ public class ChatService {
     private final ChatFileRepository chatFileRepository;
     private final FileStorageService fileStorageService;
     private final PlanDraftJson planDraftJson;
+    private final PlannerChatReadRepository plannerChatReadRepository;
 
     public ChatService(PlanAccessService planAccessService, MessageRepository messageRepository,
             UserRepository userRepository, ChatFileRepository chatFileRepository,
-            FileStorageService fileStorageService, PlanDraftJson planDraftJson) {
+            FileStorageService fileStorageService, PlanDraftJson planDraftJson,
+            PlannerChatReadRepository plannerChatReadRepository) {
         this.planAccessService = planAccessService;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.chatFileRepository = chatFileRepository;
         this.fileStorageService = fileStorageService;
         this.planDraftJson = planDraftJson;
+        this.plannerChatReadRepository = plannerChatReadRepository;
     }
 
     /**
@@ -151,11 +156,14 @@ public class ChatService {
 
     /**
      * 担当プランナーのチャット画面の中身を作る（お客様の名前・メッセージ一覧）。
-     * 担当外・存在しないプランは ChatPlanNotFoundException。
+     * 担当の確認を通ったあとで、「見た」の記録（PLANNER_CHAT_READS）を今の時刻・今のプランナーで保存する。
+     * 担当外・存在しないプランは ChatPlanNotFoundException（このときは記録しない）。
+     * 記録を書くので readOnly は付けない（読むだけの処理ではないため）。
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public PlannerChatScreen findScreenForPlanner(Long plannerId, Long planId) {
         Plan plan = findAssignedPlan(plannerId, planId);
+        recordPlannerRead(plannerId, plan.getPlanId());
         return new PlannerChatScreen(senderName(plan.getUserId()), toRows(plan.getPlanId(), plannerId));
     }
 
@@ -195,6 +203,18 @@ public class ChatService {
         } catch (PlanNotFoundException e) {
             throw new ChatPlanNotFoundException();
         }
+    }
+
+    /**
+     * プランナーが、そのプランのチャットを開いた記録を保存する（無ければ作る、あれば担当と日時を更新する）。
+     * 呼ぶのは担当の確認を通ったあとだけ。
+     */
+    private void recordPlannerRead(Long plannerId, Long planId) {
+        LocalDateTime now = LocalDateTime.now();
+        PlannerChatRead read = plannerChatReadRepository.findById(planId)
+                .orElseGet(() -> new PlannerChatRead(planId, plannerId, now));
+        read.update(plannerId, now);
+        plannerChatReadRepository.save(read);
     }
 
     private Plan findAssignedPlan(Long plannerId, Long planId) {

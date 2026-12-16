@@ -1,5 +1,6 @@
 package com.creepycode.chat.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,4 +17,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
      * 同じ送信日時のときは、メッセージ ID の小さい順（先に作られたもの）にして、並びが毎回同じになるようにする。
      */
     List<Message> findByPlanIdOrderBySentAtAscMessageIdAsc(Long planId);
+
+    /** そのプランで、その送信者のメッセージが1件でもあるか（P-15 の新着の目印に使う）。 */
+    boolean existsByPlanIdAndSenderId(Long planId, Long senderId);
+
+    /** そのプランで、その送信者のメッセージのうち、指定の日時より後に送られたものがあるか（P-15 の新着の目印に使う）。 */
+    boolean existsByPlanIdAndSenderIdAndSentAtAfter(Long planId, Long senderId, LocalDateTime sentAt);
 }

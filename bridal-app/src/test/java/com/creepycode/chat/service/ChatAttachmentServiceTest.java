@@ -38,6 +38,7 @@ import com.creepycode.chat.entity.ChatFile;
 import com.creepycode.chat.entity.Message;
 import com.creepycode.chat.repository.ChatFileRepository;
 import com.creepycode.chat.repository.MessageRepository;
+import com.creepycode.chat.repository.PlannerChatReadRepository;
 import com.creepycode.common.storage.FileStorageService;
 import com.creepycode.common.storage.StoredFileType;
 import com.creepycode.plan.entity.Plan;
@@ -92,7 +93,7 @@ class ChatAttachmentServiceTest {
     private ChatService service() throws IOException {
         return new ChatService(new PlanAccessService(planRepository, userRepository), messageRepository, userRepository,
                 chatFileRepository, new FileStorageService(storageRoot().toString()),
-                new PlanDraftJson(new ObjectMapper()));
+                new PlanDraftJson(new ObjectMapper()), mock(PlannerChatReadRepository.class));
     }
 
     // ---- 送信 ----

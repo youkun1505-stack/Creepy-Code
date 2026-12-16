@@ -2,6 +2,8 @@ package com.creepycode.plan.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
@@ -16,6 +18,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.creepycode.auth.entity.User;
 import com.creepycode.auth.entity.UserRole;
 import com.creepycode.auth.repository.UserRepository;
+import com.creepycode.chat.entity.PlannerChatRead;
+import com.creepycode.chat.repository.MessageRepository;
+import com.creepycode.chat.repository.PlannerChatReadRepository;
 import com.creepycode.plan.dto.PlannerPlanRow;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -30,8 +35,11 @@ class PlannerDashboardServiceTest {
 
     private final PlanRepository planRepository = mock(PlanRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final MessageRepository messageRepository = mock(MessageRepository.class);
+    private final PlannerChatReadRepository plannerChatReadRepository = mock(PlannerChatReadRepository.class);
     private final PlanAccessService planAccessService = new PlanAccessService(planRepository, userRepository);
-    private final PlannerDashboardService service = new PlannerDashboardService(planAccessService, userRepository);
+    private final PlannerDashboardService service = new PlannerDashboardService(
+            planAccessService, userRepository, messageRepository, plannerChatReadRepository);
 
     @BeforeEach
     void setUp() {
@@ -50,7 +58,7 @@ class PlannerDashboardServiceTest {
         List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
 
         assertThat(rows).containsExactly(
-                new PlannerPlanRow(10L, "山田 花子", "詳細プランの作成待ち", LocalDateTime.of(2026, 11, 20, 9, 0)));
+                new PlannerPlanRow(10L, "山田 花子", "詳細プランの作成待ち", LocalDateTime.of(2026, 11, 20, 9, 0), false));
     }
 
     @Test
@@ -172,6 +180,79 @@ class PlannerDashboardServiceTest {
         List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
 
         assertThat(rows).extracting(PlannerPlanRow::planId).containsExactly(10L);
+    }
+
+    @Test
+    void 新着の目印_記録が無く_お客様のメッセージが1件でもあれば_出る() {
+        Plan plan = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(plannerChatReadRepository.findById(10L)).thenReturn(Optional.empty());
+        when(messageRepository.existsByPlanIdAndSenderId(10L, 1L)).thenReturn(true);
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::hasNewMessage).containsExactly(true);
+    }
+
+    @Test
+    void 新着の目印_記録より新しいお客様のメッセージがあれば_出る() {
+        LocalDateTime lastRead = LocalDateTime.of(2026, 11, 20, 10, 0);
+        Plan plan = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(plannerChatReadRepository.findById(10L)).thenReturn(Optional.of(new PlannerChatRead(10L, PLANNER_ID, lastRead)));
+        when(messageRepository.existsByPlanIdAndSenderIdAndSentAtAfter(10L, 1L, lastRead)).thenReturn(true);
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::hasNewMessage).containsExactly(true);
+    }
+
+    @Test
+    void 新着の目印_記録より古いお客様のメッセージだけなら_出ない() {
+        LocalDateTime lastRead = LocalDateTime.of(2026, 11, 20, 10, 0);
+        Plan plan = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(plannerChatReadRepository.findById(10L)).thenReturn(Optional.of(new PlannerChatRead(10L, PLANNER_ID, lastRead)));
+        when(messageRepository.existsByPlanIdAndSenderIdAndSentAtAfter(10L, 1L, lastRead)).thenReturn(false);
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::hasNewMessage).containsExactly(false);
+    }
+
+    @Test
+    void 新着の目印_プランナーのメッセージだけなら_出ない() {
+        Plan plan = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        when(plannerChatReadRepository.findById(10L)).thenReturn(Optional.empty());
+        // プランナー（PLANNER_ID）のメッセージは数えない。お客様（1L）のメッセージだけを見る
+        when(messageRepository.existsByPlanIdAndSenderId(10L, PLANNER_ID)).thenReturn(true);
+        when(messageRepository.existsByPlanIdAndSenderId(10L, 1L)).thenReturn(false);
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::hasNewMessage).containsExactly(false);
+    }
+
+    @Test
+    void 新着の目印_記録の担当が今の担当と違えば_記録なしと同じに扱う() {
+        Plan plan = plan(10L, 1L, PlanStatus.CUSTOMER_REVIEWING, LocalDateTime.of(2026, 11, 25, 8, 0));
+        when(planRepository.findByPlannerIdOrderByUpdatedAtDesc(PLANNER_ID)).thenReturn(List.of(plan));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer(1L, "佐藤", null)));
+        // 前の担当（99L）が開いた記録。今の担当は開いていないので、記録なしとして全体のメッセージを見る
+        when(plannerChatReadRepository.findById(10L))
+                .thenReturn(Optional.of(new PlannerChatRead(10L, 99L, LocalDateTime.of(2026, 11, 26, 10, 0))));
+        when(messageRepository.existsByPlanIdAndSenderId(10L, 1L)).thenReturn(true);
+
+        List<PlannerPlanRow> rows = service.findPlans(PLANNER_ID);
+
+        assertThat(rows).extracting(PlannerPlanRow::hasNewMessage).containsExactly(true);
+        verify(messageRepository, never()).existsByPlanIdAndSenderIdAndSentAtAfter(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     private Plan plan(Long planId, Long userId, PlanStatus status, LocalDateTime updatedAt) {
