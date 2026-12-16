@@ -607,6 +607,50 @@ main.plan-page {
     text-align: center;
 }
 
+/* 編集欄の見出し・項目ごとの欄・説明（項目の欄は文字を普通の書体にする） */
+.plan-edit__section-title {
+    margin: 2.5rem 0 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--plan-color-rule);
+    font-size: var(--font-size-title);
+}
+
+.plan-edit__item {
+    margin: 0 0 1.5rem;
+}
+
+.plan-edit__item-title {
+    margin: 1.5rem 0 0;
+    font-size: var(--font-size-small);
+    font-weight: bold;
+}
+
+.plan-edit__row {
+    display: grid;
+    grid-template-columns: auto 1fr auto 1fr;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.plan-edit__row .plan-edit__label {
+    margin: 0;
+}
+
+.plan-edit__input--text {
+    font-family: inherit;
+}
+
+.plan-edit__hint,
+.plan-edit__notice {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+.plan-edit__notice {
+    color: var(--plan-color-error);
+}
+
 /* プランナー向けの AI チャット（P-17）：担当プランについて AI と話す。会話は画面を開いているあいだだけ */
 .plan-ai__name,
 .plan-ai__status {
