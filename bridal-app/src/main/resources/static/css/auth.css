@@ -448,6 +448,17 @@ main.auth-page {
     color: var(--auth-color-accent-active);
 }
 
+.auth-button--compact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-height: 44px;
+    margin-top: 0.5rem;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+}
+
 /* タブレット・スマホ：1列にして、フォームを先に、説明を後に並べる */
 @media (max-width: 991.98px) {
     .auth-page__grid {
