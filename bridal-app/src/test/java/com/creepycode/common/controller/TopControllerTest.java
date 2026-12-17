@@ -96,6 +96,17 @@ class TopControllerTest {
     }
 
     @Test
+    void AIに相談するリンクは_説明とつながる() throws Exception {
+        state(Stage.DRAFT_REVIEW, null, false);
+
+        // メニューの2番目（index 1）が「AIに相談する」。押せるリンクに説明の id をつなぐ
+        mockMvc.perform(get("/").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("aria-describedby=\"hubNote1\"")))
+                .andExpect(content().string(containsString("id=\"hubNote1\"")))
+                .andExpect(content().string(containsString("今のプランとかんたん質問の答えを見て、AIが相談に乗ります")));
+    }
+
+    @Test
     void かんたん質問の途中なら_続きのSTEPへ進むボタンを出す() throws Exception {
         state(Stage.HEARING, "/hearing/step3", false);
 
@@ -138,7 +149,7 @@ class TopControllerTest {
                 .andExpect(content().string(not(containsString("回答が変わっています"))))
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", true, null),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
@@ -165,7 +176,7 @@ class TopControllerTest {
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", false,
                                 "プランナーに送った後の変更は、担当プランナーにお伝えください"),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
@@ -180,7 +191,7 @@ class TopControllerTest {
         mockMvc.perform(get("/").with(user(CUSTOMER)))
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問の続き", "/hearing/step2", true, null),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", false, "AIがプランを作ると見られます"),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
@@ -202,7 +213,7 @@ class TopControllerTest {
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", false,
                                 "プランナーに送った後の変更は、担当プランナーにお伝えください"),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", true, null),
@@ -218,7 +229,7 @@ class TopControllerTest {
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", false,
                                 "プランナーに送った後の変更は、担当プランナーにお伝えください"),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", true, null),
@@ -235,7 +246,7 @@ class TopControllerTest {
                 .andExpect(content().string(not(containsString("href=\"/evaluation/planner\""))))
                 .andExpect(model().attribute("menuItems", contains(
                         new HubMenuItem("かんたん質問を見直す", "/hearing/step1", true, null),
-                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, null),
+                        new HubMenuItem("AIに相談する", "/hearing/deepdive", true, "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"),
                         new HubMenuItem("マイプラン", "/plan/myplan", true, null),
                         new HubMenuItem("料金シミュレーション", "/plan/simulation", true, null),
                         new HubMenuItem("プランナーとのチャット", "/chat", false,
