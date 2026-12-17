@@ -71,9 +71,8 @@
                        th:text="${planReason}">プランができると使えます</p>
                 </div>
 
-                <!-- 返事を待つあいだの表示と、失敗したときの表示。
-                     スマホでは入力欄が画面の下に付いてくるので、その中に置いて隠れないようにする -->
-                <p class="deepdive-chat__pending d-none" id="chatPending" role="status">考えています…</p>
+                <!-- 失敗したときの表示。スマホでは入力欄が画面の下に付いてくるので、その中に置いて隠れないようにする。
+                     返事を待つあいだの「考えています」は、会話の一番下に deepdive.js が出す（ここには置かない） -->
                 <!-- やり直せるときは「やり直す」を出す -->
                 <div class="alert alert-danger deepdive-chat__error d-none" id="chatError" role="alert">
                     <p class="deepdive-chat__error-message" id="chatErrorMessage"></p>

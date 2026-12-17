@@ -10,7 +10,6 @@
     const submitButton = document.getElementById('chatSubmit');
     // 画像の頼み方のボタンは質問モードだけにある（深掘りモードでは無い）
     const imageButton = document.getElementById('chatImagePrompt');
-    const pending = document.getElementById('chatPending');
     const errorBox = document.getElementById('chatError');
     const errorMessage = document.getElementById('chatErrorMessage');
     const retryButton = document.getElementById('chatRetry');
@@ -51,6 +50,8 @@
     const FILE_EMPTY_ERROR = '中身が空のファイルは送れません。別のファイルを選んでください。';
 
     let busy = false;
+    // 返事を待つあいだの「考えています」の吹き出し（待っていないときは null）
+    let waitingItem = null;
     // やり直しのときに同じ送信をもう一度行うため、直前の送信の中身（関数）を覚えておく
     // （画像の頼み方も同じ仕組みで、やり直しでは同じ頼み方をもう一度頼む）
     let retryAction = null;
@@ -129,15 +130,16 @@
 
     // 新しい発言が見えるようにする。
     // 広い画面：一覧の中をスクロールして、一番下を見せる。
-    // スマホ：一覧は中でスクロールしない（ページ全体で1本）ので、ページを動かして返事の頭を見せる。
-    //         読み込んだ直後（reply が無いとき）は、AI の利用の説明が見えるよう、ページは動かさない
-    function scrollToLatest(reply) {
+    // スマホ：一覧は中でスクロールしない（ページ全体で1本）ので、ページを動かして item を見せる。
+    //         narrowBlock は、スマホで item をどこに置くか（省略時は画面の上。送信の「考えています」は真ん中）。
+    //         読み込んだ直後（item が無いとき）は、AI の利用の説明が見えるよう、ページは動かさない
+    function scrollToLatest(item, narrowBlock) {
         if (!narrowScreen.matches) {
             log.scrollTop = log.scrollHeight;
             return;
         }
-        if (reply) {
-            reply.scrollIntoView({ block: 'start' });
+        if (item) {
+            item.scrollIntoView({ block: narrowBlock || 'start' });
         }
     }
 
@@ -148,8 +150,75 @@
         }
     }
 
-    function setPending(on) {
-        pending.classList.toggle('d-none', !on);
+    // 返事を待つあいだ、会話の一番下に AI の吹き出しの形で「考えています」を出す。
+    // 読み上げソフトには「考えています」と伝える（点の動きは読まない）。動きは CSS で付け、動きを減らす設定では止める
+    function addWaiting() {
+        const item = document.createElement('li');
+        item.className = 'deepdive-message deepdive-message--ai deepdive-message--waiting';
+        const bubble = document.createElement('div');
+        bubble.className = 'deepdive-message__bubble';
+        const speaker = document.createElement('p');
+        speaker.className = 'deepdive-message__speaker';
+        speaker.textContent = 'AI';
+        const body = document.createElement('p');
+        body.className = 'deepdive-message__text';
+        body.setAttribute('role', 'status');
+        body.append('考えています');
+        const dots = document.createElement('span');
+        dots.className = 'deepdive-message__dots';
+        dots.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 3; i++) {
+            const dot = document.createElement('span');
+            dot.textContent = '.';
+            dots.append(dot);
+        }
+        body.append(dots);
+        bubble.append(speaker, body);
+        item.append(bubble);
+        log.append(item);
+        waitingItem = item;
+        return item;
+    }
+
+    // 「考えています」を外す（返事が来たとき・失敗したとき）。無ければ何もしない
+    function removeWaiting() {
+        if (waitingItem) {
+            waitingItem.remove();
+            waitingItem = null;
+        }
+    }
+
+    // 利用者の発言を先に会話へ出す。最初の発言なら、履歴の案内を取る
+    function addUserBubble(text) {
+        hideGuide();
+        return addBubble('USER', text);
+    }
+
+    // 送る文を入力欄から外す。欄に、送る文のあとに新しく書かれた文があれば、その文は残す
+    function takeSentText(content) {
+        if (input.value === content) {
+            input.value = '';
+        } else if (input.value.indexOf(content + '\n') === 0) {
+            input.value = input.value.slice(content.length + 1);
+        }
+        updateCount();
+    }
+
+    // 送れなかった文を入力欄に戻す。欄に新しく書かれた文があれば、その前に付けて消さない
+    function restoreSentText(content) {
+        input.value = input.value === '' ? content : content + '\n' + input.value;
+        updateCount();
+    }
+
+    // 先に出した利用者の発言を消す（送れなかったとき）。restoreText があれば、その文を入力欄に戻す
+    // （画像の頼み方のように入力欄から送らないものは restoreText を渡さない）
+    function undoSent(item, restoreText) {
+        if (item) {
+            item.remove();
+        }
+        if (restoreText) {
+            restoreSentText(restoreText);
+        }
     }
 
     function hideError() {
@@ -247,7 +316,8 @@
         return data;
     }
 
-    // 1回の送信を行う。task は送信の中身（非同期の関数）。「やり直す」は同じ task をもう一度行う
+    // 1回の送信を行う。task は送信の中身（非同期の関数）。「やり直す」は同じ task をもう一度行う。
+    // task は、利用者の発言を最初に会話へ出す（同期の部分）。その後ろに「考えています」を出すので、発言の下に並ぶ
     function runTask(task) {
         if (busy) {
             return;
@@ -256,13 +326,14 @@
         retryAction = task;
         setBusy(true);
         hideError();
-        setPending(true);
-        task().catch(function () {
+        const running = task();
+        scrollToLatest(addWaiting(), 'center');
+        running.catch(function () {
             showError(GENERIC_ERROR, true);
         }).finally(function () {
             busy = false;
             setBusy(false);
-            setPending(false);
+            removeWaiting();
         });
     }
 
@@ -275,6 +346,24 @@
         });
         const result = await response.json().catch(function () { return null; });
         return { response: response, result: result };
+    }
+
+    // 先に出した利用者の発言（userItem。無いときは null）を付けて送る。送れなかったとき（通信の失敗も含む）は、
+    // 発言を消し、restoreText があれば入力欄に戻す。成功のときは応答の JSON を返し、失敗のときは案内を出して null を返す
+    async function postShown(userItem, restoreText, url, body, asJson) {
+        let sent;
+        try {
+            sent = await post(url, body, asJson);
+        } catch (error) {
+            undoSent(userItem, restoreText);
+            throw error;
+        }
+        if (!isSuccess(sent.response, sent.result)) {
+            undoSent(userItem, restoreText);
+            showFailure(sent.response, sent.result);
+            return null;
+        }
+        return sent.result;
     }
 
     function isSuccess(response, result) {
@@ -296,12 +385,10 @@
         }
     }
 
-    // 返事を吹き出しに足し、回が終わったかで画面を切り替える。userText があれば、先に利用者の吹き出しを足す。
-    // copyable が true のときは、返事の吹き出しに「文章をコピー」を付ける（画像の頼み方）
-    function applyReply(result, userText, copyable) {
-        if (userText) {
-            addBubble('USER', userText);
-        }
+    // AI の返事を吹き出しに足し、回が終わったかで画面を切り替える。
+    // 先に「考えています」を外すので、返事は同じ位置に出る。copyable が true のときは、返事の吹き出しに「文章をコピー」を付ける（画像の頼み方）
+    function applyReply(result, copyable) {
+        removeWaiting();
         // 保存できなかったときは、返事の吹き出しに案内を添える
         const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
         const reply = addBubble('AI', result.reply, notice, copyable === true);
@@ -315,19 +402,16 @@
         runTask(async function () {
             const url = deepMode ? urls.answers : urls.messages;
             const body = file ? buildFormData(content, file) : JSON.stringify({ content: content });
-            const sent = await post(url, body, !file);
-            if (!isSuccess(sent.response, sent.result)) {
-                showFailure(sent.response, sent.result);
-                return;
-            }
             // 履歴と同じ形で、添付があれば「（添付：ファイル名）」を発言の後ろに付けて出す
             const shown = file ? content + '\n（添付：' + file.name + '）' : content;
-            applyReply(sent.result, shown);
-            // 返事を待つあいだに利用者が書き換えていたら、その文は消さない
-            if (input.value === content) {
-                input.value = '';
-                updateCount();
+            // 先に自分の発言を出し、入力欄を空にする（やり直しのときも、同じ手順でもう一度行う）
+            const userItem = addUserBubble(shown);
+            takeSentText(content);
+            const result = await postShown(userItem, content, url, body, !file);
+            if (!result) {
+                return;
             }
+            applyReply(result);
             // 送ったファイルは空にする（返事を待つあいだに選び直されていたら、その選択は消さない）
             if (file && selectedFile() === file) {
                 clearFile();
@@ -339,36 +423,36 @@
     // 入力欄や添付には触らない（書きかけの相談は残す）。失敗・やり直しは、ほかの送信と同じ扱い
     function requestImagePrompt() {
         runTask(async function () {
-            const sent = await post(urls.imagePrompt, '', false);
-            if (!isSuccess(sent.response, sent.result)) {
-                showFailure(sent.response, sent.result);
+            const userItem = addUserBubble(IMAGE_PROMPT_TEXT);
+            const result = await postShown(userItem, null, urls.imagePrompt, '', false);
+            if (!result) {
                 return;
             }
-            applyReply(sent.result, IMAGE_PROMPT_TEXT, true);
+            applyReply(result, true);
         });
     }
 
     // 深掘りの1問目を頼む（回が無いときの自動と、［もう一度深掘りする］）
     function startQuestion() {
         runTask(async function () {
-            const sent = await post(urls.start, '', false);
-            if (!isSuccess(sent.response, sent.result)) {
-                showFailure(sent.response, sent.result);
+            const result = await postShown(null, null, urls.start, '', false);
+            if (!result) {
                 return;
             }
-            applyReply(sent.result, null);
+            applyReply(result);
         });
     }
 
-    // ［次の質問へ］：今の質問を飛ばして、別の話題の次の質問を出してもらう
+    // ［次の質問へ］：今の質問を飛ばして、別の話題の次の質問を出してもらう。
+    // skipText があれば、先に利用者の吹き出しとして出す
     function skipQuestion() {
         runTask(async function () {
-            const sent = await post(urls.skip, '', false);
-            if (!isSuccess(sent.response, sent.result)) {
-                showFailure(sent.response, sent.result);
+            const userItem = skipText ? addUserBubble(skipText) : null;
+            const result = await postShown(userItem, null, urls.skip, '', false);
+            if (!result) {
                 return;
             }
-            applyReply(sent.result, skipText);
+            applyReply(result);
         });
     }
 
