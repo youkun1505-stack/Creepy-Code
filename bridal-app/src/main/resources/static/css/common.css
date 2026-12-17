@@ -333,9 +333,38 @@ h3 {
     font-size: var(--font-size-small);
 }
 
-.deepdive-chat__pending {
-    margin: 0.5rem 0;
-    color: var(--color-text-sub);
+/* 返事を待つあいだの「考えています」（会話の一番下の AI の吹き出し）。点が順に動く。
+   動きを減らす設定のときは、下の prefers-reduced-motion で止める */
+.deepdive-message__dots span {
+    display: inline-block;
+    animation: deepdive-dot-blink 1.4s ease-in-out infinite;
+}
+
+.deepdive-message__dots span:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.deepdive-message__dots span:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes deepdive-dot-blink {
+    0%,
+    80%,
+    100% {
+        opacity: 0.2;
+    }
+
+    40% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .deepdive-message__dots span {
+        animation: none;
+        opacity: 1;
+    }
 }
 
 .deepdive-chat__error-message {
@@ -815,7 +844,6 @@ h3 {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
-            "pending pending pending"
             "status status status"
             "modes modes modes"
             "input input input"
@@ -832,12 +860,7 @@ h3 {
         background-color: var(--color-background-sub);
     }
 
-    /* 考えています…・エラー：入力欄の上に出す（同時に出ても重ならないよう、行を分ける） */
-    .deepdive-chat__pending {
-        grid-area: pending;
-        margin: 0;
-    }
-
+    /* エラー：入力欄の上に出す */
     .deepdive-chat__error {
         grid-area: status;
         margin: 0;
