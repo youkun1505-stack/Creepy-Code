@@ -6,6 +6,8 @@
 </head>
 <body>
     <main class="container deepdive-page" layout:fragment="content">
+        <!-- 会員ホームへの戻る入口（見出しの上の文字リンク。固定はしない） -->
+        <p class="deepdive-back"><a th:href="@{/}" class="deepdive-back__link"><span aria-hidden="true">‹</span> 会員ホームに戻る</a></p>
         <h1 class="page-title">AIに相談する</h1>
         <!-- 冒頭の文はモードで出し分ける -->
         <p class="page-lead" th:text="${deepMode} ? 'AIがいくつか質問します。思ったことを、そのまま答えてください。' : '結婚式で気になることを、気軽に聞いてください。'">結婚式で気になることを、気軽に聞いてください。</p>
@@ -69,6 +71,12 @@
                        th:aria-current="${!deepMode} ? 'page'">質問モード</a>
                     <p class="deepdive-chat__mode-note" id="planReason" th:unless="${canDeepDive}"
                        th:text="${planReason}">プランができると使えます</p>
+                    <!-- 2つのモードの説明（どちらの画面でも出す。深掘りを押せないときも出す）。
+                         今のモードの行に is-current を付ける（スマホ幅では、印の無い行を CSS で隠す） -->
+                    <ul class="deepdive-chat__mode-help">
+                        <li th:classappend="${deepMode} ? 'is-current'">深掘りモード：今のプランについて、AIが5つ質問します</li>
+                        <li th:classappend="${!deepMode} ? 'is-current'">質問モード：あなたから、AIに自由に質問できます</li>
+                    </ul>
                 </div>
 
                 <!-- 失敗したときの表示。スマホでは入力欄が画面の下に付いてくるので、その中に置いて隠れないようにする。
@@ -101,8 +109,12 @@
                             </p>
                         </div>
                         <div class="deepdive-chat__actions">
-                            <!-- 深掘りモードの回の途中だけ。今の質問を飛ばして、別の話題の質問を出してもらう -->
-                            <button type="button" class="deepdive-chat__skip" id="chatSkip" th:if="${deepMode}">次の質問へ</button>
+                            <!-- 深掘りモードの回の途中だけ。今の質問を飛ばして、別の話題の質問を出してもらう。説明は、ボタンの下に出す -->
+                            <div class="deepdive-chat__skip-group" th:if="${deepMode}">
+                                <button type="button" class="deepdive-chat__skip" id="chatSkip"
+                                        aria-describedby="chatSkipNote">この質問を飛ばす</button>
+                                <p class="deepdive-chat__skip-note" id="chatSkipNote">答えずに、別の話題の質問に変えます</p>
+                            </div>
                             <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
                         </div>
                     </div>
