@@ -866,6 +866,51 @@ h3 {
     padding-left: 1.25rem;
 }
 
+/* 折りたたみの見出し（summary）：広い画面では今と同じ見た目（印も出さず、押しても閉じない：JS で止める） */
+.deepdive-answers__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    list-style: none;
+    cursor: default;
+}
+
+.deepdive-answers__summary::-webkit-details-marker {
+    display: none;
+}
+
+/* 狭い画面（992px 未満）：押すところを 44px 以上にし、開閉の印（下向き・上向きの山）を右に出す */
+@media (max-width: 991.98px) {
+    .deepdive-answers__summary {
+        min-height: 44px;
+        cursor: pointer;
+    }
+
+    .deepdive-answers__summary::after {
+        content: "";
+        flex-shrink: 0;
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-right: 0.25rem;
+        border-right: 2px solid var(--color-main-dark);
+        border-bottom: 2px solid var(--color-main-dark);
+        transform: rotate(45deg);
+        transition: transform 0.2s ease;
+    }
+
+    .deepdive-answers__fold[open] > .deepdive-answers__summary::after {
+        transform: rotate(-135deg);
+    }
+}
+
+/* 動きを減らす設定では、印の回転を止める */
+@media (prefers-reduced-motion: reduce) {
+    .deepdive-answers__summary::after {
+        transition: none;
+    }
+}
+
 /* スマホ：ページ全体を1本でスクロールし、入力欄は画面の下に付いてくる。
    この指定は、P-10 の部品の指定（display・margin など）より後ろに置く（同じ部品を上書きするため） */
 @media (max-width: 575.98px) {

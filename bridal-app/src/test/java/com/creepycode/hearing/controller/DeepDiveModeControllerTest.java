@@ -497,6 +497,59 @@ class DeepDiveModeControllerTest {
                 .andExpect(jsonPath("$.giveUp").value(false));
     }
 
+    // ---- 右の列の折りたたみ（F-2：992px 未満で閉じる。HTML は開いた状態で出す） ----
+
+    @Test
+    void 右の列の2つの折りたたみは_HTMLでは開いて出し_見出しはsummaryの中にid付きで残す() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 両方の details は、JS が動かなくても開いた状態で出す
+        assertThat(html).containsPattern("<details[^>]*id=\"planDetails\"[^>]* open>");
+        assertThat(html).containsPattern("<details[^>]*id=\"answersDetails\"[^>]* open>");
+        // 見出しは summary の中にあり、id と aria-labelledby のつながりを保つ
+        assertThat(html).containsPattern("<summary[^>]*>\\s*<h2[^>]*id=\"planTitle\"[^>]*>いまのプラン</h2>\\s*</summary>");
+        assertThat(html).containsPattern("<summary[^>]*>\\s*<h2[^>]*id=\"answersTitle\"[^>]*>かんたん質問の答え</h2>\\s*</summary>");
+        assertThat(html).contains("aria-labelledby=\"planTitle\"");
+        assertThat(html).contains("aria-labelledby=\"answersTitle\"");
+    }
+
+    @Test
+    void 反映のボタンと_マイプランでくわしく見るは_いまのプランの折りたたみの外に置く() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("canReflect", true))
+                .andReturn().getResponse().getContentAsString();
+
+        // 最初の </details> は、いまのプランの折りたたみの終わり（プランは右の列の最初に出る）
+        int planFoldEnd = html.indexOf("</details>");
+        assertThat(html.indexOf("id=\"planDetails\"")).isLessThan(planFoldEnd);
+        assertThat(html.indexOf("class=\"deepdive-plan__reflect\"")).isGreaterThan(planFoldEnd);
+        assertThat(html.indexOf("class=\"deepdive-plan__link\"")).isGreaterThan(planFoldEnd);
+        // 反映のボタン（プランの欄の form）は、折りたたみの外で押せる
+        assertThat(html.indexOf("class=\"btn deepdive-plan__button\"")).isGreaterThan(planFoldEnd);
+    }
+
+    @Test
+    void 右の列の折りたたみに_JSが閉じる仕組みと_広い画面で開く仕組みを置く() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("/js/deepdive.js")));
+
+        String js = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/static/js/deepdive.js"));
+        assertThat(js).contains("window.matchMedia('(max-width: 991.98px)')");
+        assertThat(js).contains("sideNarrow.addEventListener('change', applySideFolds)");
+    }
+
     // ---- 補助 ----
 
     /** 完了した AI 提案のプラン（読める状態）を、ログインした顧客のプランとして用意する。 */

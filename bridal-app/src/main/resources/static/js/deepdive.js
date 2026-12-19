@@ -1,5 +1,28 @@
 // AIに相談する画面（P-10）：深掘りモードと質問モードの送信・「画像の頼み方を作る」を、サーバーに送って返事を吹き出しに足す（画面は読み込み直さない）
 (function () {
+    // 右の列（いまのプラン・かんたん質問の答え）の折りたたみ（P-10）。
+    // 992px 未満では閉じ、992px 以上では開いたままにし、押しても閉じないようにする。JS が動かないときは HTML の open のまま開いている
+    const sideFolds = Array.prototype.slice.call(document.querySelectorAll('.deepdive-answers__fold'));
+    const sideNarrow = window.matchMedia('(max-width: 991.98px)');
+    function applySideFolds() {
+        sideFolds.forEach(function (fold) {
+            fold.open = !sideNarrow.matches;
+        });
+    }
+    sideFolds.forEach(function (fold) {
+        const summary = fold.querySelector('.deepdive-answers__summary');
+        if (summary) {
+            // 広い画面では、見出しを押しても開閉しない（キーボードの Enter・Space も、同じ click になるため止まる）
+            summary.addEventListener('click', function (event) {
+                if (!sideNarrow.matches) {
+                    event.preventDefault();
+                }
+            });
+        }
+    });
+    sideNarrow.addEventListener('change', applySideFolds);
+    applySideFolds();
+
     const form = document.getElementById('chatForm');
     if (!form) {
         return;
