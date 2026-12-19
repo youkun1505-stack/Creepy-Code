@@ -131,6 +131,7 @@
                 <ul class="top-hub">
                     <li class="top-hub__item" th:each="item, stat : ${menuItems}">
                         <a class="top-hub__link" th:if="${item.enabled()}" th:href="@{${item.url()}}"
+                           th:attr="aria-describedby=${item.note() != null ? 'hubNote' + stat.index : null}"
                            th:text="${item.label()}">メニュー</a>
                         <span class="top-hub__link is-disabled" th:unless="${item.enabled()}" aria-disabled="true"
                               th:attr="aria-describedby=${'hubNote' + stat.index}" th:text="${item.label()}">メニュー</span>

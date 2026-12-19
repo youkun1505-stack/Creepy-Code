@@ -177,7 +177,9 @@ public class TopController {
 
         List<HubMenuItem> items = new ArrayList<>();
         items.add(new HubMenuItem(hearingLabel, hearingUrl, !sent, hearingNote));
-        items.add(new HubMenuItem("AIに相談する", URL_DEEPDIVE, true, null));
+        // 押せるときも説明を出す（AI が見る材料を伝える）。top.html で aria-describedby につなぐ
+        items.add(new HubMenuItem("AIに相談する", URL_DEEPDIVE, true,
+                "今のプランとかんたん質問の答えを見て、AIが相談に乗ります"));
         items.add(new HubMenuItem("マイプラン", URL_MY_PLAN, planReady, planNote));
         items.add(new HubMenuItem("料金シミュレーション", URL_SIMULATION, true, null));
         items.add(new HubMenuItem("プランナーとのチャット", URL_CHAT, stage == Stage.ASSIGNED, chatNote));
