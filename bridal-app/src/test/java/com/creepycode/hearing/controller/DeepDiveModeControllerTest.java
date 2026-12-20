@@ -247,6 +247,67 @@ class DeepDiveModeControllerTest {
                 .andExpect(content().string(not(containsString("AIがいくつか質問します。"))));
     }
 
+    // ---- 会員ホームへの入口・モードの説明・「この質問を飛ばす」（F-1） ----
+
+    @Test
+    void 会員ホームへの戻る入口は_見出しの上に出し_リンク先はトップ() throws Exception {
+        givenPlanReadable();
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("class=\"deepdive-back__link\"")))
+                .andExpect(content().string(containsString("<span aria-hidden=\"true\">‹</span> 会員ホームに戻る")))
+                .andReturn().getResponse().getContentAsString();
+
+        // 見出し（h1）より前にある
+        assertThat(html.indexOf("会員ホームに戻る")).isLessThan(html.indexOf("<h1 class=\"page-title\">"));
+        // 戻る先は / で、リンクの中の文字として出している
+        assertThat(html).containsPattern("<a href=\"/\"[^>]*class=\"deepdive-back__link\">");
+    }
+
+    @Test
+    void モードの説明は_深掘りでも質問でも出し_プランが無くても出す() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("深掘りモード：今のプランについて、AIが5つ質問します")))
+                .andExpect(content().string(containsString("質問モード：あなたから、AIに自由に質問できます")));
+
+        mockMvc.perform(get(PAGE).param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("深掘りモード：今のプランについて、AIが5つ質問します")))
+                .andExpect(content().string(containsString("質問モード：あなたから、AIに自由に質問できます")));
+
+        // プランが無いとき（深掘りを押せないとき）も、両方の説明を出す
+        mockMvc.perform(get(PAGE).with(user(new LoginUser(2L, "noplan@example.com", null, "プランなし", UserRole.CUSTOMER))))
+                .andExpect(content().string(containsString(NO_PLAN_REASON)))
+                .andExpect(content().string(containsString("深掘りモード：今のプランについて、AIが5つ質問します")))
+                .andExpect(content().string(containsString("質問モード：あなたから、AIに自由に質問できます")));
+    }
+
+    @Test
+    void 深掘りの回の途中は_この質問を飛ばすと_説明をボタンにつなぐ() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("id=\"chatSkip\"")))
+                .andExpect(content().string(containsString("aria-describedby=\"chatSkipNote\"")))
+                .andExpect(content().string(containsString("この質問を飛ばす")))
+                .andExpect(content().string(containsString("id=\"chatSkipNote\"")))
+                .andExpect(content().string(containsString("答えずに、別の話題の質問に変えます")))
+                .andExpect(content().string(not(containsString("次の質問へ"))));
+    }
+
+    @Test
+    void 質問モードの画面には_この質問を飛ばすも_その説明も出さない() throws Exception {
+        givenPlanReadable();
+
+        mockMvc.perform(get(PAGE).param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("この質問を飛ばす"))))
+                .andExpect(content().string(not(containsString("chatSkipNote"))))
+                .andExpect(content().string(not(containsString("答えずに、別の話題の質問に変えます"))));
+    }
+
     // ---- 深掘りの答え（JSON と添付つき） ----
 
     @Test
@@ -434,6 +495,59 @@ class DeepDiveModeControllerTest {
                 .andExpect(jsonPath("$.ok").value(false))
                 .andExpect(jsonPath("$.message").value(containsString("読み込めませんでした")))
                 .andExpect(jsonPath("$.giveUp").value(false));
+    }
+
+    // ---- 右の列の折りたたみ（F-2：992px 未満で閉じる。HTML は開いた状態で出す） ----
+
+    @Test
+    void 右の列の2つの折りたたみは_HTMLでは開いて出し_見出しはsummaryの中にid付きで残す() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 両方の details は、JS が動かなくても開いた状態で出す
+        assertThat(html).containsPattern("<details[^>]*id=\"planDetails\"[^>]* open>");
+        assertThat(html).containsPattern("<details[^>]*id=\"answersDetails\"[^>]* open>");
+        // 見出しは summary の中にあり、id と aria-labelledby のつながりを保つ
+        assertThat(html).containsPattern("<summary[^>]*>\\s*<h2[^>]*id=\"planTitle\"[^>]*>いまのプラン</h2>\\s*</summary>");
+        assertThat(html).containsPattern("<summary[^>]*>\\s*<h2[^>]*id=\"answersTitle\"[^>]*>かんたん質問の答え</h2>\\s*</summary>");
+        assertThat(html).contains("aria-labelledby=\"planTitle\"");
+        assertThat(html).contains("aria-labelledby=\"answersTitle\"");
+    }
+
+    @Test
+    void 反映のボタンと_マイプランでくわしく見るは_いまのプランの折りたたみの外に置く() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(model().attribute("canReflect", true))
+                .andReturn().getResponse().getContentAsString();
+
+        // 最初の </details> は、いまのプランの折りたたみの終わり（プランは右の列の最初に出る）
+        int planFoldEnd = html.indexOf("</details>");
+        assertThat(html.indexOf("id=\"planDetails\"")).isLessThan(planFoldEnd);
+        assertThat(html.indexOf("class=\"deepdive-plan__reflect\"")).isGreaterThan(planFoldEnd);
+        assertThat(html.indexOf("class=\"deepdive-plan__link\"")).isGreaterThan(planFoldEnd);
+        // 反映のボタン（プランの欄の form）は、折りたたみの外で押せる
+        assertThat(html.indexOf("class=\"btn deepdive-plan__button\"")).isGreaterThan(planFoldEnd);
+    }
+
+    @Test
+    void 右の列の折りたたみに_JSが閉じる仕組みと_広い画面で開く仕組みを置く() throws Exception {
+        givenPlanReadable();
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.NONE);
+
+        mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("/js/deepdive.js")));
+
+        String js = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/static/js/deepdive.js"));
+        assertThat(js).contains("window.matchMedia('(max-width: 991.98px)')");
+        assertThat(js).contains("sideNarrow.addEventListener('change', applySideFolds)");
     }
 
     // ---- 補助 ----

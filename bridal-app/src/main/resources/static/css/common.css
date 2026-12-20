@@ -210,6 +210,26 @@ h3 {
     padding-bottom: 3rem;
 }
 
+/* 会員ホームへの戻る（見出しの上の文字リンク）。押す所の高さを 44px 以上にする */
+.deepdive-back {
+    margin: 0 0 0.5rem;
+    font-size: var(--font-size-small);
+}
+
+.deepdive-back__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-main-dark);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.deepdive-back__link:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
 /* AI の利用の説明（page-lead の下に出す） */
 .deepdive-notice {
     margin-bottom: 1rem;
@@ -631,6 +651,32 @@ h3 {
     font-size: var(--font-size-small);
 }
 
+/* 2つのモードの説明（切り替えの下に、1行ずつ。行は横いっぱいに使う） */
+.deepdive-chat__mode-help {
+    flex: 0 0 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
+/* 深掘りの回の途中の「この質問を飛ばす」と、その説明（ボタンの下に置く） */
+.deepdive-chat__skip-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+/* 説明は幅を抑えて折り返す（送信ボタンと同じ行に並ぶため、広がりすぎないように） */
+.deepdive-chat__skip-note {
+    max-width: 12rem;
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: var(--font-size-small);
+}
+
 /* 入力欄の下の操作（次の質問へ・送信）をそろえて並べる */
 .deepdive-chat__actions {
     display: flex;
@@ -820,6 +866,51 @@ h3 {
     padding-left: 1.25rem;
 }
 
+/* 折りたたみの見出し（summary）：広い画面では今と同じ見た目（印も出さず、押しても閉じない：JS で止める） */
+.deepdive-answers__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    list-style: none;
+    cursor: default;
+}
+
+.deepdive-answers__summary::-webkit-details-marker {
+    display: none;
+}
+
+/* 狭い画面（992px 未満）：押すところを 44px 以上にし、開閉の印（下向き・上向きの山）を右に出す */
+@media (max-width: 991.98px) {
+    .deepdive-answers__summary {
+        min-height: 44px;
+        cursor: pointer;
+    }
+
+    .deepdive-answers__summary::after {
+        content: "";
+        flex-shrink: 0;
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-right: 0.25rem;
+        border-right: 2px solid var(--color-main-dark);
+        border-bottom: 2px solid var(--color-main-dark);
+        transform: rotate(45deg);
+        transition: transform 0.2s ease;
+    }
+
+    .deepdive-answers__fold[open] > .deepdive-answers__summary::after {
+        transform: rotate(-135deg);
+    }
+}
+
+/* 動きを減らす設定では、印の回転を止める */
+@media (prefers-reduced-motion: reduce) {
+    .deepdive-answers__summary::after {
+        transition: none;
+    }
+}
+
 /* スマホ：ページ全体を1本でスクロールし、入力欄は画面の下に付いてくる。
    この指定は、P-10 の部品の指定（display・margin など）より後ろに置く（同じ部品を上書きするため） */
 @media (max-width: 575.98px) {
@@ -877,9 +968,10 @@ h3 {
 
     /* 切り替えの行：押すところを 44px 以上にする（箱の上の余白は、箱の上の padding で取る）。
        理由の文（プランが無いときだけ）は、切り替えと同じ行の右に小さく出す。行を増やすと箱が高くなるため（375px で 280px 以下に収める） */
+    /* 説明の行（mode-help）は、切り替えの行の下に横いっぱいで出す（flex-wrap で折り返す） */
     .deepdive-chat__modes {
         grid-area: modes;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         margin-top: 0;
         margin-bottom: 0.5rem;
     }
@@ -897,11 +989,44 @@ h3 {
         line-height: 1.4;
     }
 
-    /* 次の質問へ：入力欄の下で、送信ボタンと同じ行の左に、押しやすい高さで置く */
-    .deepdive-chat__skip {
+    /* 2つのモードの説明：スマホでは今のモードの1行だけを出す（もう1つは隠す。DOM には残す）。
+       小さめの文字（説明の文は40字以内）。上の余白は切り替えの行の下の余白で取る */
+    .deepdive-chat__mode-help {
+        margin-top: 0;
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+
+    .deepdive-chat__mode-help li {
+        display: none;
+    }
+
+    .deepdive-chat__mode-help li.is-current {
+        display: block;
+    }
+
+    /* 次の質問へ（この質問を飛ばす）：入力欄の下で、送信ボタンと同じ行の左に、説明と並べて置く。
+       説明は幅の制限を外して、375px では1行に収まるようにする。
+       狭い画面（320px など）では、説明を折り返して送信ボタンの手前までに収める。
+       1列目は auto なので、中の説明が長いと1列目が広がり、送信ボタン（2列にまたがる）に重なる。
+       そこで grid-column: 1 / 3 にして1列目を広げず、max-width で右端を送信ボタンの手前にそろえる。
+       9.5rem ＝ 左右の余白 1.5rem ＋ 送信ボタン 7.5rem ＋ すき間 0.5rem */
+    .deepdive-chat__skip-group {
         grid-area: skip;
+        grid-column: 1 / 3;
         justify-self: start;
+        max-width: calc(100vw - 9.5rem);
+        gap: 0;
+    }
+
+    .deepdive-chat__skip {
         min-height: 44px;
+    }
+
+    .deepdive-chat__skip-note {
+        max-width: none;
+        font-size: 0.75rem;
+        line-height: 1.4;
     }
 
     /* 画像の頼み方（質問モードだけ）：入力欄の箱の外で、会話の欄の下に横いっぱいで置く（説明の行は左そろえ） */
