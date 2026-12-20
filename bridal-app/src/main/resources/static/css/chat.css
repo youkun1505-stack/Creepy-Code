@@ -214,6 +214,27 @@
     font-size: var(--font-size-small);
 }
 
+/* 添付の「ファイルを選ぶ」ボタン（標準のファイル欄の中のボタン）を、枠のボタンの見た目にする。
+   高さは 44px 以上（上下の余白と文字の行の高さで約 45px） */
+.chat-form__file::file-selector-button {
+    box-sizing: border-box;
+    margin-right: 0.75rem;
+    padding: 0.6875rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-family: var(--font-body);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.chat-form__file::file-selector-button:hover {
+    background-color: var(--color-main-soft);
+}
+
 .chat-item__file {
     margin: 0.25rem 0 0;
     font-size: var(--font-size-small);

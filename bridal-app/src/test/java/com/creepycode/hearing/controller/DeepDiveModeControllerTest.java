@@ -255,13 +255,31 @@ class DeepDiveModeControllerTest {
 
         String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
                 .andExpect(content().string(containsString("class=\"deepdive-back__link\"")))
-                .andExpect(content().string(containsString("<span aria-hidden=\"true\">‹</span> 会員ホームに戻る")))
+                .andExpect(content().string(containsString("<span class=\"icon icon--back\">会員ホームに戻る</span>")))
                 .andReturn().getResponse().getContentAsString();
 
         // 見出し（h1）より前にある
         assertThat(html.indexOf("会員ホームに戻る")).isLessThan(html.indexOf("<h1 class=\"page-title\">"));
         // 戻る先は / で、リンクの中の文字として出している
         assertThat(html).containsPattern("<a href=\"/\"[^>]*class=\"deepdive-back__link\">");
+    }
+
+    @Test
+    void 戻るの帯は_見出しより前の固定の帯に入り_送信と添付にアイコンを付け_やり直すには付けない() throws Exception {
+        givenPlanReadable();
+
+        String html = mockMvc.perform(get(PAGE).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 戻るの帯（back-bar）が見出し（h1）より前にある
+        assertThat(html.indexOf("class=\"back-bar\"")).isGreaterThan(-1);
+        assertThat(html.indexOf("class=\"back-bar\"")).isLessThan(html.indexOf("<h1 class=\"page-title\">"));
+        // 送信と添付のボタンに、同じ種類のアイコンを付ける
+        assertThat(html).contains("class=\"deepdive-chat__submit icon icon--send\" id=\"chatSubmit\"");
+        assertThat(html).contains("class=\"deepdive-chat__attach-button icon icon--attach\" for=\"chatFile\"");
+        // 送信でないボタン（やり直す）には、アイコンを付けない
+        assertThat(html).contains("class=\"deepdive-chat__submit deepdive-chat__retry\" id=\"chatRetry\"");
     }
 
     @Test

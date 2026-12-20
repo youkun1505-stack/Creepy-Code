@@ -6,8 +6,10 @@
 </head>
 <body>
     <main class="container deepdive-page" layout:fragment="content">
-        <!-- 会員ホームへの戻る入口（見出しの上の文字リンク。固定はしない） -->
-        <p class="deepdive-back"><a th:href="@{/}" class="deepdive-back__link"><span aria-hidden="true">‹</span> 会員ホームに戻る</a></p>
+        <!-- 会員ホームへの戻る（見出しの上の帯。画面の上に固定して、スクロールしても見えている） -->
+        <div class="back-bar">
+            <a th:href="@{/}" class="deepdive-back__link"><span class="icon icon--back">会員ホームに戻る</span></a>
+        </div>
         <h1 class="page-title">AIに相談する</h1>
         <!-- 冒頭の文はモードで出し分ける -->
         <p class="page-lead" th:text="${deepMode} ? 'AIがいくつか質問します。思ったことを、そのまま答えてください。' : '結婚式で気になることを、気軽に聞いてください。'">結婚式で気になることを、気軽に聞いてください。</p>
@@ -96,7 +98,7 @@
                     <div class="deepdive-chat__attach">
                         <input type="file" class="deepdive-chat__file-input" id="chatFile"
                                accept="image/png,image/jpeg,application/pdf" aria-describedby="chatFileHint">
-                        <label class="deepdive-chat__attach-button" for="chatFile">ファイルを選ぶ</label>
+                        <label class="deepdive-chat__attach-button icon icon--attach" for="chatFile">ファイルを選ぶ</label>
                         <span class="deepdive-chat__file-name" id="chatFileName" aria-live="polite">選ばれていません</span>
                         <button type="button" class="deepdive-chat__file-clear d-none" id="chatFileClear">添付を取り消す</button>
                         <p class="deepdive-chat__attach-hint" id="chatFileHint">PNG・JPEG・PDF を1つ、10MBまで。保存されません。</p>
@@ -115,7 +117,7 @@
                                         aria-describedby="chatSkipNote">この質問を飛ばす</button>
                                 <p class="deepdive-chat__skip-note" id="chatSkipNote">答えずに、別の話題の質問に変えます</p>
                             </div>
-                            <button type="submit" class="deepdive-chat__submit" id="chatSubmit">送信する</button>
+                            <button type="submit" class="deepdive-chat__submit icon icon--send" id="chatSubmit">送信する</button>
                         </div>
                     </div>
                 </div>
