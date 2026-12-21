@@ -85,6 +85,20 @@ public class AiChatService {
             ・返事は本文の文章だけを書く（見出しや JSON は付けない）
             """;
 
+    /**
+     * 深掘りの質問（まとめ以外）に足す、選択肢の書き方の指示。答えやすい質問のときだけ、印と候補を返事の最後に書かせる。
+     * DEEP_INSTRUCTIONS の文は変えず、「ただし」の形で足す。まとめの指示には足さない（buildDeepInstructions の withChoices で決める）。
+     */
+    private static final String CHOICE_INSTRUCTIONS = "ただし、お客様が選んで答えやすい質問のときだけ、次の形で書いてください。\n"
+            + "・質問は1つのままにする\n"
+            + "・本文のあとに印の行を1つ書く。1つを選ぶ質問は「" + ChoiceReply.MARKER_ONE
+            + "」、いくつでも選べる質問は「" + ChoiceReply.MARKER_MANY + "」\n"
+            + "・印の次の行から、答えの候補を「・候補」の行で3〜" + ChoiceReply.MAX_OPTIONS + "個書く。1つの候補は"
+            + ChoiceReply.MAX_OPTION_LENGTH + "字まで\n"
+            + "・「" + ChoiceReply.WRITE_OWN_OPTION + "」は候補に入れない（お客様は入力欄で書けます）\n"
+            + "・印と候補は返事の最後に置く。印の前後に記号や太字を付けない\n"
+            + "・選びやすい答えがないときは、印も候補も書かない\n";
+
     private static final String TASK_FIRST = "お客様への1問目を作ってください。ひとこと挨拶してから、質問を1つだけしてください。";
     private static final String TASK_NEXT = "お客様の最後の発言をひとこと受け止めてから、次の質問を1つだけ作ってください。聞き返しなら、短く答えてから続けてください。";
     private static final String TASK_SKIP = "お客様は今の質問を飛ばしました。同じ話題は聞かず、別の話題の質問を1つだけ作ってください。";
@@ -359,11 +373,12 @@ public class AiChatService {
     }
 
     /**
-     * 深掘りモードの AI への指示。今回の作り方（task）を、末尾に付ける。
+     * 深掘りモードの AI への指示。今回の作り方（task）を末尾に付け、withChoices が true のときは選択肢の書き方も付ける。
      * 事前ヒアリングの回答とプランは、質問モードと同じ材料を使う（無いものは入れない）。
      */
-    private String buildDeepInstructions(Long userId, String task) {
-        return DEEP_INSTRUCTIONS + "\n" + buildContext(userId) + "【今回の作り方】\n" + task + "\n";
+    private String buildDeepInstructions(Long userId, String task, boolean withChoices) {
+        return DEEP_INSTRUCTIONS + "\n" + buildContext(userId) + "【今回の作り方】\n" + task + "\n"
+                + (withChoices ? CHOICE_INSTRUCTIONS : "");
     }
 
     /** AI への指示に足す材料（事前ヒアリングの回答と、今のプラン）。無ければ空の文字列。 */
@@ -460,7 +475,7 @@ public class AiChatService {
             throw new IllegalStateException("深掘りの回の途中なので、1問目は作りません。");
         }
         String question = dummyMode ? DeepDiveScript.question(0)
-                : requireReply(aiClient.generate(buildDeepInstructions(userId, TASK_FIRST),
+                : requireReply(aiClient.generate(buildDeepInstructions(userId, TASK_FIRST, true),
                         "【これまでのやり取り】\n" + renderHistory(limitHistory(toTurns(all)))));
         LocalDateTime now = LocalDateTime.now();
         boolean saved = saveMessages(List.of(
@@ -505,7 +520,8 @@ public class AiChatService {
             String task = answered == ROUND_SIZE ? TASK_SUMMARY : (skipped ? TASK_SKIP : TASK_NEXT);
             List<ChatTurn> turns = new ArrayList<>(limitHistory(toTurns(all)));
             turns.add(new ChatTurn(AiChatMessage.ROLE_USER, userText));
-            String instructions = buildDeepInstructions(userId, task);
+            // まとめ（5件目の答えのあと）には選択肢の指示を足さない
+            String instructions = buildDeepInstructions(userId, task, answered != ROUND_SIZE);
             String raw = checked == null ? aiClient.generateReply(instructions, turns)
                     : aiClient.generateReply(instructions, turns, checked);
             reply = requireReply(raw);

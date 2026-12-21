@@ -582,6 +582,109 @@ class AiChatDeepDiveTest {
         verify(chatRepository, never()).saveAll(anyList());
     }
 
+    // ---- 選択肢の印（AI への頼み方・ダミー・保存） ----
+
+    @Test
+    void 一問目の指示に_選択肢の印の形と決まりが入り_既存の見出しとJSONの決まりは残る() {
+        givenHistory(List.of());
+        List<String> instructions = captureInstructions("1問目");
+
+        liveService.startDeepDive(USER_ID);
+
+        assertThat(instructions.get(0)).contains(ChoiceReply.MARKER_ONE, ChoiceReply.MARKER_MANY,
+                "3〜5個", "「・候補」", "自分で書く", "質問は1つのまま", "印と候補は返事の最後", "1つの候補は30字まで",
+                "見出しや JSON は付けない");
+    }
+
+    @Test
+    void 次の質問の指示と_飛ばしたあとの指示に_選択肢の印の形が入る() {
+        givenHistory(round(1));
+        List<String> answered = captureInstructions("次の質問");
+        liveService.answerDeepDive(USER_ID, "答え", null);
+        assertThat(answered.get(0)).contains(ChoiceReply.MARKER_ONE, ChoiceReply.MARKER_MANY);
+
+        givenHistory(round(1));
+        List<String> skipped = captureInstructions("別の質問");
+        liveService.skipDeepDiveQuestion(USER_ID);
+        assertThat(skipped.get(0)).contains(ChoiceReply.MARKER_ONE, ChoiceReply.MARKER_MANY);
+    }
+
+    @Test
+    void 五件目のまとめの指示には_選択肢の印の指示を入れない() {
+        givenHistory(round(4));
+        List<String> instructions = captureInstructions("まとめです");
+
+        liveService.answerDeepDive(USER_ID, "最後の答え", null);
+
+        assertThat(instructions.get(0)).contains("短くまとめてください")
+                .doesNotContain(ChoiceReply.MARKER_PREFIX, "自分で書く");
+    }
+
+    @Test
+    void 印つきの返事は_そのまま本文として保存し_発言は利用者1件とAI1件のまま_回の状態も変わらない() {
+        givenHistory(round(1));
+        String raw = "  いい答えですね。次の質問です\n" + ChoiceReply.MARKER_ONE + "\n・はい\n・いいえ\n・わからない  ";
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn(raw);
+
+        var result = liveService.answerDeepDive(USER_ID, "ふたりで相談したい", null);
+
+        String stripped = raw.strip();
+        assertThat(result.reply()).isEqualTo(stripped);
+        assertThat(result.saved()).isTrue();
+        List<AiChatMessage> saved = captureSaved();
+        assertThat(saved).extracting(AiChatMessage::getRole)
+                .containsExactly(AiChatMessage.ROLE_USER, AiChatMessage.ROLE_AI);
+        assertThat(saved).extracting(AiChatMessage::getContent)
+                .containsExactly("ふたりで相談したい", stripped);
+
+        // 保存した AI の発言（印つき）を足しても、回は途中のまま（答えは2件）
+        List<AiChatMessage> history = new ArrayList<>(round(1));
+        history.addAll(saved);
+        givenHistory(history);
+        assertThat(liveService.deepDiveState(USER_ID)).isEqualTo(DeepDiveState.IN_PROGRESS);
+    }
+
+    @Test
+    void 選んだ候補の文字は_答え1件として数え_5件目のあとはまとめになる() {
+        givenHistory(round(4));
+        when(aiClient.generateReply(anyString(), anyList())).thenReturn("まとめです");
+
+        // 画面で選んだ候補の文字が、お客様の答えとして送られる想定
+        liveService.answerDeepDive(USER_ID, "にぎやかで楽しい雰囲気", null);
+
+        List<AiChatMessage> saved = captureSaved();
+        assertThat(saved).extracting(AiChatMessage::getContent)
+                .containsExactly("にぎやかで楽しい雰囲気", "まとめです");
+        List<AiChatMessage> history = new ArrayList<>(round(4));
+        history.addAll(saved);
+        givenHistory(history);
+        assertThat(liveService.deepDiveState(USER_ID)).isEqualTo(DeepDiveState.FINISHED);
+    }
+
+    @Test
+    void ダミーの1問目と3問目は_選択肢として読め_ほかと最後のまとめは印なし() {
+        ChoiceReply one = ChoiceReply.parse(DeepDiveScript.question(1));
+        assertThat(one.hasChoices()).isTrue();
+        assertThat(one.multiple()).isFalse();
+        assertThat(one.options()).hasSizeBetween(ChoiceReply.MIN_OPTIONS, ChoiceReply.MAX_OPTIONS);
+        assertThat(one.options()).allSatisfy(option -> assertThat(option.length()).isLessThanOrEqualTo(
+                ChoiceReply.MAX_OPTION_LENGTH));
+        assertThat(one.text()).doesNotContain(ChoiceReply.MARKER_PREFIX).startsWith("【ダミー】");
+
+        ChoiceReply many = ChoiceReply.parse(DeepDiveScript.question(3));
+        assertThat(many.hasChoices()).isTrue();
+        assertThat(many.multiple()).isTrue();
+        assertThat(many.options()).hasSizeBetween(ChoiceReply.MIN_OPTIONS, ChoiceReply.MAX_OPTIONS);
+        assertThat(many.text()).doesNotContain(ChoiceReply.MARKER_PREFIX);
+
+        for (String plain : List.of(DeepDiveScript.question(0), DeepDiveScript.question(2),
+                DeepDiveScript.question(4), DeepDiveScript.summary())) {
+            ChoiceReply reply = ChoiceReply.parse(plain);
+            assertThat(reply.hasChoices()).isFalse();
+            assertThat(reply.text()).isEqualTo(plain);
+        }
+    }
+
     // ---- 材料 ----
 
     /** 事前ヒアリングの回答（STEP1・STEP3・STEP4）を用意する。 */
