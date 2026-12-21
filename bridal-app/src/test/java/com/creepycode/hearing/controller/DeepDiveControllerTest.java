@@ -55,6 +55,7 @@ import com.creepycode.hearing.dto.AiChatMessageView;
 import com.creepycode.hearing.dto.HearingAnswerItemView;
 import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
+import com.creepycode.hearing.service.AiChatService.DeepDiveState;
 import com.creepycode.hearing.service.ChatReply;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.entity.Plan;
@@ -515,6 +516,12 @@ class DeepDiveControllerTest {
         message.setCreatedAt(createdAt);
         return message;
     }
+
+    private static AiChatMessage deepDiveMessage(String role, String content, LocalDateTime createdAt) {
+        AiChatMessage message = message(role, content, createdAt);
+        message.setMode(AiChatMessage.MODE_DEEPDIVE);
+        return message;
+    }
     // ---- 横に出すプランと［相談した内容をプランに反映する］（2026-12-08 の流れの変更） ----
 
     private static final String REFLECT_URL = "/plan/generating/reflect";
@@ -569,6 +576,194 @@ class DeepDiveControllerTest {
         mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
                 .andExpect(content().string(containsString("いまのプラン")))
                 .andExpect(content().string(not(containsString(REFLECT_URL))));
+    }
+
+    // ---- 選択肢の印（F-3）：JSON の返し方 ----
+
+    @Test
+    void 深掘りの答えの返事に印があれば_本文だけを返し_候補を選択肢として返す() throws Exception {
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any())).thenReturn(new ChatReply(
+                "次は会場です。\n\n【選べる答え：1つ】\n・ゲストハウス\n・ホテル\n・レストラン", true));
+
+        send("/hearing/deepdive/answers", "{\"content\":\"森が好きです\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.reply").value("次は会場です。"))
+                .andExpect(jsonPath("$.done").value(false))
+                .andExpect(jsonPath("$.choices.multiple").value(false))
+                .andExpect(jsonPath("$.choices.options[0]").value("ゲストハウス"))
+                .andExpect(jsonPath("$.choices.options[1]").value("ホテル"))
+                .andExpect(jsonPath("$.choices.options[2]").value("レストラン"));
+    }
+
+    @Test
+    void いくつでも選べる印は_multipleをtrueで返す() throws Exception {
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any())).thenReturn(new ChatReply(
+                "当てはまるものを選んでください。\n【選べる答え：いくつでも】\n・和\n・洋", true));
+
+        send("/hearing/deepdive/answers", "{\"content\":\"はい\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("当てはまるものを選んでください。"))
+                .andExpect(jsonPath("$.choices.multiple").value(true));
+    }
+
+    @Test
+    void 印の無い深掘りの返事は_replyもchoicesも今までどおり() throws Exception {
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any()))
+                .thenReturn(new ChatReply("そのままの返事です。", true));
+
+        send("/hearing/deepdive/answers", "{\"content\":\"はい\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("そのままの返事です。"))
+                .andExpect(jsonPath("$.choices").doesNotExist());
+    }
+
+    @Test
+    void 回が終わる返事には_候補を付けず_印を除いた本文だけを返す() throws Exception {
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+        when(aiChatService.answerDeepDive(anyLong(), anyString(), any())).thenReturn(new ChatReply(
+                "ここまでの相談をまとめます。\n\n【選べる答え：1つ】\n・A\n・B", true));
+
+        send("/hearing/deepdive/answers", "{\"content\":\"はい\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.done").value(true))
+                .andExpect(jsonPath("$.reply").value("ここまでの相談をまとめます。"))
+                .andExpect(jsonPath("$.choices").doesNotExist());
+    }
+
+    @Test
+    void 飛ばすと_次の質問の始めるも_印があれば候補を返す() throws Exception {
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        String reply = "別の話題です。\n\n【選べる答え：1つ】\n・式場\n・衣装";
+        when(aiChatService.skipDeepDiveQuestion(1L)).thenReturn(new ChatReply(reply, true));
+        when(aiChatService.startDeepDive(1L)).thenReturn(new ChatReply(reply, true));
+
+        send("/hearing/deepdive/skip", "", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("別の話題です。"))
+                .andExpect(jsonPath("$.choices.options[1]").value("衣装"));
+        send("/hearing/deepdive/start", "", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("別の話題です。"))
+                .andExpect(jsonPath("$.choices.multiple").value(false));
+    }
+
+    @Test
+    void 質問モードの送信は_印があっても解析せず_返事も候補もそのまま返す() throws Exception {
+        String raw = "質問への答えです。\n\n【選べる答え：1つ】\n・A\n・B";
+        when(aiChatService.sendMessage(anyLong(), anyString())).thenReturn(new ChatReply(raw, true));
+
+        send(PATH, "{\"content\":\"質問です\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value(raw))
+                .andExpect(jsonPath("$.choices").doesNotExist());
+    }
+
+    // ---- 選択肢の印（F-3）：画面の表示 ----
+
+    @Test
+    void 履歴のAIの発言は_印と候補を出さず_本文だけを出し_利用者の発言は変えない() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                message(AiChatMessage.ROLE_USER, "【選べる答え：1つ】と書いた答え", time),
+                deepDiveMessage(AiChatMessage.ROLE_AI, "会場はどうしますか？\n\n【選べる答え：1つ】\n・ゲストハウス\n・ホテル", time),
+                message(AiChatMessage.ROLE_USER, "ホテルがいいです", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("chatMessages", contains(
+                        new AiChatMessageView("USER", "【選べる答え：1つ】と書いた答え", time),
+                        new AiChatMessageView("AI", "会場はどうしますか？", time),
+                        new AiChatMessageView("USER", "ホテルがいいです", time))))
+                .andExpect(content().string(containsString("会場はどうしますか？")))
+                .andExpect(content().string(containsString("【選べる答え：1つ】と書いた答え")));
+    }
+
+    @Test
+    void 回の途中で最後が候補つきの質問なら_候補を見えないリストで出す() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "会場はどうしますか？\n\n【選べる答え：1つ】\n・ゲストハウス\n・ホテル", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<ul id=\"chatChoicesInit\" hidden data-multiple=\"false\">")))
+                .andExpect(content().string(containsString("<li>ゲストハウス</li>")))
+                .andExpect(content().string(containsString("<li>ホテル</li>")))
+                .andExpect(content().string(not(containsString("【選べる答え"))));
+    }
+
+    @Test
+    void いくつでも選べる質問の候補は_data_multipleをtrueにして出す() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "どれが合いますか？\n【選べる答え：いくつでも】\n・和\n・洋", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(content().string(containsString("data-multiple=\"true\"")))
+                .andExpect(content().string(containsString("<li>和</li>")));
+    }
+
+    @Test
+    void 回が終わったあとは_候補を出さない() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.FINISHED);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "まとめです。\n\n【選べる答え：1つ】\n・A\n・B", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("chatChoicesInit"))));
+    }
+
+    @Test
+    void 質問モードでは_候補を出さない() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "どれにしますか？\n\n【選べる答え：1つ】\n・A\n・B", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").param("mode", "question").with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("chatChoicesInit"))));
+    }
+
+    @Test
+    void 質問モードの発言に印があっても_解析せず_そのまま出す() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        String raw = "質問モードの返事です。\n\n【選べる答え：1つ】\n・A\n・B";
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                message(AiChatMessage.ROLE_AI, raw, time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("chatMessages", contains(
+                        new AiChatMessageView("AI", raw, time))))
+                .andExpect(content().string(not(containsString("chatChoicesInit"))));
+    }
+
+    @Test
+    void 最後が利用者の発言なら_候補を出さない() throws Exception {
+        planWithDraft(PlanStatus.CUSTOMER_DRAFT_REVIEW);
+        LocalDateTime time = LocalDateTime.of(2026, 12, 21, 10, 0);
+        when(aiChatService.deepDiveState(1L)).thenReturn(DeepDiveState.IN_PROGRESS);
+        when(aiChatService.findHistory(1L)).thenReturn(List.of(
+                deepDiveMessage(AiChatMessage.ROLE_AI, "どれにしますか？\n\n【選べる答え：1つ】\n・A\n・B", time),
+                message(AiChatMessage.ROLE_USER, "A です", time)));
+
+        mockMvc.perform(get("/hearing/deepdive").with(user(CUSTOMER)))
+                .andExpect(content().string(not(containsString("chatChoicesInit"))));
     }
 
     @Test
