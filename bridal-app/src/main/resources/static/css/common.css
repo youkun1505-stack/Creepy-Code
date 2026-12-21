@@ -1017,7 +1017,7 @@ h3 {
     border-style: dashed;
 }
 
-.deepdive-choices__button:hover {
+.deepdive-choices__button:hover:not(:disabled) {
     background-color: var(--color-main-soft);
 }
 
@@ -1027,6 +1027,48 @@ h3 {
 }
 
 .deepdive-choices__button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* いくつか選ぶ：選んだ候補は色の反転と「✓」の印で分かるようにする（色だけに頼らない）。
+   hover の指定より強く書き、選んだ候補の上に指を置いても色が戻らないようにする */
+.deepdive-choices__option[aria-pressed="true"],
+.deepdive-choices__option[aria-pressed="true"]:hover:not(:disabled) {
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+}
+
+.deepdive-choices__option[aria-pressed="true"]::before {
+    content: "✓ ";
+}
+
+/* 「選んだ答えで送る」：候補の後ろに置く。1つも選ばれていないときは disabled（押せない） */
+.deepdive-choices__send {
+    min-height: 44px;
+    margin-top: 0.75rem;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-main-dark);
+    color: var(--color-surface);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.deepdive-choices__send:hover:not(:disabled) {
+    border-color: var(--color-main-darker);
+    background-color: var(--color-main-darker);
+}
+
+.deepdive-choices__send:focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+}
+
+.deepdive-choices__send:disabled {
     cursor: default;
     opacity: 0.5;
 }
@@ -1256,5 +1298,20 @@ h3 {
         width: 100%;
         min-height: 44px;
         padding: 0.75rem 1.5rem;
+    }
+
+    /* 候補（AI の吹き出しの中）：吹き出しの幅に収めて折り返し、横スクロールを出さない。
+       押す所は基本の指定で 44px 以上。「選んだ答えで送る」は横いっぱいにする */
+    .deepdive-choices {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .deepdive-choices__button {
+        max-width: 100%;
+    }
+
+    .deepdive-choices__send {
+        width: 100%;
     }
 }

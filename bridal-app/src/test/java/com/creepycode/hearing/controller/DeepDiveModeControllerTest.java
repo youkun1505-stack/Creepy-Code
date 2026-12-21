@@ -578,7 +578,7 @@ class DeepDiveModeControllerTest {
         assertThat(js).contains("input.focus();");
         // 候補を押すと、その文字を POST /answers の content として送る（入力欄には触らない）
         assertThat(js).contains("JSON.stringify({ content: text }), true);");
-        // 回が終わった返事には候補を出さず、multiple が true のときは出さない（F-5 で対応）
+        // 回が終わった返事には候補を出さず、multiple が true のときはいくつか選ぶ形で出す（F-5）
         assertThat(js).contains("if (result.done !== true) {");
         assertThat(js).contains("attachChoices(reply, result.choices);");
         assertThat(js).contains("choices.multiple === true");
@@ -587,6 +587,25 @@ class DeepDiveModeControllerTest {
         assertThat(js).contains("showInitialChoices();");
         // 送信中は候補（「自分で書く」以外）を押せない
         assertThat(js).contains("log.querySelectorAll('.deepdive-choices__option')");
+    }
+
+    @Test
+    void いくつか選ぶ候補は_aria_pressedで選びと解除をし_送るボタンは1つ以上選ぶまで押せず_表示の順に読点でつないで送る() throws Exception {
+        String js = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/static/js/deepdive.js"));
+        // 候補は aria-pressed で選んだ・選んでいないを表し、押しても送らない（選ぶ・外すだけ）
+        assertThat(js).contains("button.setAttribute('aria-pressed', 'false');");
+        assertThat(js).contains("button.setAttribute('aria-pressed', pressed ? 'true' : 'false');");
+        // 「選んだ答えで送る」は最初は押せず、送信中と未選択のときは押せない。送信は1つの文として sendChoice に渡す
+        assertThat(js).contains("send.textContent = '選んだ答えで送る';");
+        assertThat(js).contains("send.disabled = true;");
+        assertThat(js).contains("send.disabled = on || pickedTexts(send.parentNode).length === 0;");
+        assertThat(js).contains("sendChoice(picked.join('、'));");
+        // 選んだ文字は表示の順（DOM の順）に集める
+        assertThat(js).contains("area.querySelectorAll('.deepdive-choices__option')");
+        // ヒント（いくつか選ぶ用）と、候補の文字は textContent で入れる
+        assertThat(js).contains("'当てはまるものを選んで、送ってください。'");
+        assertThat(js).contains("button.textContent = text;");
     }
 
     // ---- 補助 ----

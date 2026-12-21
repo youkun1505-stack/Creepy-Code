@@ -149,8 +149,8 @@
     }
 
     // AI の質問の答えの候補（深掘りモードだけ）。候補は AI の吹き出しの中に置き、押すとその文字を答えとして送る。
-    // 「自分で書く」は入力欄にカーソルを移すだけ（送らない）。いくつか選ぶ（multiple が true）の候補は、F-5 で出す（今は出さない）
-    // 候補の作り方（ボタンの一覧）。options は文字列の配列（textContent で入れる）
+    // 「自分で書く」は入力欄にカーソルを移すだけ（送らない）。いくつか選ぶ（multiple が true）の候補は buildMultiChoiceArea で作る
+    // 1つ選ぶ候補の作り方（ボタンの一覧）。options は文字列の配列（textContent で入れる）
     function buildChoiceArea(options) {
         const area = document.createElement('div');
         area.className = 'deepdive-choices';
@@ -183,14 +183,77 @@
         return area;
     }
 
-    // 候補を AI の吹き出しに付ける。choices は { multiple, options }。候補が無い・multiple が true のときは何も出さない
+    // いくつか選ぶ（multiple が true）の候補。押すと選ぶ・外す（aria-pressed を切り替える。押しても送らない）。
+    // 「選んだ答えで送る」は1つ以上選ぶまで押せず、押すと表示の順に「、」でつないだ1つの答えを送る（sendChoice と同じ経路）
+    function buildMultiChoiceArea(options) {
+        const area = document.createElement('div');
+        area.className = 'deepdive-choices';
+        area.setAttribute('role', 'group');
+        area.setAttribute('aria-label', '選べる答え（いくつでも）');
+        const hint = document.createElement('p');
+        hint.className = 'deepdive-choices__hint';
+        hint.textContent = '当てはまるものを選んで、送ってください。';
+        const list = document.createElement('div');
+        list.className = 'deepdive-choices__list';
+        options.forEach(function (text) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'deepdive-choices__button deepdive-choices__option';
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = text;
+            button.addEventListener('click', function () {
+                const pressed = button.getAttribute('aria-pressed') !== 'true';
+                button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+                area.querySelector('.deepdive-choices__send').disabled = busy || pickedTexts(area).length === 0;
+            });
+            list.append(button);
+        });
+        const own = document.createElement('button');
+        own.type = 'button';
+        own.className = 'deepdive-choices__button deepdive-choices__own';
+        own.textContent = '自分で書く';
+        own.addEventListener('click', function () {
+            input.focus();
+        });
+        list.append(own);
+        const send = document.createElement('button');
+        send.type = 'button';
+        send.className = 'deepdive-choices__send';
+        send.textContent = '選んだ答えで送る';
+        // 最初は何も選んでいないので押せない
+        send.disabled = true;
+        send.addEventListener('click', function () {
+            const picked = pickedTexts(area);
+            if (picked.length > 0) {
+                sendChoice(picked.join('、'));
+            }
+        });
+        area.append(hint, list, send);
+        return area;
+    }
+
+    // 候補の中で選ばれている文字（表示の順）。選ばれていなければ空の配列
+    function pickedTexts(area) {
+        return Array.prototype.filter.call(area.querySelectorAll('.deepdive-choices__option'), function (button) {
+            return button.getAttribute('aria-pressed') === 'true';
+        }).map(function (button) {
+            return button.textContent;
+        });
+    }
+
+    // 候補を AI の吹き出しに付ける。choices は { multiple, options }。候補が無いときは何も出さない。
+    // multiple が true のときはいくつか選ぶ形、それ以外は1つ選ぶ形で出す
     function attachChoices(item, choices) {
-        if (!deepMode || !item || !choices || choices.multiple === true
-                || !Array.isArray(choices.options) || choices.options.length === 0) {
+        if (!deepMode || !item || !choices || !Array.isArray(choices.options) || choices.options.length === 0) {
             return;
         }
         const bubble = item.querySelector('.deepdive-message__bubble');
-        if (bubble) {
+        if (!bubble) {
+            return;
+        }
+        if (choices.multiple === true) {
+            bubble.append(buildMultiChoiceArea(choices.options));
+        } else {
             bubble.append(buildChoiceArea(choices.options));
         }
     }
@@ -352,6 +415,10 @@
         // 答えの候補（「自分で書く」以外）も、送信のあいだは押せない
         log.querySelectorAll('.deepdive-choices__option').forEach(function (button) {
             button.disabled = on;
+        });
+        // 「選んだ答えで送る」は、送信のあいだは押せない。送信が終わったら、選んだ数で決める（1つも選んでいなければ押せない）
+        log.querySelectorAll('.deepdive-choices__send').forEach(function (send) {
+            send.disabled = on || pickedTexts(send.parentNode).length === 0;
         });
     }
 
