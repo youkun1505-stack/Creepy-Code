@@ -40,6 +40,12 @@
                 </li>
             </ol>
 
+            <!-- 回の途中で最後が候補つきの AI の質問のときだけ出す、答えの候補（見えないリスト）。deepdive.js が読んでボタンにする -->
+            <ul id="chatChoicesInit" hidden th:if="${chatChoices != null}"
+                th:attr="data-multiple=${chatChoices.multiple()}">
+                <li th:each="option : ${chatChoices.options()}" th:text="${option}">候補</li>
+            </ul>
+
             <!-- 画像の頼み方を作る：質問モードだけ。深掘りモードでは出さない（発言を保存すると深掘りの回が打ち切られるため）。
                  入力欄の箱の外（会話の欄の下）に置く。スマホでは入力欄が画面の下に付いてくるため、箱の中に入れると高さを取るため。
                  AI に文章を作らせて、会話に出す（画像そのものは作らない） -->

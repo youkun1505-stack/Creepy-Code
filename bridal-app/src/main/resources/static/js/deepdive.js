@@ -148,6 +148,151 @@
         }, fail);
     }
 
+    // AI の質問の答えの候補（深掘りモードだけ）。候補は AI の吹き出しの中に置き、押すとその文字を答えとして送る。
+    // 「自分で書く」は入力欄にカーソルを移すだけ（送らない）。いくつか選ぶ（multiple が true）の候補は buildMultiChoiceArea で作る
+    // 1つ選ぶ候補の作り方（ボタンの一覧）。options は文字列の配列（textContent で入れる）
+    function buildChoiceArea(options) {
+        const area = document.createElement('div');
+        area.className = 'deepdive-choices';
+        area.setAttribute('role', 'group');
+        area.setAttribute('aria-label', '選べる答え');
+        const hint = document.createElement('p');
+        hint.className = 'deepdive-choices__hint';
+        hint.textContent = 'ボタンを押すと、その答えを送ります。';
+        const list = document.createElement('div');
+        list.className = 'deepdive-choices__list';
+        options.forEach(function (text) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'deepdive-choices__button deepdive-choices__option';
+            button.textContent = text;
+            button.addEventListener('click', function () {
+                sendChoice(text);
+            });
+            list.append(button);
+        });
+        const own = document.createElement('button');
+        own.type = 'button';
+        own.className = 'deepdive-choices__button deepdive-choices__own';
+        own.textContent = '自分で書く';
+        own.addEventListener('click', function () {
+            input.focus();
+        });
+        list.append(own);
+        area.append(hint, list);
+        return area;
+    }
+
+    // いくつか選ぶ（multiple が true）の候補。押すと選ぶ・外す（aria-pressed を切り替える。押しても送らない）。
+    // 「選んだ答えで送る」は1つ以上選ぶまで押せず、押すと表示の順に「、」でつないだ1つの答えを送る（sendChoice と同じ経路）
+    function buildMultiChoiceArea(options) {
+        const area = document.createElement('div');
+        area.className = 'deepdive-choices';
+        area.setAttribute('role', 'group');
+        area.setAttribute('aria-label', '選べる答え（いくつでも）');
+        const hint = document.createElement('p');
+        hint.className = 'deepdive-choices__hint';
+        hint.textContent = '当てはまるものを選んで、送ってください。';
+        const list = document.createElement('div');
+        list.className = 'deepdive-choices__list';
+        options.forEach(function (text) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'deepdive-choices__button deepdive-choices__option';
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = text;
+            button.addEventListener('click', function () {
+                const pressed = button.getAttribute('aria-pressed') !== 'true';
+                button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+                area.querySelector('.deepdive-choices__send').disabled = busy || pickedTexts(area).length === 0;
+            });
+            list.append(button);
+        });
+        const own = document.createElement('button');
+        own.type = 'button';
+        own.className = 'deepdive-choices__button deepdive-choices__own';
+        own.textContent = '自分で書く';
+        own.addEventListener('click', function () {
+            input.focus();
+        });
+        list.append(own);
+        const send = document.createElement('button');
+        send.type = 'button';
+        send.className = 'deepdive-choices__send';
+        send.textContent = '選んだ答えで送る';
+        // 最初は何も選んでいないので押せない
+        send.disabled = true;
+        send.addEventListener('click', function () {
+            const picked = pickedTexts(area);
+            if (picked.length > 0) {
+                sendChoice(picked.join('、'));
+            }
+        });
+        area.append(hint, list, send);
+        return area;
+    }
+
+    // 候補の中で選ばれている文字（表示の順）。選ばれていなければ空の配列
+    function pickedTexts(area) {
+        return Array.prototype.filter.call(area.querySelectorAll('.deepdive-choices__option'), function (button) {
+            return button.getAttribute('aria-pressed') === 'true';
+        }).map(function (button) {
+            return button.textContent;
+        });
+    }
+
+    // 候補を AI の吹き出しに付ける。choices は { multiple, options }。候補が無いときは何も出さない。
+    // multiple が true のときはいくつか選ぶ形、それ以外は1つ選ぶ形で出す
+    function attachChoices(item, choices) {
+        if (!deepMode || !item || !choices || !Array.isArray(choices.options) || choices.options.length === 0) {
+            return;
+        }
+        const bubble = item.querySelector('.deepdive-message__bubble');
+        if (!bubble) {
+            return;
+        }
+        if (choices.multiple === true) {
+            bubble.append(buildMultiChoiceArea(choices.options));
+        } else {
+            bubble.append(buildChoiceArea(choices.options));
+        }
+    }
+
+    // 出ている候補をすべて消す（新しい返事が来たとき・入力欄から送ったとき・飛ばしたとき）
+    function removeChoices() {
+        log.querySelectorAll('.deepdive-choices').forEach(function (area) {
+            area.remove();
+        });
+    }
+
+    // 画面を開いたとき：回の途中で最後が候補つきの質問なら、履歴の最後の AI の吹き出しに候補を出し直す（#chatChoicesInit は見えないリスト）
+    function showInitialChoices() {
+        const init = document.getElementById('chatChoicesInit');
+        if (!init || !deepMode) {
+            return;
+        }
+        const options = Array.prototype.map.call(init.querySelectorAll('li'), function (li) {
+            return li.textContent;
+        });
+        const aiItems = log.querySelectorAll('.deepdive-message--ai');
+        attachChoices(aiItems[aiItems.length - 1], {
+            multiple: init.dataset.multiple === 'true',
+            options: options,
+        });
+    }
+
+    // 候補を押したときの送信。入力欄と添付には触らない。送れなかったときは候補が残るので、「やり直す」で送り直せる
+    function sendChoice(text) {
+        runTask(async function () {
+            const userItem = addUserBubble(text);
+            const result = await postShown(userItem, null, urls.answers, JSON.stringify({ content: text }), true);
+            if (!result) {
+                return;
+            }
+            applyReply(result);
+        });
+    }
+
     // スマホの幅（common.css の P-10 のスマホの指定と同じ境目）
     const narrowScreen = window.matchMedia('(max-width: 575.98px)');
 
@@ -267,6 +412,14 @@
         if (imageButton) {
             imageButton.disabled = on;
         }
+        // 答えの候補（「自分で書く」以外）も、送信のあいだは押せない
+        log.querySelectorAll('.deepdive-choices__option').forEach(function (button) {
+            button.disabled = on;
+        });
+        // 「選んだ答えで送る」は、送信のあいだは押せない。送信が終わったら、選んだ数で決める（1つも選んでいなければ押せない）
+        log.querySelectorAll('.deepdive-choices__send').forEach(function (send) {
+            send.disabled = on || pickedTexts(send.parentNode).length === 0;
+        });
     }
 
     // 回が終わったとき（まとめのあと）は入力欄を隠し、［もう一度深掘りする］を出す。回が始まれば入力欄を出す
@@ -412,9 +565,15 @@
     // 先に「考えています」を外すので、返事は同じ位置に出る。copyable が true のときは、返事の吹き出しに「文章をコピー」を付ける（画像の頼み方）
     function applyReply(result, copyable) {
         removeWaiting();
+        // 古い候補は消す（新しい返事に候補があれば、下で新しい候補を出す）
+        removeChoices();
         // 保存できなかったときは、返事の吹き出しに案内を添える
         const notice = result.saved === false && typeof result.notice === 'string' ? result.notice : null;
         const reply = addBubble('AI', result.reply, notice, copyable === true);
+        // 回が終わった返事には候補を出さない
+        if (result.done !== true) {
+            attachChoices(reply, result.choices);
+        }
         hideGuide();
         setFinished(result.done === true);
         scrollToLatest(reply);
@@ -429,6 +588,8 @@
             const shown = file ? content + '\n（添付：' + file.name + '）' : content;
             // 先に自分の発言を出し、入力欄を空にする（やり直しのときも、同じ手順でもう一度行う）
             const userItem = addUserBubble(shown);
+            // 入力欄から送ったら、出ている答えの候補は消す
+            removeChoices();
             takeSentText(content);
             const result = await postShown(userItem, content, url, body, !file);
             if (!result) {
@@ -470,6 +631,8 @@
     // skipText があれば、先に利用者の吹き出しとして出す
     function skipQuestion() {
         runTask(async function () {
+            // 飛ばすときは、出ている答えの候補も消す
+            removeChoices();
             const userItem = skipText ? addUserBubble(skipText) : null;
             const result = await postShown(userItem, null, urls.skip, '', false);
             if (!result) {
@@ -564,5 +727,7 @@
     if (deepMode && needsFirst) {
         startQuestion();
     }
+    // 回の途中で最後が候補つきの質問なら、候補を出し直す（回が終わったあと・質問モードでは出ない）
+    showInitialChoices();
     scrollToLatest();
 })();

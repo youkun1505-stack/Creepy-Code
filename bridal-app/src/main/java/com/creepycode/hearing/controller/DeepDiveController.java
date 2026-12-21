@@ -30,9 +30,11 @@ import com.creepycode.common.ai.AiAttachment;
 import com.creepycode.common.exception.AiException;
 import com.creepycode.hearing.dto.AiChatMessageRequest;
 import com.creepycode.hearing.dto.AiChatMessageView;
+import com.creepycode.hearing.entity.AiChatMessage;
 import com.creepycode.hearing.service.AiChatService;
 import com.creepycode.hearing.service.AiChatService.DeepDiveState;
 import com.creepycode.hearing.service.ChatReply;
+import com.creepycode.hearing.service.ChoiceReply;
 import com.creepycode.plan.dto.MyPlanView;
 import com.creepycode.plan.entity.Plan;
 import com.creepycode.plan.entity.PlanStatus;
@@ -102,13 +104,57 @@ public class DeepDiveController {
         model.addAttribute("needsFirstQuestion", state == DeepDiveState.NONE);
         model.addAttribute("deepFinished", state == DeepDiveState.FINISHED);
 
-        List<AiChatMessageView> chatMessages = aiChatService.findHistory(userId).stream()
-                .map(message -> new AiChatMessageView(message.getRole(), message.getContent(), message.getCreatedAt()))
+        List<AiChatMessage> history = aiChatService.findHistory(userId);
+        List<AiChatMessageView> chatMessages = history.stream()
+                .map(message -> new AiChatMessageView(message.getRole(), shownText(message), message.getCreatedAt()))
                 .toList();
         model.addAttribute("chatMessages", chatMessages);
+        // 回の途中で最後が候補つきの AI の質問なら、候補を画面に出す（深掘りモードだけ。回が終わったあとは出さない）
+        if (deepMode && state == DeepDiveState.IN_PROGRESS) {
+            ChoiceReply choices = lastQuestionChoices(history);
+            if (choices != null) {
+                model.addAttribute("chatChoices", choices);
+            }
+        }
         model.addAttribute("answerItems", aiChatService.findAnswerItems(userId));
         model.addAttribute("maxChatLength", AiChatService.MAX_LENGTH);
         return VIEW;
+    }
+
+    /**
+     * 履歴に出す発言の文。深掘りモードの AI の発言は、候補の印と候補を除いた本文だけにする（候補が読めないときは元の文のまま）。
+     * 質問モードの発言と利用者の発言は加工しない。モードは発言ごとの mode で決める（画面のモードでは切らない）。
+     */
+    private static String shownText(AiChatMessage message) {
+        if (!isDeepDiveAi(message)) {
+            return message.getContent();
+        }
+        ChoiceReply parsed = ChoiceReply.parse(message.getContent());
+        return parsed.hasChoices() ? parsed.text() : message.getContent();
+    }
+
+    /**
+     * 発言が、深掘りモードの AI の返事かどうか。
+     */
+    private static boolean isDeepDiveAi(AiChatMessage message) {
+        return AiChatMessage.ROLE_AI.equals(message.getRole())
+                && AiChatMessage.MODE_DEEPDIVE.equals(message.getMode());
+    }
+
+    /**
+     * 履歴の最後が候補つきの深掘りの AI の質問なら、その候補を返す。
+     * 最後が利用者の発言・質問モードの発言・候補が無いときは null。
+     */
+    private static ChoiceReply lastQuestionChoices(List<AiChatMessage> history) {
+        if (history.isEmpty()) {
+            return null;
+        }
+        AiChatMessage last = history.get(history.size() - 1);
+        if (!isDeepDiveAi(last)) {
+            return null;
+        }
+        ChoiceReply parsed = ChoiceReply.parse(last.getContent());
+        return parsed.hasChoices() ? parsed : null;
     }
 
     /**
@@ -261,7 +307,9 @@ public class DeepDiveController {
                 body.put("notice", SAVE_NOTICE);
             }
             if (withDone) {
-                body.put("done", isRoundFinished(userId));
+                boolean done = isRoundFinished(userId);
+                body.put("done", done);
+                putChoices(body, result.reply(), done);
             }
             return ResponseEntity.ok(body);
         } catch (IllegalArgumentException e) {
@@ -281,6 +329,21 @@ public class DeepDiveController {
             log.warn("AI相談の履歴の読み出しに失敗しました（{}回目）：{}：{}",
                     failures, e.getClass().getName(), e.getMessage(), e);
             return failureResponse(READ_FAILURE_MESSAGE, failures);
+        }
+    }
+
+    /**
+     * 深掘りの返事から候補の印を読み、候補があれば reply を本文だけに入れ直す。
+     * 候補は、回が終わっていないときだけ choices（multiple・options）に入れる。候補が無いときは何もしない。
+     */
+    private static void putChoices(Map<String, Object> body, String raw, boolean done) {
+        ChoiceReply parsed = ChoiceReply.parse(raw);
+        if (!parsed.hasChoices()) {
+            return;
+        }
+        body.put("reply", parsed.text());
+        if (!done) {
+            body.put("choices", Map.of("multiple", parsed.multiple(), "options", parsed.options()));
         }
     }
 
