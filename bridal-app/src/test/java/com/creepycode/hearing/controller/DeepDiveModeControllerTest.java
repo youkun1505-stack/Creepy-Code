@@ -568,6 +568,27 @@ class DeepDiveModeControllerTest {
         assertThat(js).contains("sideNarrow.addEventListener('change', applySideFolds)");
     }
 
+    @Test
+    void 答えの候補は_吹き出しの中に文字列でボタンを作り_回が終わったあとは出さず_読み込み直しでも出し直す() throws Exception {
+        String js = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/static/js/deepdive.js"));
+        // 候補の文字は textContent で入れ、「自分で書く」は入力欄にカーソルを移すだけで送らない
+        assertThat(js).contains("button.textContent = text;");
+        assertThat(js).contains("own.textContent = '自分で書く';");
+        assertThat(js).contains("input.focus();");
+        // 候補を押すと、その文字を POST /answers の content として送る（入力欄には触らない）
+        assertThat(js).contains("JSON.stringify({ content: text }), true);");
+        // 回が終わった返事には候補を出さず、multiple が true のときは出さない（F-5 で対応）
+        assertThat(js).contains("if (result.done !== true) {");
+        assertThat(js).contains("attachChoices(reply, result.choices);");
+        assertThat(js).contains("choices.multiple === true");
+        // 読み込んだときは #chatChoicesInit から履歴の最後の AI の吹き出しに出し直す
+        assertThat(js).contains("document.getElementById('chatChoicesInit')");
+        assertThat(js).contains("showInitialChoices();");
+        // 送信中は候補（「自分で書く」以外）を押せない
+        assertThat(js).contains("log.querySelectorAll('.deepdive-choices__option')");
+    }
+
     // ---- 補助 ----
 
     /** 完了した AI 提案のプラン（読める状態）を、ログインした顧客のプランとして用意する。 */
