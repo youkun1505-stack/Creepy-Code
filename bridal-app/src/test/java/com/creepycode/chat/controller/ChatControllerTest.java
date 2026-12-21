@@ -1,5 +1,6 @@
 package com.creepycode.chat.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -108,6 +109,23 @@ class ChatControllerTest {
                 .andExpect(content().string(containsString("action=\"/chat/messages?_csrf=")))
                 .andExpect(content().string(containsString("最新を表示")));
         verify(chatService).findScreenForCustomer(1L);
+    }
+
+    @Test
+    void 戻る帯は_見出しより前の固定の帯に入り_送ると添付にアイコンを付け_古い戻るは出さない() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 戻る帯（back-bar）が見出し（h1）より前にあり、行き先は / のまま
+        assertThat(html.indexOf("class=\"back-bar\"")).isGreaterThan(-1);
+        assertThat(html.indexOf("class=\"back-bar\"")).isLessThan(html.indexOf("<h1 class=\"chat-title\">"));
+        assertThat(html).contains("<a href=\"/\" class=\"back-bar__button\"><span class=\"icon icon--back\">トップに戻る</span></a>");
+        // 画面の下に出していた古い戻る（chat-back）は無い
+        assertThat(html).doesNotContain("class=\"chat-back\"");
+        // 送るボタンと添付の見出しに、同じ種類のアイコンを付ける
+        assertThat(html).contains("class=\"chat-button chat-button--primary icon icon--send\">送る</button>");
+        assertThat(html).contains("class=\"chat-form__label icon icon--attach\" for=\"chatFile\">添付ファイル（任意）</label>");
     }
 
     @Test

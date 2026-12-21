@@ -742,6 +742,8 @@ main.plan-page {
     display: flex;
     flex-direction: column;
     max-width: 85%;
+    /* 返事の吹き出しへ移るとき、戻るの帯（common.css の .back-bar）の下に隠れないように余白を空ける（planner-ai-chat.js の scrollIntoView） */
+    scroll-margin-top: calc(var(--back-bar-height) + 1rem);
 }
 
 .plan-ai__message--user {
@@ -785,6 +787,8 @@ main.plan-page {
     font-size: 16px;
     border: 1px solid var(--plan-color-rule);
     border-radius: var(--plan-radius);
+    /* 入力欄にフォーカスが移ったとき、戻るの帯の下に隠れないように余白を空ける */
+    scroll-margin-top: calc(var(--back-bar-height) + 1rem);
 }
 
 .plan-ai__actions {

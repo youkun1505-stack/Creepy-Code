@@ -1,5 +1,8 @@
 package com.creepycode.plan.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,6 +124,46 @@ class PlannerAiChatControllerTest {
                 .andExpect(content().string(containsString("data-send-url=\"/planner/plans/10/ai/messages\"")));
         verify(plannerPlanDetailService).findSummary(2L, 10L);
         verify(plannerPlanDetailService, never()).findDetail(any(), any());
+    }
+
+    @Test
+    void 戻るの帯は見出しより前にあり_戻るとアイコンを出し_下に古い戻るは無い() throws Exception {
+        String html = mockMvc.perform(get(PAGE).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 戻るの帯は、見出し（h1）より前にある（スクロールしても上に残る）
+        Matcher bar = Pattern.compile("<div class=\"back-bar\">(.*?)</div>", Pattern.DOTALL).matcher(html);
+        assertTrue(bar.find(), "戻るの帯が見つからない");
+        assertTrue(bar.start() < html.indexOf("<h1 class=\"plan-title\">"), "戻るの帯が見出しより後ろにある");
+
+        // 戻るは帯の中の1つだけ。アイコン（左向きの矢印）の class を持つ。古い戻る（plan-back）は無い
+        Matcher back = Pattern.compile("<a\\s([^>]*)>プラン詳細に戻る</a>").matcher(html);
+        assertTrue(back.find(), "戻るのリンクが見つからない");
+        assertTrue(classesOf(back.group(1)).containsAll(Set.of("icon", "icon--back")));
+        assertEquals(1, countOf(html, "プラン詳細に戻る"));
+        assertFalse(html.contains("class=\"plan-back\""));
+    }
+
+    @Test
+    void 送信するボタンに_送信のアイコンを付ける() throws Exception {
+        String html = mockMvc.perform(get(PAGE).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        Matcher send = Pattern.compile("<button\\s([^>]*)>送信する</button>").matcher(html);
+        assertTrue(send.find(), "「送信する」のボタンが見つからない");
+        assertTrue(classesOf(send.group(1)).containsAll(Set.of("icon", "icon--send")));
+    }
+
+    private static int countOf(String html, String text) {
+        return html.split(Pattern.quote(text), -1).length - 1;
+    }
+
+    private static Set<String> classesOf(String attributes) {
+        Matcher cls = Pattern.compile("class=\"([^\"]*)\"").matcher(attributes);
+        assertTrue(cls.find(), "class が無い");
+        return new HashSet<>(Arrays.asList(cls.group(1).trim().split("\\s+")));
     }
 
     @Test

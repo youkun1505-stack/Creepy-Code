@@ -9,6 +9,9 @@
     <!-- お客様とのチャット（P-17）：担当プランのお客様とテキストでやり取りする。送ったあとは、この画面を読み直す -->
     <main layout:fragment="content" class="container chat-page">
 
+        <!-- 戻る：画面の上に固定して見せる帯（見出しより前。スクロールしても見えている）。枠のボタンの見た目 -->
+        <p class="chat-back chat-back--buttons back-bar"><a class="chat-button chat-button--secondary back-bar__button icon icon--back" th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a><a class="chat-button chat-button--secondary back-bar__button icon icon--back" th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
+
         <div class="chat-head">
             <h1 class="chat-title">お客様とのチャット</h1>
             <a class="chat-button chat-button--secondary" th:href="@{/planner/plans/{id}/chat(id=${planId})}">最新を表示</a>
@@ -61,7 +64,7 @@
             <label class="chat-form__label" for="chatContent">メッセージ</label>
             <textarea class="chat-form__input" id="chatContent" name="content" rows="4"
                       th:text="${draft}"></textarea>
-            <label class="chat-form__label" for="chatFile">添付ファイル（任意）</label>
+            <label class="chat-form__label icon icon--attach" for="chatFile">添付ファイル（任意）</label>
             <input class="chat-form__file" type="file" id="chatFile" name="file"
                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
             <p class="chat-form__hint">
@@ -70,7 +73,7 @@
             <p class="chat-form__hint">
                 <span th:text="${maxLength}">2000</span>文字以内で入力してください。
             </p>
-            <button type="submit" class="chat-button chat-button--primary">送る</button>
+            <button type="submit" class="chat-button chat-button--primary icon icon--send">送る</button>
         </form>
 
         <!-- 現在のプランの要点を送るボタン（入力欄の近く。塗りは「送る」だけにして、こちらは枠のボタン） -->
@@ -79,8 +82,6 @@
             <button type="submit" class="chat-button chat-button--secondary">現在のプランを送る</button>
         </form>
 
-        <p class="chat-back chat-back--buttons"><a class="chat-button chat-button--secondary" th:href="@{/planner/plans/{id}(id=${planId})}">プラン詳細に戻る</a>
-            <a class="chat-button chat-button--secondary" th:href="@{/planner/dashboard}">担当プラン一覧に戻る</a></p>
     </main>
 </body>
 </html>

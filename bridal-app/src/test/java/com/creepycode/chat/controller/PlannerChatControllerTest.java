@@ -1,5 +1,6 @@
 package com.creepycode.chat.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
@@ -313,6 +314,55 @@ class PlannerChatControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertTrue(linkClasses(html, "プランの画面を見る").containsAll(Set.of("chat-button", "chat-button--secondary")));
+    }
+
+    @Test
+    void 戻るの帯は見出しより前にあり_戻るとアイコンを出し_下に古い戻るは無い() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 戻るの帯は、見出し（h1）より前にある（スクロールしても上に残る）
+        Matcher bar = Pattern.compile("<p class=\"chat-back[^\"]*\\bback-bar\\b[^\"]*\">(.*?)</p>", Pattern.DOTALL).matcher(html);
+        assertTrue(bar.find(), "戻るの帯が見つからない");
+        int titleAt = html.indexOf("<h1 class=\"chat-title\">");
+        assertTrue(titleAt >= 0, "見出しが見つからない");
+        assertTrue(bar.start() < titleAt, "戻るの帯が見出しより後ろにある");
+
+        // 戻るの2つは、帯の中にあり、アイコン（左向きの矢印）の class を持つ
+        assertTrue(linkClasses(html, "プラン詳細に戻る").containsAll(Set.of("icon", "icon--back")));
+        assertTrue(linkClasses(html, "担当プラン一覧に戻る").containsAll(Set.of("icon", "icon--back")));
+
+        // 戻るは1回ずつだけ（画面の下に古い戻るが残っていない）
+        assertTrue(html.indexOf("プラン詳細に戻る") < titleAt);
+        assertTrue(html.indexOf("担当プラン一覧に戻る") < titleAt);
+        assertEquals(1, countOf(html, "プラン詳細に戻る"));
+        assertEquals(1, countOf(html, "担当プラン一覧に戻る"));
+    }
+
+    @Test
+    void 送るボタンと添付の見出しに_共通のアイコンを付ける() throws Exception {
+        String html = mockMvc.perform(get(PATH).with(user(PLANNER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        Matcher send = Pattern.compile("<button\\s([^>]*)>送る</button>").matcher(html);
+        assertTrue(send.find(), "「送る」のボタンが見つからない");
+        assertTrue(classesOf(send.group(1)).containsAll(Set.of("chat-button", "icon", "icon--send")));
+
+        Matcher attach = Pattern.compile("<label\\s([^>]*)>添付ファイル（任意）</label>").matcher(html);
+        assertTrue(attach.find(), "添付ファイルの見出しが見つからない");
+        assertTrue(classesOf(attach.group(1)).containsAll(Set.of("icon", "icon--attach")));
+    }
+
+    private static int countOf(String html, String text) {
+        return html.split(Pattern.quote(text), -1).length - 1;
+    }
+
+    private static Set<String> classesOf(String attributes) {
+        Matcher cls = Pattern.compile("class=\"([^\"]*)\"").matcher(attributes);
+        assertTrue(cls.find(), "class が無い");
+        return new HashSet<>(Arrays.asList(cls.group(1).trim().split("\\s+")));
     }
 
     /** 本文の中で、指定した文言の &lt;a&gt; を取り出し、その class を集合で返す（class の並び順には頼らない） */

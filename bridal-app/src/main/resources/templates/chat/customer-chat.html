@@ -9,6 +9,11 @@
     <!-- プランナーとのチャット（P-14）：担当プランナーとテキストでやり取りする。送ったあとは、この画面を読み直す -->
     <main layout:fragment="content" class="container chat-page">
 
+        <!-- 戻る：画面の上に固定して見せる帯（見出しより前。スクロールしても見えている） -->
+        <div class="back-bar">
+            <a th:href="@{/}" class="back-bar__button"><span class="icon icon--back">トップに戻る</span></a>
+        </div>
+
         <div class="chat-head">
             <h1 class="chat-title">プランナーとのチャット</h1>
             <a class="chat-button chat-button--secondary" th:href="@{/chat}">最新を表示</a>
@@ -63,7 +68,7 @@
                 <label class="chat-form__label" for="chatContent">メッセージ</label>
                 <textarea class="chat-form__input" id="chatContent" name="content" rows="4"
                           th:text="${draft}"></textarea>
-                <label class="chat-form__label" for="chatFile">添付ファイル（任意）</label>
+                <label class="chat-form__label icon icon--attach" for="chatFile">添付ファイル（任意）</label>
                 <input class="chat-form__file" type="file" id="chatFile" name="file"
                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
                 <p class="chat-form__hint">
@@ -72,7 +77,7 @@
                 <p class="chat-form__hint">
                     <span th:text="${maxLength}">2000</span>文字以内で入力してください。
                 </p>
-                <button type="submit" class="chat-button chat-button--primary">送る</button>
+                <button type="submit" class="chat-button chat-button--primary icon icon--send">送る</button>
             </form>
 
             <!-- 現在のプランの要点を送るボタン（入力欄の近く。塗りは「送る」だけにして、こちらは枠のボタン） -->
@@ -100,8 +105,6 @@
                     <a th:href="@{/evaluation/planner}">満足度評価に進む</a></p>
             </div>
         </div>
-
-        <p class="chat-back"><a th:href="@{/}">トップに戻る</a></p>
     </main>
 </body>
 </html>

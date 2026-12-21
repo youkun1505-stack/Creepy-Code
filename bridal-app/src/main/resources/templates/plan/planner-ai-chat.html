@@ -9,6 +9,11 @@
     <!-- プランナー用の AI チャット（P-17）：担当プランについて AI と話す。会話は保存せず、この画面を開いているあいだだけ残る -->
     <main layout:fragment="content" class="container plan-page plan-ai">
 
+        <!-- 戻る：画面の上に固定して見せる帯（見出しより前。スクロールしても見えている）。枠のボタンの見た目 -->
+        <div class="back-bar">
+            <a class="back-bar__button icon icon--back" th:href="@{/planner/plans/{id}(id=${detail.planId()})}">プラン詳細に戻る</a>
+        </div>
+
         <h1 class="plan-title">AIと相談する</h1>
         <p class="plan-lead">
             お客様：<span class="plan-ai__name" th:text="${detail.customerName()}">テスト 顧客</span><br>
@@ -34,12 +39,11 @@
                 <textarea class="plan-ai__input" id="aiInput" rows="3" th:maxlength="${maxChatLength}"></textarea>
                 <div class="plan-ai__actions">
                     <span class="plan-ai__count"><span id="aiCountNow">0</span> / <span th:text="${maxChatLength}">1000</span>字</span>
-                    <button type="submit" class="btn plan-button plan-button--primary plan-ai__submit" id="aiSubmit">送信する</button>
+                    <button type="submit" class="btn plan-button plan-button--primary plan-ai__submit icon icon--send" id="aiSubmit">送信する</button>
                 </div>
             </form>
         </section>
 
-        <p class="plan-back"><a th:href="@{/planner/plans/{id}(id=${detail.planId()})}">プラン詳細に戻る</a></p>
     </main>
 
     <th:block layout:fragment="scripts">

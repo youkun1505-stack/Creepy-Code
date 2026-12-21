@@ -25,6 +25,8 @@
     --radius-card: 0.75rem;
     --radius-button: 999px;
     --button-padding: 0.75rem 1.5rem;
+    /* 戻るの帯（.back-bar）の高さ。スマホで、帯の下に隠れないように吹き出しの余白（scroll-margin）にも使う */
+    --back-bar-height: 3.75rem;
 }
 
 body {
@@ -203,31 +205,96 @@ h3 {
     margin-bottom: 2rem;
 }
 
+/* 送信・添付・戻るのアイコン（自分たちで描いた絵。外の素材は使わない）。
+   絵は mask で文字の色（currentColor）に塗るので、色は文字と同じになる。
+   使い方：ボタン・リンク・ラベルに icon と icon--send（紙飛行機）・icon--attach（クリップ）・icon--back（左向きの矢印）を付ける。文字は消さない。
+   絵は 24×24 の線の絵。data URI の SVG は、<・> を %3C・%3E にして書く */
+.icon::before {
+    content: "";
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.25em;
+    height: 1.25em;
+    margin-right: 0.375em;
+    vertical-align: -0.25em;
+    background-color: currentColor;
+    -webkit-mask: var(--icon-image) center / contain no-repeat;
+    mask: var(--icon-image) center / contain no-repeat;
+}
+
+.icon--send {
+    --icon-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 11.5 21 3l-7.5 18-2.5-7.5z'/%3E%3C/svg%3E");
+}
+
+.icon--attach {
+    --icon-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 11v6a2.5 2.5 0 0 1-5 0V6a5 5 0 0 1 10 0v8'/%3E%3C/svg%3E");
+}
+
+.icon--back {
+    --icon-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M11 6l-6 6 6 6'/%3E%3C/svg%3E");
+}
+
+/* 戻るの帯：画面の上に固定して見せる。main の最初の子に置き、見出し（h1）より前に出す（スクロールしても上に残る） */
+.back-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-height: var(--back-bar-height);
+    margin: -1.5rem -0.75rem 1rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+    background-color: var(--color-surface);
+}
+
+/* 戻るのボタン（枠のボタン。押すところは高さ 44px 以上）。
+   .deepdive-back__link は、P-10 の既存のテストが class 属性をそのまま確かめるため、ボタンの見た目もここで当てる */
+.back-bar__button,
+.deepdive-back__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid var(--color-main-dark);
+    border-radius: var(--radius-button);
+    background-color: var(--color-surface);
+    color: var(--color-main-dark);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.back-bar__button:hover,
+.deepdive-back__link:hover {
+    background-color: var(--color-main-soft);
+    color: var(--color-main-dark);
+    text-decoration: none;
+}
+
+@media (max-width: 575.98px) {
+    /* スマホ幅：横の余白を小さくして、2つ並べても1行に収まりやすくする */
+    .back-bar__button,
+    .deepdive-back__link {
+        padding: 0.5rem 0.75rem;
+    }
+}
+
 /* AIに相談する（P-10）：チャット画面 */
 /* 横幅はほかの画面と同じ Bootstrap の .container に任せる（.site-main の 720px は使わない。左端をそろえるため） */
 .deepdive-page {
     padding-top: 2rem;
     padding-bottom: 3rem;
-}
-
-/* 会員ホームへの戻る（見出しの上の文字リンク）。押す所の高さを 44px 以上にする */
-.deepdive-back {
-    margin: 0 0 0.5rem;
-    font-size: var(--font-size-small);
-}
-
-.deepdive-back__link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--color-main-dark);
-    font-weight: 700;
-    text-decoration: underline;
-}
-
-.deepdive-back__link:focus-visible {
-    outline: 3px solid var(--color-main);
-    outline-offset: 2px;
 }
 
 /* AI の利用の説明（page-lead の下に出す） */
@@ -920,9 +987,9 @@ h3 {
         overflow: visible;
     }
 
-    /* 返事に移ったとき、吹き出しの上に少し余白を残す（deepdive.js の scrollToLatest） */
+    /* 返事に移ったとき、吹き出しが戻るの帯の下に隠れないように、帯の高さ＋余白を空ける（deepdive.js の scrollToLatest） */
     .deepdive-message {
-        scroll-margin-top: 1rem;
+        scroll-margin-top: calc(var(--back-bar-height) + 1rem);
     }
 
     /* 入力欄：会話の欄にいるあいだは画面の下に付いてくる。かんたん質問の答えまで進むと、一緒に上に流れる。
@@ -1010,12 +1077,13 @@ h3 {
        狭い画面（320px など）では、説明を折り返して送信ボタンの手前までに収める。
        1列目は auto なので、中の説明が長いと1列目が広がり、送信ボタン（2列にまたがる）に重なる。
        そこで grid-column: 1 / 3 にして1列目を広げず、max-width で右端を送信ボタンの手前にそろえる。
-       9.5rem ＝ 左右の余白 1.5rem ＋ 送信ボタン 7.5rem ＋ すき間 0.5rem */
+       10rem ＝ 左右の余白 1.5rem ＋ 送信ボタン 8rem ＋ すき間 0.5rem
+       送信ボタンは、アイコン（紙飛行機）を足すと 7.5rem を少し超える（文字「送信する」とアイコンで約 7.75rem）ため、8rem で見積もる */
     .deepdive-chat__skip-group {
         grid-area: skip;
         grid-column: 1 / 3;
         justify-self: start;
-        max-width: calc(100vw - 9.5rem);
+        max-width: calc(100vw - 10rem);
         gap: 0;
     }
 
@@ -1085,8 +1153,9 @@ h3 {
         justify-self: start;
         min-height: 44px;
         margin-bottom: 0.5rem;
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        font-size: 0.875rem;
     }
 
     .deepdive-chat__file-name {
@@ -1101,6 +1170,9 @@ h3 {
         grid-area: clear;
         min-height: 44px;
         margin-bottom: 0.5rem;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        font-size: 0.875rem;
     }
 
     .deepdive-chat__form-footer .deepdive-chat__submit {
